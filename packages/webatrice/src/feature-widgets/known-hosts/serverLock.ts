@@ -48,7 +48,7 @@ export function configuredServer(value: string | undefined): Host | null {
 /**
  * The only server a production build connects to: the one `VITE_SERVER_URL` names (a client hosted apart from its
  * server), else the Servatrice that the site serves at `/servatrice`, on the same host and port as the page
- * (DanFLewis/webatrice#356). This client speaks commander-rules protocol extensions that stock Cockatrice servers
+ * (DanFLewis/webatrice#356). This client speaks rules-automation protocol extensions that stock Cockatrice servers
  * don't, so other servers aren't offered. Dev builds, and production builds with `VITE_ALLOW_SERVER_CHOICE=true`,
  * keep the full server picker (null).
  */

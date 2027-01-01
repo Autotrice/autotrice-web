@@ -22,7 +22,7 @@ jobs:
       - name: Pull translated strings from Transifex
         uses: transifex/cli-action@v2
         with:
-          # used config file: https://github.com/Cockatrice/Webatrice/blob/master/.tx/config
+          # used config file: .tx/config
           # https://github.com/transifex/cli#pulling-files-from-transifex
           token: ${{ secrets.TX_TOKEN }}
           args: pull --force --all

@@ -180,7 +180,7 @@ export interface ISessionResponse {
   replayDeleteMatch(gameId: number): void;
   replayDownloaded(replayId: number, response: Response_ReplayDownload): void;
 
-deckShareCreated?(response: Response_DeckShareCreate, requestId?: RequestId): void;
+  deckShareCreated?(response: Response_DeckShareCreate, requestId?: RequestId): void;
   deckShareListed?(token: string, response: Response_DeckShareList): void;
   deckShareDownloaded?(token: string, itemId: number, deck: string): void;
   deckSharesMine?(shares: ServerInfo_DeckShareSummary[]): void;
@@ -427,7 +427,7 @@ export interface IModeratorResponse {
   getAdminNotes(userName: string, notes: string, requestId?: RequestId): void;
   updateAdminNotes(userName: string, notes: string): void;
 
-cardArtRules?(entries: Response_CardArtRuleEntry[]): void;
+  cardArtRules?(entries: Response_CardArtRuleEntry[]): void;
   cardArtRuleAdded?(cardName: string, cardProviderId: string, mode: string, reason: string): void;
   cardArtRuleRemoved?(cardName: string, cardProviderId: string): void;
   userSessions?(userName: string, sessions: ServerInfo_UserSession[]): void;

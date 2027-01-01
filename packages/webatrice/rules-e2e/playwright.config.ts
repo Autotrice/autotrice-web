@@ -1,7 +1,7 @@
 // Rules-automation browser tests (`npm run test:rules-e2e`).
 //
 // Unlike the main e2e suite (docker + upstream servatrice image), this one
-// starts a local servatrice.exe built from the commander-rules server branch
+// starts a local servatrice.exe built from the server's develop branch
 // (see README.md) with the Forge card scripts in fixtures/cardsfolder, so the
 // "Automate card effects" game mode can be driven through the real UI.
 // Ports are random per run (see ports.ts). The existing e2e suite is untouched;

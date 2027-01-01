@@ -60,7 +60,7 @@ export async function login(page: Page): Promise<Player> {
   await loginPage.addHost(HOST_LABEL, '127.0.0.1', WS_PORT);
   await loginPage.selectHost(HOST_LABEL);
   await loginPage.login(name, 'password123');
-  // A commander-rules server newer than the vendored protocol makes the app show an
+  // A rules server newer than the vendored protocol makes the app show an
   // "additional features" notice (Information dialog); close it like a player would.
   const notice = page.getByRole('dialog').filter({ hasText: /supports additional features/i });
   await notice.getByRole('button', { name: /^ok$/i }).click({ timeout: 15_000 }).catch(() => undefined);
