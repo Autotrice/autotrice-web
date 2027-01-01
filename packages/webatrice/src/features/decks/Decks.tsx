@@ -126,10 +126,17 @@ function Decks() {
 
   const [dialog, setDialog] = useState<DecksDialog | null>(null);
   const closeDialog = () => setDialog(null);
+  // History and the storage editors render only once their deck's document has loaded.
+  const isShown = (open: DecksDialog) =>
+    (open.kind !== 'history' && open.kind !== 'edit') || list.documents.has(open.deck.id);
+  // Shortcuts, links and navigation never replace a dialog on screen, which would throw away what was entered in it.
+  const openUnlessShowing = (next: DecksDialog) =>
+    setDialog((current) => (current && isShown(current) ? current : next));
   useEffect(() => {
     if (eventId != null || draftPoolId != null) {
-      setDialog({ kind: 'prerelease' });
+      openUnlessShowing({ kind: 'prerelease' });
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per link, not when a dialog or document changes
   }, [eventId, draftPoolId]);
   const closePrerelease = () => {
     closeDialog();
@@ -231,14 +238,12 @@ function Decks() {
   useEffect(() => {
     const open = (location.state as DecksLocationState | null)?.open;
     if (open === 'create' || open === 'import' || open === 'migrate') {
-      setDialog({ kind: open });
+      openUnlessShowing({ kind: open });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per navigation, not on every state read
   }, [location.key]);
-  // A shortcut never replaces an open dialog, which would throw away what was entered in it.
-  const openFromShortcut = (kind: 'create' | 'import') => setDialog((current) => current ?? { kind });
-  useShortcut('deck.new', () => openFromShortcut('create'), { scope: ShortcutScope.DECK_EDITOR, enabled: list.isConnected });
-  useShortcut('deck.load', () => openFromShortcut('import'), { scope: ShortcutScope.DECK_EDITOR, enabled: list.isConnected });
+  useShortcut('deck.new', () => openUnlessShowing({ kind: 'create' }), { scope: ShortcutScope.DECK_EDITOR, enabled: list.isConnected });
+  useShortcut('deck.load', () => openUnlessShowing({ kind: 'import' }), { scope: ShortcutScope.DECK_EDITOR, enabled: list.isConnected });
   const shareLinks = useDeckShareLinks(dialog?.kind === 'shareLinks');
 
   const startShare = (target: { deckIds: number[] } | { folderPath: string }) => {
@@ -551,7 +556,7 @@ function Decks() {
         />
       )}
 
-      {dialog?.kind === 'edit' && list.documents.has(dialog.deck.id) && (
+      {dialog?.kind === 'edit' && isShown(dialog) && (
         dialog.edit === 'playmat' ? (
           <DeckStoragePlaymatDialog
             key={`playmat:${dialog.deck.id}`}
@@ -572,7 +577,7 @@ function Decks() {
         )
       )}
 
-      {dialog?.kind === 'history' && list.documents.has(dialog.deck.id) && (
+      {dialog?.kind === 'history' && isShown(dialog) && (
         <DeckHistoryDialog
           key={dialog.deck.id}
           deck={dialog.deck}

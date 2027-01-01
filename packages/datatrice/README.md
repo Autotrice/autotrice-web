@@ -1,6 +1,6 @@
 # Datatrice
 
-Redux Toolkit server-data layer for [Sockatrice](https://github.com/Cockatrice/Sockatrice)-based webclients (Cockatrice ecosystem).
+Redux Toolkit server-data layer for [Sockatrice](https://github.com/Autotrice/autotrice-web/tree/develop/packages/sockatrice#readme)-based webclients (Cockatrice ecosystem).
 
 Datatrice owns the **server data** slices of a Cockatrice webclient's Redux store: `server`, `rooms`, and `games`. It also internalizes the Sockatrice-to-store bridge (the `*ResponseImpl` classes), so consumers can wire a `WebClient` to a store in one call:
 
@@ -34,9 +34,9 @@ npm install @autotrice/data @autotrice/sockatrice @reduxjs/toolkit
 
 [gh-pkg-auth]: https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry#authenticating-to-github-packages
 
-## Development (inside the Webatrice monorepo)
+## Development (inside the Autotrice Web monorepo)
 
-Datatrice lives at `packages/datatrice/` in the [Webatrice monorepo](https://github.com/Cockatrice/Webatrice). After cloning and `npm install` at the root:
+Datatrice lives at `packages/datatrice/` in the [Autotrice Web monorepo](https://github.com/Autotrice/autotrice-web). After cloning and `npm install` at the root:
 
 ```sh
 npm run -w @autotrice/data test

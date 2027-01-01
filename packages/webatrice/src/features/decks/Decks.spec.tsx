@@ -375,6 +375,93 @@ describe('Decks shortcuts', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Load deck' }));
     expect(await screen.findByRole('dialog', { name: 'ImportDeckDialog.title' })).toBeInTheDocument();
   });
+
+  it.each([
+    ['a navigation asking for a dialog', { pathname: '/decks' }, { state: { open: 'import' } }, 'ImportDeckDialog.title'],
+    ['an event link', { pathname: '/decks', search: '?prereleaseEvent=5' }, undefined, 'PrereleaseDeckDialog.title'],
+  ])('keeps the open dialog on %s', async (_label, to, options, other) => {
+    const user = userEvent.setup();
+    function Arrive() {
+      const navigate = useNavigate();
+      return <button type="button" onClick={() => navigate(to, options)}>Arrive</button>;
+    }
+    renderWithProviders(
+      <ShortcutProvider><Arrive /><Decks /></ShortcutProvider>,
+      { preloadedState: connectedState, route: '/decks' },
+    );
+    await user.keyboard('{Control>}{Alt>}n{/Alt}{/Control}');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Arrive', hidden: true }));
+
+    expect(screen.getByRole('dialog', { name: 'CreateDeckDialog.title' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: other, hidden: true })).toBeNull();
+  });
+});
+
+describe('Decks dialogs waiting for a deck document', () => {
+  const storage = create(Response_DeckListSchema, {
+    root: create(ServerInfo_DeckStorage_FolderSchema, {
+      items: [
+        create(ServerInfo_DeckStorage_TreeItemSchema, {
+          id: 3, name: 'Burn', file: create(ServerInfo_DeckStorage_FileSchema, { creationTime: 1 }),
+        }),
+      ],
+    }),
+  });
+  const deckXml = '<?xml version="1.0"?><cockatrice_deck version="1"><deckname>Burn</deckname></cockatrice_deck>';
+
+  async function renderStorage() {
+    const user = userEvent.setup();
+    const rendered = renderWithProviders(
+      <ShortcutProvider><Decks /></ShortcutProvider>,
+      { preloadedState: connectedState, route: '/decks' },
+    );
+    act(() => {
+      rendered.store.dispatch(server.Actions.backendDecks({ deckList: storage }));
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    const openFromMenu = async (entry: string) => {
+      await user.click(screen.getByRole('button', { name: 'DeckActionsMenu.more' }));
+      await user.click(screen.getByRole('menuitem', { name: entry }));
+    };
+    const loadDocument = () => act(() => {
+      rendered.store.dispatch(server.Actions.deckDownloaded({ deckId: 3, deck: deckXml }));
+    });
+    return { user, openFromMenu, loadDocument };
+  }
+
+  it.each([
+    ['{Control>}o{/Control}', 'ImportDeckDialog.title'],
+    ['{Control>}{Alt>}n{/Alt}{/Control}', 'CreateDeckDialog.title'],
+  ])('lets %s through while History has no document to show', async (keys, title) => {
+    const { user, openFromMenu, loadDocument } = await renderStorage();
+    await openFromMenu('DeckActionsMenu.history');
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    await user.keyboard(keys);
+    expect(screen.getByRole('dialog', { name: title })).toBeInTheDocument();
+
+    loadDocument();
+    expect(screen.queryByRole('dialog', { name: 'Version history', hidden: true })).toBeNull();
+  });
+
+  it.each([
+    ['DeckActionsMenu.history', 'Version history'],
+    ['DeckActionsMenu.rename', 'DeckStorageEditDialog.title.rename'],
+  ])('lets a shortcut through once a refresh drops the document under %s', async (entry, title) => {
+    const { user, openFromMenu, loadDocument } = await renderStorage();
+    loadDocument();
+    await openFromMenu(entry);
+    expect(screen.getByRole('dialog', { name: title })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Decks.list.refreshLabel', hidden: true }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    await user.keyboard('{Control>}o{/Control}');
+    expect(screen.getByRole('dialog', { name: 'ImportDeckDialog.title' })).toBeInTheDocument();
+  });
 });
 
 describe('Decks delete focus', () => {

@@ -96,8 +96,8 @@ Both seats use the same helpers: pass the guest `Player` to act as the second pl
 
 ## 3. Shared server build, stamp and real-card mode
 
-`bash C:/Users/Dan/projects/cockatrice-plans/refresh-server.sh` checks the shared worktree out at
-`commander/develop`, builds `servatrice` and `scenario_runner` there and writes `build/VERIFY_STAMP`
+`bash C:/Users/Dan/projects/cockatrice-plans/refresh-server.sh`, a script kept outside this repository,
+builds `servatrice` and `scenario_runner` in a shared worktree and writes `build/VERIFY_STAMP` there
 (`commit=<sha>`). `global-setup.ts` stops the run when the stamp is missing, is not `RULES_E2E_EXPECT_COMMIT`,
 or does not contain the commit `vendor/cockatrice` pins (`RULES_E2E_ALLOW_UNSTAMPED=1` skips it for your own
 build). `RULES_E2E_REAL_CARDS=1` points the server at the Forge checkout's cardsfolder and enables
