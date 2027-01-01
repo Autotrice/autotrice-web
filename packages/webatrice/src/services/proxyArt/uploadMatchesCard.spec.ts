@@ -1,4 +1,4 @@
-import { uploadMatchesCard } from './useMyUploadsFor';
+import { cardsWithUploads, uploadMatchesCard } from './uploadMatchesCard';
 
 describe('uploadMatchesCard', () => {
   it('ignores case and spacing', () => {
@@ -10,5 +10,14 @@ describe('uploadMatchesCard', () => {
     expect(uploadMatchesCard('Fire // Ice', 'Fire // Ice')).toBe(true);
     expect(uploadMatchesCard('fire', 'Fire // Ice')).toBe(true);
     expect(uploadMatchesCard('ice', 'Fire // Ice')).toBe(false);
+  });
+});
+
+describe('cardsWithUploads', () => {
+  it('answers like uploadMatchesCard, for a whole list', () => {
+    const hasArt = cardsWithUploads(['sol ring', 'Fire']);
+    expect(hasArt('Sol  Ring')).toBe(true);
+    expect(hasArt('Fire // Ice')).toBe(true);
+    expect(hasArt('Ice')).toBe(false);
   });
 });

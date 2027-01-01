@@ -46,7 +46,7 @@ import { useDeckListViewMode } from './hooks/useDeckListViewMode';
 import { useDeckShareCreate, useDeckSharingSupported, useDeckVisibility } from './hooks/useDeckSharing';
 import { useDeckShareLinks } from './hooks/useDeckShareLinks';
 import { useGuestDecks } from './hooks/useGuestDecks';
-import { dragHasFiles, fromDataTransfer, type SourceFile } from './migration/fileSources';
+import { dragHasFiles, fromDataTransfer, type SourceFile } from '../../services/files';
 import { MigrationDialog } from './migration/MigrationDialog';
 
 const FOLDER_PARAM = 'folder';

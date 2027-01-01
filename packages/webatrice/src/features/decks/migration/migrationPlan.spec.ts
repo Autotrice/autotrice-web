@@ -5,7 +5,7 @@ import {
   type ServerInfo_DeckStorage_Folder,
 } from '@autotrice/sockatrice/generated';
 
-import type { SourceFile } from './fileSources';
+import type { SourceFile } from '../../../services/files';
 import {
   classifySources, groupByFolder, groupByReason, planDeckImport, scanDeckSource, targetPathOf, type ScannedDeck,
 } from './migrationPlan';

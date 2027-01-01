@@ -3,18 +3,28 @@
     "title": "My proxy art",
     "subtitle": "Your own card images. PNG or JPEG, exactly {width}×{height} pixels, up to 2 MB.",
     "refresh": "Refresh",
-    "file": "Image file",
+    "file": "Choose images",
+    "folder": "Choose a folder",
+    "drop": "Drop images or a folder here",
+    "dropFailed": "Couldn't read what you dropped. Choose the files instead.",
+    "batchLabel": "Images to upload",
     "cardName": "Card name",
-    "preview": "Preview of the picked image",
-    "upload": "Upload",
-    "uploading": "Uploading…",
+    "cardNameFor": "Card name for {file}",
+    "upload": "{count, plural, =0 {Upload} one {Upload # image} other {Upload # images}}",
+    "stop": "Stop",
+    "stopping": "Stopping after this one…",
+    "retry": "Try again",
+    "retryFor": "Try again: {file}",
+    "retryFailed": "{count, plural, one {Try # image again} other {Try # images again}}",
+    "remove": "Remove {file}",
+    "clearDone": "Clear uploaded",
     "listLabel": "Your uploads",
     "listFailed": "Couldn't load your uploads.",
     "count": "{count, plural, one {# upload} other {# uploads}} of {limit}",
     "delete": "Delete the art for {name}",
     "unsupported": "This server doesn't store proxy art.",
     "refusal": {
-      "type": "Pick a PNG or JPEG image.",
+      "type": "Not a PNG or JPEG image.",
       "size": "That file is over 2 MB.",
       "dimensions": "The image must be exactly {width}×{height} pixels.",
       "unreadable": "This browser couldn't read that image."
@@ -28,6 +38,28 @@
       "limitReached": "You've reached the limit of {limit} uploads. Delete one to add another.",
       "failed": "The server couldn't store the image. Try again later.",
       "unavailable": "Uploading isn't available right now. You may need to sign in with a registered account."
+    },
+    "status": {
+      "checking": "Checking {count, plural, one {# image} other {# images}}…",
+      "ready": "{ready, plural, one {# image} other {# images}} ready.",
+      "readyWithProblems": "{ready, plural, one {# image} other {# images}} ready, {problems} can't be uploaded.",
+      "progress": "Uploading {current} of {total}…",
+      "allUploaded": "{uploaded, plural, one {# image} other {# images}} uploaded.",
+      "someUploaded": "{uploaded} uploaded, {left} not uploaded.",
+      "skipped": "{count, plural, one {# file that isn't an image was} other {# files that aren't images were}} skipped.",
+      "overLimit": "Only {free, plural, one {# more upload fits} other {# more uploads fit}} on your account, so not all of these images will be uploaded."
+    },
+    "row": {
+      "checking": "Checking…",
+      "uploading": "Uploading…",
+      "sent": "Sent.",
+      "ready": "Ready.",
+      "noName": "Enter a card name.",
+      "duplicate": "Duplicate: the same picture for the same card is already in this list. It won't be sent.",
+      "clash": "This picture is already used for {name}.",
+      "notSent": "Not sent. {reason}",
+      "unknownCard": "Not a known card. Check the name.",
+      "hasArt": "This card already has art. Both are kept."
     }
   }
 }

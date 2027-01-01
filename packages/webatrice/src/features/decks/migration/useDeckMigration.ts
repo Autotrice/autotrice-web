@@ -17,7 +17,7 @@ import {
   type ImportLookups,
 } from '../deckImport';
 import { extraZoneSummary } from '../deckFiles';
-import type { SourceFile } from './fileSources';
+import type { SourceFile } from '../../../services/files';
 import {
   classifySources,
   conflictsWithServer,

@@ -9,7 +9,7 @@ import { cx } from '@app/utils';
 import { DeckDialogFrame } from '../dialogs/DeckDialogFrame';
 import { DECK_FILE_ACCEPT } from '../deckFiles';
 import { currentDesktopOs, DESKTOP_DATA_FOLDERS, type DesktopOs } from './desktopPaths';
-import { dragHasFiles, fromDataTransfer, fromInputFiles, type SourceFile } from './fileSources';
+import { dragHasFiles, fromDataTransfer, fromInputFiles, type SourceFile } from '../../../services/files';
 import { groupByFolder, groupByReason, type ConflictChoice } from './migrationPlan';
 import { useDeckMigration, type DeckMigration, type DeckPreview } from './useDeckMigration';
 

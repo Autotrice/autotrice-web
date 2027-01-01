@@ -2,7 +2,7 @@ export {
   fetchAllPrintings, lookupCard, lookupCards, lookupCardsByIds, lookupCardsCached, lookupCardsForHydration,
   subscribeCardLookups, cardLookupRevision, printingKey, printingRounds,
 } from './lookup';
-export { findCardName, suggestCardNames } from './cardNames';
+export { findCardName, suggestCardNames, type CardNameLookup } from './cardNames';
 export { preferredPrinting } from './preferredPrinting';
 export {
   pickTokenPrinting, resolveTokenArt, tokenIdentityKey, tokenPrintingMatches, type TokenIdentity,

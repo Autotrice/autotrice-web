@@ -8,3 +8,4 @@ export {
   subscribeProxyArt,
   type ProxyArtFetcher,
 } from './proxyArtImages';
+export { cardsWithUploads, uploadMatchesCard } from './uploadMatchesCard';

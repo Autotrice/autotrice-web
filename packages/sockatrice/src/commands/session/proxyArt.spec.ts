@@ -45,6 +45,7 @@ describe('proxy art commands', () => {
     const p = uploadProxyArt('Sol Ring', new Uint8Array([1]));
     expect(send().mock.calls[0][0]).toBe(Command_UploadProxyArt_ext);
     expect(lastOptions().responseExt).toBe(Response_UploadProxyArt_ext);
+    expect((lastOptions() as { timeoutMs?: number }).timeoutMs).toBeGreaterThan(18_000);
     lastOptions().onSuccess(upload({ status: Status.OK, id: 'proxy-a', count: 3, limit: 500 }));
     await expect(p).resolves.toEqual({ kind: 'ok', id: 'proxy-a', count: 3, limit: 500 });
   });

@@ -8,6 +8,7 @@ export * from './cards';
 export * from './decks';
 export * from './debugLog';
 export * from './dexie';
+export * from './files';
 export * from './imports';
 export * from './cardDatabase';
 export * from './PublicServersService';

@@ -23,6 +23,8 @@ export const PROXY_ART_WIDTH = 745;
 export const PROXY_ART_HEIGHT = 1040;
 /** The largest upload the server accepts, in bytes. */
 export const PROXY_ART_MAX_BYTES = 2 * 1024 * 1024;
+/** How long an upload may take: the largest image needs well over the usual limit on a slow connection. */
+const UPLOAD_TIMEOUT_MS = 90_000;
 
 /**
  * What the server said about an upload.
@@ -98,6 +100,7 @@ export function uploadProxyArt(cardName: string, image: Uint8Array): Promise<Upl
       responseExt: Response_UploadProxyArt_ext,
       onSuccess: (resp) => resolve(toUploadResult(resp)),
       onError: () => resolve({ kind: 'unavailable' }),
+      timeoutMs: UPLOAD_TIMEOUT_MS,
     });
   });
 }
