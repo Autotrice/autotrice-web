@@ -2,10 +2,15 @@ import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 
 import type { ProxyArtItem, UploadProxyArtResult } from '@autotrice/sockatrice';
 import { WebClientContext } from '@autotrice/data/react';
+import { useMountedRef } from '@app/hooks';
+
+import { createLimiter } from './createLimiter';
 
 export type ListState = 'loading' | 'ready' | 'failed';
 
-/** The caller's proxy art: the list, a thumbnail URL per id, upload and delete. */
+const THUMBNAILS_AT_ONCE = 4;
+
+/** The caller's proxy art: the list, a thumbnail URL per id, upload and delete. An upload doesn't refresh the list. */
 export function useProxyArt() {
   const client = useContext(WebClientContext);
   const [items, setItems] = useState<ProxyArtItem[]>([]);
@@ -15,9 +20,13 @@ export function useProxyArt() {
   const requested = useRef(new Set<string>());
   const urls = useRef<string[]>([]);
 
-  const refresh = useCallback(async () => {
+  const limitThumbnails = useRef(createLimiter(THUMBNAILS_AT_ONCE));
+  const mounted = useMountedRef();
+
+  /** Reloads the list; resolves to it, or to null when it couldn't be loaded. */
+  const refresh = useCallback(async (): Promise<ProxyArtItem[] | null> => {
     if (!client) {
-      return;
+      return null;
     }
     setListState('loading');
     const result = await client.request.session.listMyProxyArt();
@@ -25,9 +34,10 @@ export function useProxyArt() {
       setItems(result.items);
       setLimit(result.limit);
       setListState('ready');
-    } else {
-      setListState('failed');
+      return result.items;
     }
+    setListState('failed');
+    return null;
   }, [client]);
 
   useEffect(() => {
@@ -43,8 +53,12 @@ export function useProxyArt() {
         continue;
       }
       requested.current.add(id);
-      void client.request.session.getProxyArt(id).then((result) => {
-        if (result.kind !== 'ok') {
+      void limitThumbnails.current(async () => {
+        if (!mounted.current) {
+          return;
+        }
+        const result = await client.request.session.getProxyArt(id);
+        if (result.kind !== 'ok' || !mounted.current) {
           return;
         }
         const url = URL.createObjectURL(new Blob([result.jpeg as BlobPart], { type: 'image/jpeg' }));
@@ -52,22 +66,14 @@ export function useProxyArt() {
         setThumbnails((current) => ({ ...current, [id]: url }));
       });
     }
-  }, [client, items]);
+  }, [client, items, mounted]);
 
   useEffect(() => () => urls.current.forEach((url) => URL.revokeObjectURL(url)), []);
 
   const upload = useCallback(
-    async (cardName: string, image: Uint8Array): Promise<UploadProxyArtResult> => {
-      if (!client) {
-        return { kind: 'unavailable' };
-      }
-      const result = await client.request.session.uploadProxyArt(cardName, image);
-      if (result.kind === 'ok') {
-        await refresh();
-      }
-      return result;
-    },
-    [client, refresh],
+    async (cardName: string, image: Uint8Array): Promise<UploadProxyArtResult> =>
+      (client ? client.request.session.uploadProxyArt(cardName, image) : { kind: 'unavailable' }),
+    [client],
   );
 
   const remove = useCallback(

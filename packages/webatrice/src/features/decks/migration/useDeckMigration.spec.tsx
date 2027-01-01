@@ -7,7 +7,7 @@ import { importReplayFiles, lookupCards, parseCod } from '@app/services';
 import { hasUnloadRisk } from '../../../services/unloadGuard';
 
 import { connectedState, createMockWebClient, makeUser, renderWithProviders } from '../../../__test-utils__';
-import type { SourceFile } from './fileSources';
+import type { SourceFile } from '../../../services/files';
 import { useDeckMigration, type DeckMigration } from './useDeckMigration';
 
 vi.mock('@app/services', async (importOriginal) => ({

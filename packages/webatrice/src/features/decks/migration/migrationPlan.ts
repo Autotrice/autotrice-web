@@ -3,7 +3,7 @@ import type { ParsedDeck } from '@app/types';
 
 import { allDeckFolderPaths, decksUnderFolder, joinDeckPath, MAX_DECK_PATH_LENGTH } from '../deckFolders';
 import { isDeckFileName, readDeckFile } from '../deckFiles';
-import type { SourceFile } from './fileSources';
+import type { SourceFile } from '../../../services/files';
 
 export const MAX_DECK_FILE_BYTES = 0x1fffff;
 export const DEFAULT_DESTINATION = 'Imported from desktop';

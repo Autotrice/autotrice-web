@@ -1,98 +1,62 @@
-import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useCallback, useState, type DragEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ImageUp, RefreshCw, Trash2 } from 'lucide-react';
+import { RefreshCw, Trash2 } from 'lucide-react';
 
 import { server } from '@autotrice/data';
-import { PROXY_ART_HEIGHT, PROXY_ART_WIDTH, type UploadProxyArtResult } from '@autotrice/sockatrice';
-import { AuthGuard, Button, IconButton, PageTitle, TextInput } from '@app/components';
+import { PROXY_ART_HEIGHT, PROXY_ART_WIDTH } from '@autotrice/sockatrice';
+import { AuthGuard, IconButton, PageTitle } from '@app/components';
 import { Layout } from '@app/feature-wrappers/layout';
+import { dragHasFiles, fromDataTransfer, type SourceFile } from '@app/services';
 import { useAppSelector } from '@app/store';
 
-import { ACCEPTED_TYPES, localRefusal, readFileFacts, suggestCardName, type LocalRefusal } from './proxyArtFile';
+import { ProxyArtBatch } from './ProxyArtBatch';
 import { useProxyArt } from './useProxyArt';
-
-const LOCAL_REFUSAL_KEYS = {
-  type: 'ProxyArt.refusal.type',
-  size: 'ProxyArt.refusal.size',
-  dimensions: 'ProxyArt.refusal.dimensions',
-  unreadable: 'ProxyArt.refusal.unreadable',
-} as const satisfies Record<LocalRefusal, string>;
-
-const UPLOAD_OUTCOME_KEYS = {
-  ok: 'ProxyArt.outcome.ok',
-  'not-an-image': 'ProxyArt.outcome.notAnImage',
-  'wrong-size': 'ProxyArt.outcome.wrongSize',
-  'too-large': 'ProxyArt.outcome.tooLarge',
-  'bad-card-name': 'ProxyArt.outcome.badCardName',
-  'limit-reached': 'ProxyArt.outcome.limitReached',
-  failed: 'ProxyArt.outcome.failed',
-  unavailable: 'ProxyArt.outcome.unavailable',
-} as const satisfies Record<UploadProxyArtResult['kind'], string>;
-
-interface Picked {
-  file: File;
-  previewUrl: string;
-  refusal: LocalRefusal | null;
-}
+import { useProxyArtBatch } from './useProxyArtBatch';
 
 export const ProxyArtContent = () => {
   const { t } = useTranslation();
   const { items, limit, listState, thumbnails, refresh, upload, remove } = useProxyArt();
-  const [picked, setPicked] = useState<Picked | null>(null);
-  const [cardName, setCardName] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [outcome, setOutcome] = useState<UploadProxyArtResult | null>(null);
-  const fileInput = useRef<HTMLInputElement>(null);
-  const fileId = useId();
+  const batch = useProxyArtBatch({ refresh, upload });
+  const { add } = batch;
+  const [dragging, setDragging] = useState(false);
+  const [dropFailed, setDropFailed] = useState(false);
 
-  useEffect(() => () => {
-    if (picked) {
-      URL.revokeObjectURL(picked.previewUrl);
-    }
-  }, [picked]);
+  const onAdd = useCallback((sources: SourceFile[]) => {
+    setDropFailed(false);
+    add(sources);
+  }, [add]);
 
-  const onPick = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    setOutcome(null);
-    if (!file) {
-      setPicked(null);
+  const onDrop = async (event: DragEvent<HTMLDivElement>) => {
+    if (!dragHasFiles(event.dataTransfer)) {
       return;
     }
-    const facts = await readFileFacts(file);
-    setPicked({ file, previewUrl: URL.createObjectURL(file), refusal: localRefusal(facts) });
-    if (!cardName.trim()) {
-      setCardName(suggestCardName(file.name));
-    }
-  };
-
-  const onSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!picked || picked.refusal || !cardName.trim()) {
-      return;
-    }
-    setBusy(true);
-    const bytes = new Uint8Array(await picked.file.arrayBuffer());
-    const result = await upload(cardName, bytes);
-    setBusy(false);
-    setOutcome(result);
-    if (result.kind === 'ok') {
-      setPicked(null);
-      setCardName('');
-      if (fileInput.current) {
-        fileInput.current.value = '';
-      }
+    setDragging(false);
+    try {
+      onAdd(await fromDataTransfer(event.dataTransfer));
+    } catch {
+      setDropFailed(true);
     }
   };
-
-  const canUpload = !!picked && !picked.refusal && cardName.trim().length > 0 && !busy;
-  const outcomeText = outcome
-    ? t(UPLOAD_OUTCOME_KEYS[outcome.kind], {
-      limit: outcome.kind === 'limit-reached' || outcome.kind === 'ok' ? outcome.limit : limit,
-    })
-    : null;
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-y-auto bg-bg-base" data-testid="proxy-art">
+    // The whole page takes a drop: a near miss would otherwise make the browser open the image and lose the list.
+    <div
+      className="flex h-full min-h-0 flex-col overflow-y-auto bg-bg-base"
+      data-testid="proxy-art"
+      onDragOver={(event) => {
+        if (dragHasFiles(event.dataTransfer)) {
+          event.preventDefault();
+          setDragging(true);
+        }
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          setDragging(false);
+        }
+      }}
+      onDrop={(event) => void onDrop(event)}
+    >
       <PageTitle
         title={t('ProxyArt.title')}
         subtitle={t('ProxyArt.subtitle', { width: PROXY_ART_WIDTH, height: PROXY_ART_HEIGHT })}
@@ -102,51 +66,15 @@ export const ProxyArtContent = () => {
           </IconButton>
         )}
       />
-      <form onSubmit={onSubmit} className="mx-pad mb-4 flex flex-wrap items-start gap-4 rounded-ui border border-border-subtle p-4">
-        <div className="flex min-w-[240px] flex-1 flex-col gap-3">
-          <label htmlFor={fileId} className="text-[12px] font-medium text-text-secondary">{t('ProxyArt.file')}</label>
-          <input
-            id={fileId}
-            ref={fileInput}
-            type="file"
-            accept={ACCEPTED_TYPES.join(',')}
-            onChange={(event) => void onPick(event)}
-            className="text-[13px] text-text-primary"
-          />
-          <TextInput
-            icon={null}
-            label={t('ProxyArt.cardName')}
-            value={cardName}
-            maxLength={200}
-            onChange={(event) => setCardName(event.target.value)}
-          />
-          {picked?.refusal && (
-            <p role="alert" className="text-[12px] text-danger">
-              {t(LOCAL_REFUSAL_KEYS[picked.refusal], { width: PROXY_ART_WIDTH, height: PROXY_ART_HEIGHT })}
-            </p>
-          )}
-          {outcomeText && (
-            <p
-              role={outcome?.kind === 'ok' ? 'status' : 'alert'}
-              className={outcome?.kind === 'ok' ? 'text-[12px] text-success' : 'text-[12px] text-danger'}
-            >
-              {outcomeText}
-            </p>
-          )}
-          <div>
-            <Button type="submit" variant="primary" icon={<ImageUp size={15} aria-hidden />} disabled={!canUpload}>
-              {busy ? t('ProxyArt.uploading') : t('ProxyArt.upload')}
-            </Button>
-          </div>
-        </div>
-        {picked && (
-          <img
-            src={picked.previewUrl}
-            alt={t('ProxyArt.preview')}
-            className="aspect-[745/1040] w-[180px] rounded-[4.75%/3.4%] border border-border-subtle object-cover"
-          />
-        )}
-      </form>
+      <ProxyArtBatch
+        batch={batch}
+        items={items}
+        limit={limit}
+        listReady={listState === 'ready'}
+        dragging={dragging}
+        dropFailed={dropFailed}
+        onAdd={onAdd}
+      />
       <section className="mx-pad mb-pad flex flex-col gap-2" aria-label={t('ProxyArt.listLabel')}>
         <p role="status" className="text-[12px] text-text-muted" data-testid="proxy-art-count">
           {listState === 'failed'
