@@ -1,4 +1,7 @@
-import { checkRows, newRow, sendableRows, settleSent, splitFolderJunk, withoutDone, type BatchRow } from './batchRows';
+import {
+  checkRows, newRow, sameSizeRows, sendableRows, settleSent, splitFolderJunk, unadjustedRows, withoutDone, type BatchRow,
+} from './batchRows';
+import { FILL_CROP } from './cardCrop';
 
 const file = (name: string, type = 'image/png') => new File(['x'], name, { type });
 
@@ -41,6 +44,26 @@ describe('checkRows', () => {
 
   it('puts a row that was sent first, wherever it is', () => {
     expect(checksOf([row(1, 'Sol Ring', 'p'), row(2, 'Sol Ring', 'p', { status: 'done' })])).toEqual(['duplicate', 'ready']);
+  });
+});
+
+describe('adjusting', () => {
+  const pixels = { width: 816, height: 1110 };
+  const adjusted = { crop: FILL_CROP, image: new Blob(['j']) };
+  const wrong = (id: number, change: Partial<BatchRow> = {}) =>
+    row(id, `Card ${id}`, `p${id}`, { refusal: 'dimensions', pixels, ...change });
+
+  it('makes a refused row ready, and waits while the picture is made', () => {
+    expect(checksOf([wrong(1), wrong(2, { adjusted }), wrong(3, { making: FILL_CROP })])).toEqual(['refused', 'ready', 'checking']);
+  });
+
+  it('finds the rows to fit and the ones of the same size', () => {
+    const rows = [
+      wrong(1), wrong(2, { adjusted }), wrong(3, { making: FILL_CROP }), wrong(4, { refusal: 'unreadable', pixels: null }),
+      wrong(5, { adjusted, status: 'done' }), wrong(6, { pixels: { width: 1110, height: 816 } }), row(7, 'Fits', 'p', { pixels }),
+    ];
+    expect(unadjustedRows(rows).map(({ id }) => id)).toEqual([1, 6]);
+    expect(sameSizeRows(rows, rows[0]).map(({ id }) => id)).toEqual([2, 3]);
   });
 });
 

@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useMemo, useRef, type ChangeEvent, type FormEvent, type ReactNode, type Ref } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Folder, ImageUp, Images, Square } from 'lucide-react';
+import { Crop, Folder, ImageUp, Images, Square } from 'lucide-react';
 
 import type { ProxyArtItem } from '@autotrice/sockatrice';
 import { Button } from '@app/components';
 import { cardsWithUploads, fromInputFiles, type SourceFile } from '@app/services';
 import { cx } from '@app/utils';
 
-import { sendableRows } from './batchRows';
-import { ACCEPTED_TYPES } from './proxyArtFile';
+import { isAdjustable, sameSizeRows, sendableRows, unadjustedRows } from './batchRows';
+import { FILL_CROP, type CardCrop } from './cardCrop';
+import { ProxyArtEditor } from './ProxyArtEditor';
+import { PICKED_TYPES } from './proxyArtFile';
 import { ProxyArtRow, rowElementId } from './ProxyArtRow';
 import type { useProxyArtBatch } from './useProxyArtBatch';
 
@@ -66,7 +68,11 @@ interface ProxyArtBatchProps {
 /** Picking images and sending them: one row per image, one button for all of them. */
 export function ProxyArtBatch({ batch, items, limit, listReady, dragging, dropFailed, onAdd }: ProxyArtBatchProps) {
   const { t } = useTranslation();
-  const { rows, checks, skipped, run, summary, rename, checkName, remove, clearDone, sendNew, retry, retryFailed, stop } = batch;
+  const {
+    rows, checks, skipped, run, summary, adjust, adjustAll, restore, rename, checkName, remove, clearDone, sendNew, retry,
+    retryFailed, stop,
+  } = batch;
+  const [editing, setEditing] = useState<number | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const uploadButton = useRef<HTMLButtonElement>(null);
   const hasArt = useMemo(() => cardsWithUploads(items.map((item) => item.cardName)), [items]);
@@ -74,7 +80,9 @@ export function ProxyArtBatch({ batch, items, limit, listReady, dragging, dropFa
   const retryable = useMemo(() => sendableRows(rows, 'failed').length, [rows]);
 
   const running = run !== null;
-  const checking = rows.filter((row) => !row.checked).length;
+  const checking = rows.filter((row) => checks.get(row.id)?.check === 'checking').length;
+  const unadjusted = unadjustedRows(rows).length;
+  const edited = rows.find((row) => row.id === editing && isAdjustable(row));
   const problems = rows.filter((row) => (
     row.status === 'waiting' && ['refused', 'duplicate', 'no-name'].includes(checks.get(row.id)?.check ?? '')
   )).length;
@@ -109,6 +117,20 @@ export function ProxyArtBatch({ batch, items, limit, listReady, dragging, dropFa
     ((neighbour as HTMLElement | null | undefined) ?? fileInput.current)?.focus();
     remove(id);
   }, [remove]);
+
+  const onRestore = useCallback((id: number) => {
+    document.getElementById(rowElementId(id))?.focus();
+    restore(id);
+  }, [restore]);
+
+  const closeEditor = useCallback(() => setEditing(null), []);
+
+  const onApply = (crop: CardCrop, forSameSize: boolean) => {
+    if (edited) {
+      adjust([edited, ...(forSameSize ? sameSizeRows(rows, edited) : [])].map((row) => row.id), crop);
+    }
+    closeEditor();
+  };
 
   const onNameDone = useCallback((id: number) => void checkName(id), [checkName]);
 
@@ -145,7 +167,7 @@ export function ProxyArtBatch({ batch, items, limit, listReady, dragging, dropFa
         <FilePick
           label={t('ProxyArt.file')}
           icon={<Images size={15} aria-hidden />}
-          accept={ACCEPTED_TYPES.join(',')}
+          accept={PICKED_TYPES.join(',')}
           inputRef={fileInput}
           onAdd={onAdd}
         />
@@ -157,6 +179,20 @@ export function ProxyArtBatch({ batch, items, limit, listReady, dragging, dropFa
         />
         <span className="text-[13px] text-text-muted">{t('ProxyArt.drop')}</span>
       </div>
+      {!running && unadjusted > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            icon={<Crop size={15} aria-hidden />}
+            onClick={() => {
+              uploadButton.current?.focus({ preventScroll: true });
+              adjustAll();
+            }}
+          >
+            {t('ProxyArt.adjustAll', { count: unadjusted })}
+          </Button>
+          <span className="text-[12px] text-text-muted">{t('ProxyArt.adjustAllHint')}</span>
+        </div>
+      )}
       {rows.length > 0 && (
         <ul aria-label={t('ProxyArt.batchLabel')} className="flex max-h-[60vh] flex-col gap-2 overflow-y-auto">
           {rows.map((row) => (
@@ -171,6 +207,8 @@ export function ProxyArtBatch({ batch, items, limit, listReady, dragging, dropFa
               onNameDone={onNameDone}
               onRetry={onRetry}
               onRemove={onRemove}
+              onAdjust={setEditing}
+              onRestore={onRestore}
             />
           ))}
         </ul>
@@ -227,6 +265,17 @@ export function ProxyArtBatch({ batch, items, limit, listReady, dragging, dropFa
           </Button>
         )}
       </div>
+      {edited?.pixels && (
+        <ProxyArtEditor
+          key={edited.id}
+          file={edited.file}
+          picture={edited.pixels}
+          initial={edited.adjusted?.crop ?? FILL_CROP}
+          sameSize={sameSizeRows(rows, edited).length}
+          onApply={onApply}
+          onClose={closeEditor}
+        />
+      )}
     </form>
   );
 }

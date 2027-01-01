@@ -1,7 +1,7 @@
 {
   "ProxyArt": {
     "title": "My proxy art",
-    "subtitle": "Your own card images. PNG or JPEG, exactly {width}×{height} pixels, up to 2 MB.",
+    "subtitle": "Your own card images: PNG or JPEG, exactly {width}×{height} pixels, up to 2 MB. Other images can be adjusted here.",
     "refresh": "Refresh",
     "file": "Choose images",
     "folder": "Choose a folder",
@@ -24,10 +24,12 @@
     "delete": "Delete the art for {name}",
     "unsupported": "This server doesn't store proxy art.",
     "refusal": {
-      "type": "Not a PNG or JPEG image.",
+      "type": "Not a PNG, JPEG or WebP image.",
       "size": "That file is over 2 MB.",
       "dimensions": "The image must be exactly {width}×{height} pixels.",
-      "unreadable": "This browser couldn't read that image."
+      "unreadable": "This browser couldn't read that image.",
+      "webp": "A WebP image can't be uploaded as it is.",
+      "tooBig": "That image is too large to adjust here (up to {megabytes} MB and {megapixels} megapixels)."
     },
     "outcome": {
       "ok": "Uploaded.",
@@ -59,7 +61,32 @@
       "clash": "This picture is already used for {name}.",
       "notSent": "Not sent. {reason}",
       "unknownCard": "Not a known card. Check the name.",
-      "hasArt": "This card already has art. Both are kept."
+      "hasArt": "This card already has art. Both are kept.",
+      "adjusting": "Adjusting…",
+      "adjusted": "Adjusted.",
+      "adjustFailed": "This browser couldn't adjust that image. Try again, or make the file smaller first."
+    },
+    "adjust": "Adjust",
+    "adjustFor": "Adjust {file}",
+    "adjustAgain": "Adjust again",
+    "adjustAgainFor": "Adjust {file} again",
+    "useOriginal": "Use the original",
+    "useOriginalFor": "Use the original of {file}",
+    "adjustAll": "{count, plural, one {Fit # image automatically} other {Fit # images automatically}}",
+    "adjustAllHint": "Crops from the middle to fill the card.",
+    "editor": {
+      "title": "Adjust the image",
+      "frame": "Picture on the card",
+      "hint": "Drag to move the picture, scroll or pinch to zoom. With the keyboard: arrow keys move it, + and - zoom.",
+      "zoom": "Zoom",
+      "fill": "Fill the card",
+      "whole": "Show the whole image",
+      "turn": "Turn",
+      "sameSize": "{count, plural, one {Use for the # other image of this size} other {Use for the # other images of this size}}",
+      "blurry": "The picture is small for a card and may look blurry.",
+      "reset": "Reset",
+      "cancel": "Cancel",
+      "apply": "Apply"
     }
   }
 }

@@ -1,6 +1,8 @@
-import { cardNameCandidates, localRefusal, matchCardName, readFileFacts, suggestCardName } from './proxyArtFile';
+import {
+  canAdjust, cardNameCandidates, localRefusal, matchCardName, readFileFacts, suggestCardName, type LocalRefusal,
+} from './proxyArtFile';
 
-const ok = { type: 'image/png', bytes: 500_000, width: 745, height: 1040 };
+const ok = { type: 'image/png', bytes: 500_000, pixels: 745 * 1040, width: 745, height: 1040 };
 
 describe('localRefusal', () => {
   it('accepts a 745x1040 PNG or JPEG under 2 MB', () => {
@@ -8,8 +10,20 @@ describe('localRefusal', () => {
     expect(localRefusal({ ...ok, type: 'image/jpeg' })).toBeNull();
   });
 
+  it('refuses what is too large to adjust, decoded or not', () => {
+    expect(localRefusal({ ...ok, bytes: 50 * 1024 * 1024 + 1, width: null, height: null })).toBe('too-big');
+    expect(localRefusal({ ...ok, pixels: 50_000_001, width: null, height: null })).toBe('too-big');
+    expect(localRefusal({ ...ok, bytes: 50 * 1024 * 1024 })).toBe('size');
+  });
+
+  it('can adjust an image that is only the wrong size, too heavy or a WebP', () => {
+    expect((['webp', 'size', 'dimensions'] as const).every(canAdjust)).toBe(true);
+    expect([null, 'type', 'unreadable', 'too-big'].some((refusal) => canAdjust(refusal as LocalRefusal | null))).toBe(false);
+  });
+
   it('refuses other types, big files, unreadable images and the wrong size, in that order', () => {
-    expect(localRefusal({ ...ok, type: 'image/webp' })).toBe('type');
+    expect(localRefusal({ ...ok, type: 'image/gif' })).toBe('type');
+    expect(localRefusal({ ...ok, type: 'image/webp' })).toBe('webp');
     expect(localRefusal({ ...ok, bytes: 2 * 1024 * 1024 + 1 })).toBe('size');
     expect(localRefusal({ ...ok, width: null, height: null })).toBe('unreadable');
     expect(localRefusal({ ...ok, width: 744 })).toBe('dimensions');
@@ -30,7 +44,12 @@ describe('readFileFacts', () => {
   it('does not decode a file that is refused anyway', async () => {
     const decode = vi.fn(() => Promise.resolve({ width: 745, height: 1040, close: vi.fn() }));
     vi.stubGlobal('createImageBitmap', decode);
-    await readFileFacts(new File(['x'], 'a.webp', { type: 'image/webp' }));
+    await readFileFacts(new File(['x'], 'a.gif', { type: 'image/gif' }));
+    const hugePng = new Uint8Array(24);
+    hugePng.set([0x89, 0x50, 0x4e, 0x47]);
+    hugePng.set([0, 1, 0, 0, 0, 1, 0, 0], 16);
+    const huge = await readFileFacts(new File([hugePng], 'huge.png', { type: 'image/png' }));
+    expect(localRefusal(huge)).toBe('too-big');
     expect(decode).not.toHaveBeenCalled();
     expect(await readFileFacts(new File(['x'], 'a.png', { type: 'image/png' }))).toMatchObject({ width: 745, height: 1040 });
   });
