@@ -20,7 +20,7 @@ This is interactive: pick which package(s) changed, pick the bump level (patch /
 
 ## How releases happen
 
-On every push to `master`, the `release.yml` workflow runs `changesets/action`. If there are pending changesets, it opens (or updates) a **"Version Packages"** PR that:
+On every push to `main`, the `release.yml` workflow runs `changesets/action`. If there are pending changesets, it opens (or updates) a **"Version Packages"** PR that:
 
 - bumps the relevant package versions
 - updates internal dep ranges (datatrice's peerDep on Sockatrice, webatrice's deps on both) when their targets bump

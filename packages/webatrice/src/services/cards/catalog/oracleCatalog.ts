@@ -5,6 +5,7 @@ import type { ScryfallCard } from '../../scryfall/types';
 import { bulkPutCatalogRows } from './scryfallCache';
 import { scryfallToLookup } from './scryfallCardMapper';
 import type { LookupResult } from './types';
+import { writeLocalStorage } from '../../storage/localStorage';
 
 export const ORACLE_CATALOG_STATE_KEY = 'webatrice.oracleCatalog';
 export const ORACLE_CATALOG_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
@@ -40,11 +41,7 @@ function readState(): OracleCatalogState {
 }
 
 function writeState(state: OracleCatalogState): void {
-  try {
-    localStorage.setItem(ORACLE_CATALOG_STATE_KEY, JSON.stringify(state));
-  } catch {
-    // Storage unavailable: the check simply repeats next time.
-  }
+  writeLocalStorage(ORACLE_CATALOG_STATE_KEY, JSON.stringify(state));
 }
 
 function isToken(card: ScryfallCard): boolean {

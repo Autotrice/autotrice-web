@@ -6,7 +6,7 @@ applyTo: "packages/sockatrice/**"
 
 Sockatrice is the **WebSocket transport layer** for [Cockatrice](https://github.com/Cockatrice/Cockatrice) — protobuf-over-WebSocket against a Servatrice host, command/response correlation, keep-alive, and reconnect policy. Extracted from the webclient; shipped as a standalone tarball release.
 
-Sibling to [Webatrice](https://github.com/seavor/Webatrice) (the React webclient, consumes the singleton via `useWebClient()`) and [Datatrice](https://github.com/seavor/Datatrice) (the Redux store, consumes response callbacks via `attachResponseHandlers(store)`). Sockatrice owns no UI and no Redux.
+Sibling to [Webatrice](../../packages/webatrice/) (the React webclient, consumes the singleton via `useWebClient()`) and [Datatrice](../../packages/datatrice/) (the Redux store, consumes response callbacks via `attachResponseHandlers(store)`). Sockatrice owns no UI and no Redux.
 
 ## Position in the Cockatrice ecosystem
 

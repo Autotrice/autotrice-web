@@ -1,4 +1,4 @@
-import { readLocalStorage, writeLocalStorage } from './localStorage';
+import { readLocalStorage, removeLocalStorage, writeLocalStorage } from './localStorage';
 
 describe('localStorage helpers', () => {
   afterEach(() => {
@@ -29,5 +29,18 @@ describe('localStorage helpers', () => {
     });
 
     expect(readLocalStorage('k')).toBeNull();
+  });
+
+  it('removes a value, and shrugs off blocked storage', () => {
+    writeLocalStorage('k', 'v');
+    removeLocalStorage('k');
+
+    expect(readLocalStorage('k')).toBeNull();
+
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+      throw new DOMException('blocked', 'SecurityError');
+    });
+
+    expect(() => removeLocalStorage('k')).not.toThrow();
   });
 });

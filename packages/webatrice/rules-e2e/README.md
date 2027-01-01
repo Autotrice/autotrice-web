@@ -1,7 +1,7 @@
 # Rules-automation browser tests
 
 Playwright specs that drive the built Webatrice app in two browser contexts (two players)
-against a local `servatrice.exe` built from the `commander-rules` server branch, with
+against a local `servatrice.exe` built from the server's `develop` branch ([Autotrice/autotrice](https://github.com/Autotrice/autotrice)), with
 "Automate card effects" on (and one spec with it off). No docker, no database, no internet:
 the existing e2e network stubbing (`../e2e/fixtures/test.ts`) is reused, and the server reads
 the tiny Forge-format scripts in `fixtures/cardsfolder` (Forest, Mountain, Lightning Bolt,
@@ -10,7 +10,7 @@ Grizzly Bears, Quick Study, Elvish Visionary, Twin Study). The main `e2e/` suite
 ## 1. Build the server (Windows, once per server change)
 
 ```
-git -C C:/Users/Dan/projects/cockatrice worktree add C:/Users/Dan/projects/cockatrice-e2e-server commander/commander-rules --detach
+git -C C:/Users/Dan/projects/cockatrice worktree add C:/Users/Dan/projects/cockatrice-e2e-server commander/develop --detach
 ```
 
 Then configure and build only the `servatrice` target the way the other server worktrees do
@@ -97,7 +97,7 @@ Both seats use the same helpers: pass the guest `Player` to act as the second pl
 ## 3. Shared server build, stamp and real-card mode
 
 `bash C:/Users/Dan/projects/cockatrice-plans/refresh-server.sh` checks the shared worktree out at
-`commander/commander-rules`, builds `servatrice` and `scenario_runner` there and writes `build/VERIFY_STAMP`
+`commander/develop`, builds `servatrice` and `scenario_runner` there and writes `build/VERIFY_STAMP`
 (`commit=<sha>`). `global-setup.ts` stops the run when the stamp is missing, is not `RULES_E2E_EXPECT_COMMIT`,
 or does not contain the commit `vendor/cockatrice` pins (`RULES_E2E_ALLOW_UNSTAMPED=1` skips it for your own
 build). `RULES_E2E_REAL_CARDS=1` points the server at the Forge checkout's cardsfolder and enables

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { writeLocalStorage } from './storage/localStorage';
 
 export const PUBLIC_SERVERS_URL = 'https://cockatrice.github.io/public-servers.json';
 
@@ -57,11 +58,7 @@ function readCache(): PublicServer[] | null {
 }
 
 function writeCache(servers: PublicServer[]): void {
-  try {
-    window.localStorage.setItem(CACHE_KEY, JSON.stringify({ servers }));
-  } catch {
-    // Storage full or blocked: the cache is a convenience, not a requirement.
-  }
+  writeLocalStorage(CACHE_KEY, JSON.stringify({ servers }));
 }
 
 export async function fetchPublicServers(timeoutMs = FETCH_TIMEOUT_MS): Promise<PublicServer[]> {

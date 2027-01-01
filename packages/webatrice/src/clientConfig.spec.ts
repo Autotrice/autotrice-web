@@ -15,7 +15,7 @@ describe('clientConfig', () => {
 
   it('covers the server feature list except the known challenge-response gap', () => {
     // Hardcoded from FeatureSet::initalizeFeatureList in
-    // libcockatrice_protocol/libcockatrice/protocol/featureset.cpp (commander-rules).
+    // libcockatrice_protocol/libcockatrice/protocol/featureset.cpp (develop).
     // Update both together. Features the client advertises but the server does not list are fine.
     const serverFeatures = [
       'client_id',

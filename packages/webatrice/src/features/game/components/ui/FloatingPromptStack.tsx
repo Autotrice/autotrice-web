@@ -22,18 +22,15 @@ import {
   type PanelPoint,
 } from '../../dialogs/shared/useFloatingPanelGeometry';
 import { GAME_FOCUS_RING } from './focusRing';
+import { removeLocalStorage, writeLocalStorage } from '@app/services';
 
 const STORAGE_KEY = 'webatrice.promptStack';
 
 function writeStoredPosition(pos: PanelPoint | null): void {
-  try {
-    if (pos === null) {
-      window.localStorage.removeItem(`${STORAGE_KEY}Position`);
-    } else {
-      window.localStorage.setItem(`${STORAGE_KEY}Position`, JSON.stringify(pos));
-    }
-  } catch {
-    // Storage unavailable: keep position in memory only.
+  if (pos === null) {
+    removeLocalStorage(`${STORAGE_KEY}Position`);
+  } else {
+    writeLocalStorage(`${STORAGE_KEY}Position`, JSON.stringify(pos));
   }
 }
 

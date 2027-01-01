@@ -5,12 +5,13 @@
   "license": "GPL-2.0-or-later",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/seavor/Sockatrice.git"
+    "url": "git+https://github.com/Autotrice/autotrice-web.git",
+    "directory": "packages/sockatrice"
   },
   "bugs": {
-    "url": "https://github.com/seavor/Sockatrice/issues"
+    "url": "https://github.com/Autotrice/autotrice-web/issues"
   },
-  "homepage": "https://github.com/seavor/Sockatrice#readme",
+  "homepage": "https://github.com/Autotrice/autotrice-web/tree/develop/packages/sockatrice#readme",
   "engines": {
     "node": ">=20"
   },

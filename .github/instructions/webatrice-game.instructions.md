@@ -10,7 +10,7 @@ This is the most parity-sensitive feature in the webclient — desktop and webcl
 
 ## Rules automation
 
-Before designing or changing any rules-automation UI or client resolver, read [docs/rules-design-approach.md](../../docs/rules-design-approach.md) (companion to the canonical server doc in [Autotrice `docs/rules-design-approach.md`](https://github.com/Autotrice/autotrice/blob/commander-rules/docs/rules-design-approach.md)). Key invariants: manual play always works, rules are generic (never branch on card names), games with automation off run no server or client automation, server snapshots own server-backed state, target highlighting runs only on aim or stack hover, and battlefield/selector code stays O(N) and memoized for 150–800+ permanent boards without caching stale client copies of server-owned state.
+Before designing or changing any rules-automation UI or client resolver, read [docs/rules-design-approach.md](../../docs/rules-design-approach.md) (companion to the canonical server doc in [Autotrice `docs/rules-design-approach.md`](https://github.com/Autotrice/autotrice/blob/develop/docs/rules-design-approach.md)). Key invariants: manual play always works, rules are generic (never branch on card names), games with automation off run no server or client automation, server snapshots own server-backed state, target highlighting runs only on aim or stack hover, and battlefield/selector code stays O(N) and memoized for 150–800+ permanent boards without caching stale client copies of server-owned state.
 
 ## Battlefield grid
 
@@ -88,10 +88,10 @@ Affecting Datatrice's [game.listeners.zones.ts](../../packages/datatrice/src/sto
 - **Seat cards and piles** (PlayerBoard, through `useSeatDragSource`): the drag data sets `activationDistance: 4`, so the pointer must leave a 4px box around the press point along either axis; a release inside it is a click, delivered to the source's `onRelease` (selection, pending attach). Same sensor, same coordinator (`useGameDnd`).
 - **Right-click** (`useArrowDrag`'s `ARROW_DRAG_THRESHOLD_PX = 4`): 4px of motion budget before a right-click promotes from "open context menu" to "drag-to-draw-arrow." More grace because menus need a confirmation gesture.
 
-A regression on either side silently breaks its corresponding click-through path (left: card click for arrow source/target; right: context menu open) because a drag start fires `cancelPendingOnDragStart` before the pending pick's click resolver runs.
+A regression on either side silently breaks its corresponding click-through path (left: card click for arrow source/target; right: context menu open) because a press that turns into a drag never reaches the click resolver. Starting a drag does not drop a pending arrow or target pick (`cancelPendingOnDragStart` does nothing); Esc, a click on empty board or a pick ends it.
 
 Press-and-hold-without-motion as an alternative activation path was attempted via dnd-kit's combined `{ distance, delay, tolerance }` constraint but surfaces a latent double-`handleStart` bug (the delay-timer's `setTimeout` is never cleared when motion activates first). Implementing press-and-hold requires a custom sensor — deferred until requested.
 
 ## Message log
 
-Formatters in [messageLog.ts](../../packages/webatrice/src/store/game/messageLog.ts) mirror desktop `message_log_widget.cpp` — each `format*` function corresponds to a `log*` slot. Returning `null` means "desktop doesn't log this case" (e.g. same-zone table reorders). Preserve the null semantics when adding new formatters; callers rely on it to suppress lines.
+Formatters in [messageLog.ts](../../packages/datatrice/src/store/games/messageLog.ts) mirror desktop `message_log_widget.cpp` — each `format*` function corresponds to a `log*` slot. Returning `null` means "desktop doesn't log this case" (e.g. same-zone table reorders). Preserve the null semantics when adding new formatters; callers rely on it to suppress lines.

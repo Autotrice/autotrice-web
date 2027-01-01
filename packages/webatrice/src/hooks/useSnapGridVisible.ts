@@ -1,4 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react';
+import { readLocalStorage, writeLocalStorage } from '../services/storage/localStorage';
 
 /**
  * Global toggle for the battlefield's snap-position dashed outlines.
@@ -16,25 +17,11 @@ import { useCallback, useSyncExternalStore } from 'react';
 const STORAGE_KEY = 'webatrice.snapGridVisible';
 
 function loadPersisted(): boolean {
-  if (typeof window === 'undefined') {
-    return false;
-  }
-  try {
-    return window.localStorage.getItem(STORAGE_KEY) === '1';
-  } catch {
-    return false;
-  }
+  return readLocalStorage(STORAGE_KEY) === '1';
 }
 
 function persist(value: boolean): void {
-  if (typeof window === 'undefined') {
-    return;
-  }
-  try {
-    window.localStorage.setItem(STORAGE_KEY, value ? '1' : '0');
-  } catch {
-    /* nothing we can do */
-  }
+  writeLocalStorage(STORAGE_KEY, value ? '1' : '0');
 }
 
 let singleton: boolean = loadPersisted();

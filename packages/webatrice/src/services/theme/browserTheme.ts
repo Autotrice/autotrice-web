@@ -1,4 +1,5 @@
 import type { ColorScheme } from './palettes';
+import { removeLocalStorage, writeLocalStorage } from '../storage/localStorage';
 
 export const BROWSER_THEME_PROTOCOL_VERSION = 1;
 export const BROWSER_THEME_REQUEST_TYPE = 'webatrice:browser-theme:request';
@@ -187,14 +188,10 @@ export function readBootBrowserTheme(): BrowserThemeSnapshot | null {
 }
 
 export function writeBootBrowserTheme(snapshot: BrowserThemeSnapshot | null): void {
-  try {
-    if (snapshot) {
-      localStorage.setItem(BROWSER_THEME_STORAGE_KEY, JSON.stringify(snapshot));
-    } else {
-      localStorage.removeItem(BROWSER_THEME_STORAGE_KEY);
-    }
-  } catch {
-    // Storage blocked: the live session still applies the theme in memory.
+  if (snapshot) {
+    writeLocalStorage(BROWSER_THEME_STORAGE_KEY, JSON.stringify(snapshot));
+  } else {
+    removeLocalStorage(BROWSER_THEME_STORAGE_KEY);
   }
 }
 

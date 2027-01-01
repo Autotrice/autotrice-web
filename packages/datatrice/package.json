@@ -5,12 +5,13 @@
   "license": "GPL-2.0-or-later",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Cockatrice/Datatrice.git"
+    "url": "git+https://github.com/Autotrice/autotrice-web.git",
+    "directory": "packages/datatrice"
   },
   "bugs": {
-    "url": "https://github.com/Cockatrice/Datatrice/issues"
+    "url": "https://github.com/Autotrice/autotrice-web/issues"
   },
-  "homepage": "https://github.com/Cockatrice/Datatrice#readme",
+  "homepage": "https://github.com/Autotrice/autotrice-web/tree/develop/packages/datatrice#readme",
   "engines": {
     "node": ">=20"
   },

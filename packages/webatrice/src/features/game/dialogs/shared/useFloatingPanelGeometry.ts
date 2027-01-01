@@ -7,6 +7,7 @@ import {
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
+import { readLocalStorage, removeLocalStorage, writeLocalStorage } from '@app/services';
 
 export interface PanelPoint {
   x: number;
@@ -23,11 +24,11 @@ const HEADER_VISIBLE_PX = 60;
 const STORE_DELAY_MS = 500;
 
 function readStored<K extends string>(key: string, fields: readonly K[]): Record<K, number> | null {
+  const raw = readLocalStorage(key);
+  if (!raw) {
+    return null;
+  }
   try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) {
-      return null;
-    }
     const parsed = JSON.parse(raw);
     if (parsed && fields.every((f) => typeof parsed[f] === 'number' && Number.isFinite(parsed[f]))) {
       return Object.fromEntries(fields.map((f) => [f, parsed[f]])) as Record<K, number>;
@@ -39,11 +40,7 @@ function readStored<K extends string>(key: string, fields: readonly K[]): Record
 }
 
 function writeStored(key: string, value: PanelPoint | PanelSize): void {
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Storage disabled or full: the geometry holds for this panel only.
-  }
+  writeLocalStorage(key, JSON.stringify(value));
 }
 
 export function readStoredPosition(storageKey: string): PanelPoint | null {
@@ -59,11 +56,7 @@ export function storedSizeKey(storageKey: string): string {
 }
 
 export function readStoredSize(storageKey: string): PanelSize | null {
-  try {
-    window.localStorage.removeItem(`${storageKey}Size`);
-  } catch {
-    // Storage disabled: there is nothing stale to drop.
-  }
+  removeLocalStorage(`${storageKey}Size`);
   const size = readStored(storedSizeKey(storageKey), ['w', 'h']);
   // A size of zero or less is no size the user could have resized to.
   return size && size.w > 0 && size.h > 0 ? size : null;

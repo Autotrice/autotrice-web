@@ -19,17 +19,14 @@ import {
 } from '../deckGrid';
 import type { DeckSummary } from '../deckSummary';
 import type { FlatDeck } from '../deckTree';
+import { readLocalStorage, writeLocalStorage } from '@app/services';
 
 export const SORT_STORAGE_KEY = 'decks:sort';
 
 export function readStoredSort(): DeckGridSort {
-  try {
-    const raw = window.localStorage.getItem(SORT_STORAGE_KEY);
-    if (raw && (DECK_GRID_SORTS as readonly string[]).includes(raw)) {
-      return raw as DeckGridSort;
-    }
-  } catch {
-    return 'newest';
+  const raw = readLocalStorage(SORT_STORAGE_KEY);
+  if (raw && (DECK_GRID_SORTS as readonly string[]).includes(raw)) {
+    return raw as DeckGridSort;
   }
   return 'newest';
 }
@@ -53,11 +50,7 @@ export function useDeckGrid(decks: readonly FlatDeck[], summaries: ReadonlyMap<n
   const [sort, setSort] = useState<DeckGridSort>(readStoredSort);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(SORT_STORAGE_KEY, sort);
-    } catch {
-      return;
-    }
+    writeLocalStorage(SORT_STORAGE_KEY, sort);
   }, [sort]);
 
   // The art-pack index loads after the first render: rebuild the tiles when it arrives, or a deck pinned to a pack

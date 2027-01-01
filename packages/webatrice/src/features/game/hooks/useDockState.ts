@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { readLocalStorage, writeLocalStorage } from '@app/services';
 
 export type DockTab = 'log' | 'players' | 'spectators' | 'party' | 'history';
 
@@ -31,14 +32,7 @@ export function parseDockState(raw: string | null | undefined): DockState {
 }
 
 function readPersisted(): DockState {
-  if (typeof window === 'undefined') {
-    return DEFAULT_STATE;
-  }
-  try {
-    return parseDockState(window.localStorage.getItem(STORAGE_KEY));
-  } catch {
-    return DEFAULT_STATE;
-  }
+  return parseDockState(readLocalStorage(STORAGE_KEY));
 }
 
 export function useDockState(): DockState & {
@@ -48,14 +42,7 @@ export function useDockState(): DockState & {
   const [state, setState] = useState<DockState>(readPersisted);
 
   useEffect(() => {
-    if (typeof window === 'undefined') {
-      return;
-    }
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      return;
-    }
+    writeLocalStorage(STORAGE_KEY, JSON.stringify(state));
   }, [state]);
 
   const setCollapsed = useCallback((collapsed: boolean) => {

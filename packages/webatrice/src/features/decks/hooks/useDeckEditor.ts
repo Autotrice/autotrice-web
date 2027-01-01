@@ -132,6 +132,15 @@ export interface UseDeckEditor {
   redo: (steps?: number) => void;
 }
 
+interface HydrationRequest {
+  document: string;
+  signal: AbortSignal;
+  /** True once the result is no longer wanted: nothing is applied and no error is reported. */
+  isStale: () => boolean;
+  onHydrated: (parsed: ReturnType<typeof parseCod>, hydrated: HydratedDeck) => void;
+  onFailed?: () => void;
+}
+
 export function useDeckEditor(deckId: number | null, draftToken: string | null = null): UseDeckEditor {
   const webClient = useWebClient();
   const store = useStore<RootState>();
@@ -205,6 +214,39 @@ export function useDeckEditor(deckId: number | null, draftToken: string | null =
     }
   }, []);
 
+  // The one parse → hydrate → card-data refresh → error pipeline behind both a draft and a saved deck.
+  const hydrateAndTrackDeck = useCallback(async ({ document, signal, isStale, onHydrated, onFailed }: HydrationRequest) => {
+    try {
+      const parsed = parseCod(document);
+      publishProvisional(document, parsed);
+      let refresh: Promise<DeckCardDataRefresh> | undefined;
+      const hydrated = await hydrateDeck(parsed, signal, (pending) => {
+        refresh = pending;
+      });
+      if (isStale()) {
+        return;
+      }
+      deckRef.current = hydrated;
+      lastAssignedRef.current = hydrated;
+      setDeck(hydrated);
+      setHydrating(false);
+      provisionalDocumentRef.current = null;
+      clearHistory();
+      onHydrated(parsed, hydrated);
+      void refresh?.then((data) => applyCardDataRefresh(data, signal));
+      setLoading(false);
+    } catch (err) {
+      if (isStale() || (err as { name?: string })?.name === 'AbortError') {
+        return;
+      }
+      onFailed?.();
+      console.error('Failed to parse deck XML', err);
+      clearProvisional();
+      setNotFound(true);
+      setLoading(false);
+    }
+  }, [publishProvisional, clearProvisional, clearHistory, applyCardDataRefresh]);
+
   const identity = deckId ?? draftToken;
   const [seededIdentity, setSeededIdentity] = useState(identity);
   if (seededIdentity !== identity) {
@@ -251,41 +293,17 @@ export function useDeckEditor(deckId: number | null, draftToken: string | null =
       clearProvisional();
       setLoading(true);
     });
-    (async () => {
-      try {
-        const parsed = parseCod(cod);
-        publishProvisional(cod, parsed);
-        let refresh: Promise<DeckCardDataRefresh> | undefined;
-        const hydrated = await hydrateDeck(parsed, controller.signal, (pending) => {
-          refresh = pending;
-        });
-        if (controller.signal.aborted) {
-          return;
-        }
-        deckRef.current = hydrated;
-        lastAssignedRef.current = hydrated;
-        setCachedDraft(draftToken, hydrated);
-        void refresh?.then((data) => applyCardDataRefresh(data, controller.signal));
-        setDeck(hydrated);
-        setHydrating(false);
-        provisionalDocumentRef.current = null;
-        clearHistory();
-        setLoading(false);
-      } catch (err) {
-        if (controller.signal.aborted || (err as { name?: string })?.name === 'AbortError') {
-          return;
-        }
-        console.error('Failed to parse deck XML', err);
-        clearProvisional();
-        setNotFound(true);
-        setLoading(false);
-      }
-    })();
+    void hydrateAndTrackDeck({
+      document: cod,
+      signal: controller.signal,
+      isStale: () => controller.signal.aborted,
+      onHydrated: (_parsed, hydrated) => setCachedDraft(draftToken, hydrated),
+    });
     return () => {
       controller.abort();
       unsubscribe();
     };
-  }, [isDraft, draftToken, clearHistory, publishProvisional, clearProvisional, applyCardDataRefresh]);
+  }, [isDraft, draftToken, clearProvisional, hydrateAndTrackDeck]);
 
   // --- Load ---
   useEffect(() => {
@@ -365,31 +383,20 @@ export function useDeckEditor(deckId: number | null, draftToken: string | null =
         return;
       }
       downloadReceivedRef.current = true;
-      (async () => {
-        const controller = hydrationControllerRef.current;
-        if (!controller || controller.signal.aborted) {
-          return;
-        }
-        try {
-          const parsed = parseCod(payload.deck);
-          publishProvisional(payload.deck, parsed);
-          let refresh: Promise<DeckCardDataRefresh> | undefined;
-          const hydrated = await hydrateDeck(parsed, controller.signal, (pending) => {
-            refresh = pending;
-          });
-          if (controller.signal.aborted || !requests.isCurrent(payload.requestId)) {
-            return;
-          }
+      const controller = hydrationControllerRef.current;
+      if (!controller || controller.signal.aborted) {
+        return;
+      }
+      void hydrateAndTrackDeck({
+        document: payload.deck,
+        signal: controller.signal,
+        isStale: () => controller.signal.aborted || !requests.isCurrent(payload.requestId),
+        onFailed: requests.cancel,
+        onHydrated: (parsed, hydrated) => {
           requests.cancel();
           const hasLegacyCommanderZone = payload.deck.includes('<zone name="commander"');
           const needsMigration = (!parsed.format.trim() && hydrated.format !== '') || hasLegacyCommanderZone;
           const signature = needsMigration ? null : deckSaveSignature(hydrated);
-          deckRef.current = hydrated;
-          lastAssignedRef.current = hydrated;
-          setDeck(hydrated);
-          setHydrating(false);
-          provisionalDocumentRef.current = null;
-          clearHistory();
           if (signature == null) {
             resetSaved();
           } else {
@@ -397,26 +404,14 @@ export function useDeckEditor(deckId: number | null, draftToken: string | null =
           }
           trackEvent('deck_opened', { format: hydrated.format });
           setCachedDeck(payload.deckId, { deck: hydrated, savedSignature: signature });
-          void refresh?.then((data) => applyCardDataRefresh(data, controller.signal));
-          setLoading(false);
           if (needsMigration) {
             scheduleSave();
           }
-        } catch (err) {
-          if (controller.signal.aborted || (err as { name?: string })?.name === 'AbortError'
-            || !requests.isCurrent(payload.requestId)) {
-            return;
-          }
-          requests.cancel();
-          console.error('Failed to parse deck XML', err);
-          clearProvisional();
-          setNotFound(true);
-          setLoading(false);
-        }
-      })();
+        },
+      });
     },
     server.Types.DECK_DOWNLOADED,
-    [deckId, requests, publishProvisional, clearProvisional, applyCardDataRefresh],
+    [deckId, requests, hydrateAndTrackDeck],
   );
 
   useReduxEffect<CommandFailedPayload & { deckId: number }>(

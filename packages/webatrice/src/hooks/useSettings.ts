@@ -3,6 +3,7 @@ import { useMemo, useSyncExternalStore } from 'react';
 import { migrateSetting, SettingDTO } from '@app/services';
 import { APP_USER, PREFERENCE_DEFAULTS, PreferenceKey, Preferences } from '@app/types';
 import { LEGACY_PLAYMAT_SETTINGS_KEY } from '../services/dexie/playmatSettings';
+import { removeLocalStorage } from '../services/storage/localStorage';
 import { createSharedStore, Loadable, LoadingState, useSharedStore } from './useSharedStore';
 
 export const settingsStore = createSharedStore<SettingDTO>(async () => {
@@ -19,9 +20,7 @@ export const settingsStore = createSharedStore<SettingDTO>(async () => {
   if (version !== migrated.version) {
     await migrated.save();
   }
-  try {
-    globalThis.localStorage?.removeItem(LEGACY_PLAYMAT_SETTINGS_KEY);
-  } catch { /* storage unavailable */ }
+  removeLocalStorage(LEGACY_PLAYMAT_SETTINGS_KEY);
   return migrated;
 });
 const store = settingsStore;

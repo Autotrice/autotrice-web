@@ -5,16 +5,13 @@ import type { Language } from '@app/types';
 import { LANGUAGE_STORAGE_KEY, resolveSupportedLanguage, toSupportedLanguage } from '@app/utils';
 import { getSettings, usePreference, useSettings } from './useSettings';
 import { LoadingState } from './useSharedStore';
+import { removeLocalStorage, writeLocalStorage } from '../services/storage/localStorage';
 
 function mirrorForBoot(language: Language | undefined): void {
-  try {
-    if (language) {
-      localStorage.setItem(LANGUAGE_STORAGE_KEY, language);
-    } else {
-      localStorage.removeItem(LANGUAGE_STORAGE_KEY);
-    }
-  } catch {
-    // Storage blocked: the preference still applies once settings load.
+  if (language) {
+    writeLocalStorage(LANGUAGE_STORAGE_KEY, language);
+  } else {
+    removeLocalStorage(LANGUAGE_STORAGE_KEY);
   }
 }
 

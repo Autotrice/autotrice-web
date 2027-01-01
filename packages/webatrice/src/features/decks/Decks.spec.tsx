@@ -352,6 +352,17 @@ describe('Decks shortcuts', () => {
     expect(screen.getByRole('dialog', { name: 'ImportDeckDialog.title' })).toBeInTheDocument();
   });
 
+  it('keeps the open dialog when the other dialog\'s shortcut is pressed', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<ShortcutProvider><Decks /></ShortcutProvider>, { preloadedState: connectedState, route: '/decks' });
+
+    await user.keyboard('{Control>}{Alt>}n{/Alt}{/Control}');
+    await user.keyboard('{Control>}o{/Control}');
+
+    expect(screen.getByRole('dialog', { name: 'CreateDeckDialog.title' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'ImportDeckDialog.title', hidden: true })).toBeNull();
+  });
+
   it('opens the dialog the editor asked for on arrival', async () => {
     function EditorShortcut() {
       const navigate = useNavigate();

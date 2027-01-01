@@ -6,29 +6,22 @@ import { GameEntry, games } from '@autotrice/data';
 import { PREFERENCE_DEFAULTS } from '@app/types';
 
 import { computeCanAct } from './useGameAccess';
+import { readLocalStorage, writeLocalStorage } from '@app/services';
 
 export type BoardLayoutMode = 'focus' | 'grid';
 
 const LAYOUT_MODE_STORAGE_KEY = 'webatrice.boardLayoutMode';
 
 export function readStoredBoardLayoutMode(): BoardLayoutMode {
-  try {
-    const raw = window.localStorage.getItem(LAYOUT_MODE_STORAGE_KEY);
-    if (raw === 'grid' || raw === 'focus') {
-      return raw;
-    }
-  } catch {
-    // Ignore unavailable storage (private mode / tests).
+  const raw = readLocalStorage(LAYOUT_MODE_STORAGE_KEY);
+  if (raw === 'grid' || raw === 'focus') {
+    return raw;
   }
   return 'focus';
 }
 
 export function writeStoredBoardLayoutMode(mode: BoardLayoutMode): void {
-  try {
-    window.localStorage.setItem(LAYOUT_MODE_STORAGE_KEY, mode);
-  } catch {
-    // Ignore storage quota / access errors.
-  }
+  writeLocalStorage(LAYOUT_MODE_STORAGE_KEY, mode);
 }
 
 export interface BoardCell {

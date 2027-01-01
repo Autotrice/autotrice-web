@@ -120,13 +120,15 @@ jobs:
         uses: ./.github/actions/install-packages
 
       # Catches missing or malformed `.changeset/*.md` (missing frontmatter,
-      # wrong bump type) before they reach master and break `changesets/action`.
-      # Gated on pull_request + changesetTouched: skips master pushes (prebuild
-      # dirties the working tree) and the Version Packages PR (which only
-      # consumes changesets — no additions to validate).
+      # wrong bump type) before they merge and break `changesets/action` on main.
+      # `--since` is a root commit with no `.changeset` folder, so every pending changeset is
+      # parsed, not only the ones this pull request adds.
+      # Gated on pull_request + changesetTouched: a run started by hand has a
+      # dirty tree (prebuild), and the Version Packages PR only consumes
+      # changesets, with no additions to validate.
       - name: Validate changesets
         if: github.event_name == 'pull_request' && needs.changes.outputs.changesetTouched == 'true'
-        run: npx changeset status --since=origin/main
+        run: npx changeset status --since=0a032be890eef204ca6948ecf037dbe6202d0cd7
 
       - name: Init vendor submodule (sparse)
         run: npm run assets:submodule

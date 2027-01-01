@@ -20,3 +20,14 @@ export function writeLocalStorage(key: string, value: string): void {
     // Quota, private mode or disabled storage: nothing persists this session.
   }
 }
+
+export function removeLocalStorage(key: string): void {
+  if (typeof window === 'undefined') {
+    return;
+  }
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    // Disabled storage: there is nothing stored to drop.
+  }
+}
