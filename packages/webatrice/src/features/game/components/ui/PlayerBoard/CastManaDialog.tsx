@@ -267,28 +267,20 @@ export default function CastManaDialog({
 
   const [spend, setSpend] = useState<ManaPool>(initialSpend);
   const [life, setLife] = useState<number>(initialLife);
-  const initialRef = useRef({ spend: initialSpend, life: initialLife });
-  initialRef.current = { spend: initialSpend, life: initialLife };
 
   // Resync suggested spend only when the live mana pool values, face, cost, tax, or server plan change,
   // so unrelated counter updates (life, poison, etc.) never wipe out the user's manual spend edits.
-  useEffect(() => {
-    setSpend(initialRef.current.spend);
-    setLife(initialRef.current.life);
-  }, [
-    pool.W,
-    pool.U,
-    pool.B,
-    pool.R,
-    pool.G,
-    pool.C,
-    faceIndex,
-    activeFace.isLand,
-    effectivePlanCost,
-    needsServerPay,
-    effectivePlanTax,
-    serverPlan,
-  ]);
+  // Adjusted during render, so a stale spend is never painted.
+  const resyncKey = [
+    pool.W, pool.U, pool.B, pool.R, pool.G, pool.C,
+    faceIndex, activeFace.isLand, effectivePlanCost, needsServerPay, effectivePlanTax, serverPlan,
+  ];
+  const [syncedKey, setSyncedKey] = useState(resyncKey);
+  if (resyncKey.some((value, i) => !Object.is(value, syncedKey[i]))) {
+    setSyncedKey(resyncKey);
+    setSpend(initialSpend);
+    setLife(initialLife);
+  }
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
