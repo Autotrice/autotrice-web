@@ -5127,7 +5127,9 @@
   "IncomingRevealDialog": {
     "title": "{player} reveals their {zone}",
     "titleUnknownSender": "A player reveals their {zone}",
-    "moveLent": "Move {name} to a battlefield"
+    "moveLent": "Move {name} to a battlefield",
+    "waiting": "{count, plural, one {# more reveal is waiting} other {# more reveals are waiting}}",
+    "closeAll": "Close all"
   },
   "LobbyGameInfoDialog": {
     "open": "Game info",

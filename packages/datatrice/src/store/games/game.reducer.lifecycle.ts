@@ -4,7 +4,7 @@ import { Event_GameJoined, ServerInfo_Game, ServerInfo_GameSchema } from '@autot
 import { cloneWith } from '../../common';
 import { Enriched } from '../../types';
 import { GamesState } from './game.interfaces';
-import { pushEventMessage } from './game.reducer.helpers';
+import { dropGameReveals, pushEventMessage } from './game.reducer.helpers';
 import { EVENT_PLAYER_ID_SYSTEM, formatGameClosed, formatReplayStarted } from './messageLog';
 
 const initialState: GamesState = { games: {}, pings: {} };
@@ -19,13 +19,6 @@ export function retainReplayGames(state: GamesState): GamesState {
     }
   }
   return { ...initialState, games, pings };
-}
-
-/** The reveal window keeps its own cards, so it has to go with its game or it would open over the next one. */
-function dropIncomingReveal(state: GamesState, gameId: number): void {
-  if (state.incomingReveal?.gameId === gameId) {
-    state.incomingReveal = null;
-  }
 }
 
 function buildReplayGame(gameInfo: ServerInfo_Game, logStart: boolean, timeReceived: number): Enriched.GameEntry {
@@ -112,7 +105,7 @@ export const lifecycleReducers = {
       clearExpiredRewind(existing, timeReceived);
       return;
     }
-    dropIncomingReveal(state, gameInfo.gameId);
+    dropGameReveals(state, gameInfo.gameId);
     state.games[gameInfo.gameId] = {
       info: gameInfo,
       hostId: data.hostId,
@@ -133,7 +126,7 @@ export const lifecycleReducers = {
   }) as CaseReducer<GamesState, PayloadAction<{ data: Event_GameJoined } & EventTime>>),
 
   gameLeft: ((state, action) => {
-    dropIncomingReveal(state, action.payload.gameId);
+    dropGameReveals(state, action.payload.gameId);
     delete state.games[action.payload.gameId];
     delete state.pings[action.payload.gameId];
   }) as CaseReducer<GamesState, PayloadAction<{ gameId: number }>>,
@@ -144,13 +137,13 @@ export const lifecycleReducers = {
       pushEventMessage(game, EVENT_PLAYER_ID_SYSTEM, formatGameClosed(), action.payload.timeReceived);
       return;
     }
-    dropIncomingReveal(state, action.payload.gameId);
+    dropGameReveals(state, action.payload.gameId);
     delete state.games[action.payload.gameId];
     delete state.pings[action.payload.gameId];
   }) as CaseReducer<GamesState, PayloadAction<{ gameId: number } & EventTime>>),
 
   kicked: ((state, action) => {
-    dropIncomingReveal(state, action.payload.gameId);
+    dropGameReveals(state, action.payload.gameId);
     delete state.games[action.payload.gameId];
     delete state.pings[action.payload.gameId];
   }) as CaseReducer<GamesState, PayloadAction<{ gameId: number }>>,
@@ -158,7 +151,7 @@ export const lifecycleReducers = {
   replayGameLoaded: withEventTime(((state, action) => {
     const { gameId, gameInfo } = action.payload;
     // A rewind goes back to before the reveal.
-    dropIncomingReveal(state, gameId);
+    dropGameReveals(state, gameId);
     state.games[gameId] = buildReplayGame(gameInfo, !state.games[gameId]?.replay, action.payload.timeReceived);
     state.pings[gameId] = {};
   }) as CaseReducer<GamesState, PayloadAction<{ gameId: number; gameInfo: ServerInfo_Game } & EventTime>>),
@@ -167,7 +160,7 @@ export const lifecycleReducers = {
     if (!state.games[action.payload.gameId]?.replay) {
       return;
     }
-    dropIncomingReveal(state, action.payload.gameId);
+    dropGameReveals(state, action.payload.gameId);
     delete state.games[action.payload.gameId];
     delete state.pings[action.payload.gameId];
   }) as CaseReducer<GamesState, PayloadAction<{ gameId: number }>>,

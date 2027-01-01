@@ -2426,8 +2426,8 @@ describe('2I: Zone operations', () => {
 
   it('INCOMING_REVEAL_SHOWN → sets the incoming-reveal payload on state', () => {
     // "Someone revealed their zone to us" notification — the UI mounts
-    // IncomingRevealDialog against this. Only one at a time; a fresh
-    // reveal replaces any pending one.
+    // IncomingRevealDialog against this. Later ones wait behind it
+    // (game.reducer.card.spec.ts).
     const state = makeState();
     const payload = {
       sourceOwnerId: 2,

@@ -19,6 +19,7 @@ import { type Playmat, playmatFromParams } from './playmat';
 type State = { games: GamesState };
 
 const EMPTY_ARRAY: ServerInfo_Card[] = [];
+const EMPTY_REVEALS: readonly IncomingReveal[] = [];
 const EMPTY_MESSAGES: Enriched.GameMessage[] = [];
 const EMPTY_OBJECT = {} as Record<string, never>;
 const EMPTY_COMMANDER_RETURNS: Enriched.CommanderReturnOffer[] = [];
@@ -348,6 +349,10 @@ export const Selectors = {
    *  a non-empty card list, cleared when the user closes the dialog. */
   getIncomingReveal: ({ games }: State): IncomingReveal | null =>
     games.incomingReveal ?? null,
+
+  /** The reveals that wait behind getIncomingReveal, oldest first. */
+  getWaitingReveals: ({ games }: State): readonly IncomingReveal[] =>
+    games.waitingReveals ?? EMPTY_REVEALS,
 
   getPlayers: ({ games }: State, gameId: number): { [playerId: number]: Enriched.PlayerEntry } | undefined =>
     games.games[gameId]?.players,

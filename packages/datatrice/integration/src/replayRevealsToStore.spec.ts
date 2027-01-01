@@ -101,7 +101,7 @@ function expectRecordedReveal(store: ReturnType<typeof setup>['store']) {
 
 describe('replay reveals through the WebClient and store', () => {
   it.each([undefined, {}, { skipRevealWindow: false }])(
-    'playback with options %j replaces the live reveal dialog',
+    'playback with options %j waits behind the live reveal dialog',
     (options) => {
       const { client, container, store, socket, deliverLiveReveal } = setup();
       const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -111,7 +111,8 @@ describe('replay reveals through the WebClient and store', () => {
 
         client.replayGameEventContainer(container, REPLAY_GAME_ID, options);
 
-        expect(store.getState().games.incomingReveal).toEqual(replayReveal());
+        expect(store.getState().games.incomingReveal).toEqual(liveReveal());
+        expect(store.getState().games.waitingReveals).toEqual([replayReveal()]);
         expectRecordedReveal(store);
         expect(socket.mockInstance.send.mock.calls).toEqual([]);
         expect(errorSpy.mock.calls).toEqual([]);
@@ -137,9 +138,10 @@ describe('replay reveals through the WebClient and store', () => {
 
       client.replayGameEventContainer(container, REPLAY_GAME_ID);
 
-      expect(store.getState().games.incomingReveal).toEqual(replayReveal());
-      deliverLiveReveal();
       expect(store.getState().games.incomingReveal).toEqual(liveReveal());
+      expect(store.getState().games.waitingReveals).toEqual([replayReveal()]);
+      client.replayGameEventContainer(container, REPLAY_GAME_ID, { replaceReveals: true });
+      expect(store.getState().games.waitingReveals).toEqual([replayReveal()]);
       expect(socket.mockInstance.send.mock.calls).toEqual([]);
       expect(errorSpy.mock.calls).toEqual([]);
     } finally {
@@ -158,7 +160,7 @@ describe('replay reveals through the WebClient and store', () => {
 
       client.replayGameEventContainer(container, LIVE_GAME_ID, { skipRevealWindow: true });
 
-      expect(store.getState().games.incomingReveal).toEqual(replayReveal(LIVE_GAME_ID));
+      expect(store.getState().games.waitingReveals).toEqual([replayReveal(LIVE_GAME_ID)]);
       expect(socket.mockInstance.send.mock.calls).toEqual([]);
       expect(errorSpy.mock.calls).toEqual([]);
     } finally {

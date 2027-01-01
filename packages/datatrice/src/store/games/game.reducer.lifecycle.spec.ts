@@ -294,6 +294,18 @@ describe('the reveal window goes with its game', () => {
     expect(gamesReducer(withReveal(2), action).incomingReveal).toMatchObject({ gameId: 2 });
   });
 
+  it('leaving a game drops all of its reveals and none of another game', () => {
+    const entry = (gameId: number, sourceOwnerId: number) => ({
+      gameId, sourceOwnerId, zoneName: 'deck', cards: [], grantWriteAccess: false,
+    });
+    const state = { ...withReveal(1), waitingReveals: [entry(2, 3), entry(1, 4), entry(2, 5)] };
+
+    const left = gamesReducer(state, Actions.gameLeft({ gameId: 1 }));
+    expect(left.incomingReveal).toEqual(entry(2, 3));
+    expect(left.waitingReveals).toEqual([entry(2, 5)]);
+    expect(gamesReducer(left, Actions.gameLeft({ gameId: 2 })).incomingReveal).toBeNull();
+  });
+
   it('a reconnect that resumes the game keeps it', () => {
     const resumed = gamesReducer(withReveal(1), Actions.gameJoined({ data: joinEvent({ gameInfo, resuming: true }) }));
     expect(resumed.incomingReveal).toMatchObject({ gameId: 1 });

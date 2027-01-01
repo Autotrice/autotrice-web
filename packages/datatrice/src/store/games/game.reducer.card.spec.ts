@@ -4,6 +4,7 @@ import { Event_RevealCardsSchema } from '@autotrice/sockatrice/generated';
 import { makeCard, makeGameEntry, makePlayerEntry, makeState, makeZoneEntry } from '../../testing/fixtures/games';
 import { Actions } from './game.actions';
 import { gamesReducer } from './game.reducer';
+import { MAX_WAITING_REVEALS } from './game.reducer.card';
 
 const REVEALED = makeCard({ id: 1201, name: 'Island' });
 const OTHER = makeCard({ id: 1202, name: 'Forest' });
@@ -36,6 +37,11 @@ function show(cards = [REVEALED], sourceOwnerId = 2) {
   });
 }
 
+/** `reveal` opens its own window too; these tests only want the faces it adds. */
+function withoutReveal(state: ReturnType<typeof baseState>) {
+  return { ...state, incomingReveal: null };
+}
+
 function deckOf(state: ReturnType<typeof baseState>) {
   return state.games[1].players[2].zones.deck;
 }
@@ -45,7 +51,7 @@ describe('incomingRevealDismissed prunes the source hidden zone', () => {
     let state = reveal(baseState());
     expect(deckOf(state).byId[REVEALED.id]).toBeDefined();
 
-    state = gamesReducer(state, show());
+    state = gamesReducer(withoutReveal(state), show());
     state = gamesReducer(state, Actions.incomingRevealDismissed());
 
     expect(deckOf(state).byId[REVEALED.id]).toBeUndefined();
@@ -55,7 +61,7 @@ describe('incomingRevealDismissed prunes the source hidden zone', () => {
 
   it('keeps the face when the source owner is the local player', () => {
     let state = reveal(baseState(2));
-    state = gamesReducer(state, show());
+    state = gamesReducer(withoutReveal(state), show());
     state = gamesReducer(state, Actions.incomingRevealDismissed());
 
     expect(deckOf(state).byId[REVEALED.id]).toBeDefined();
@@ -65,7 +71,7 @@ describe('incomingRevealDismissed prunes the source hidden zone', () => {
 
   it('keeps a card the dismissed reveal did not name', () => {
     let state = reveal(baseState(), [REVEALED, OTHER]);
-    state = gamesReducer(state, show([REVEALED]));
+    state = gamesReducer(withoutReveal(state), show([REVEALED]));
     state = gamesReducer(state, Actions.incomingRevealDismissed());
 
     expect(deckOf(state).byId[REVEALED.id]).toBeUndefined();
@@ -85,7 +91,7 @@ describe('incomingRevealDismissed prunes the source hidden zone', () => {
         1: { ...state.games[1], players: { ...players, 2: { ...players[2], zones: { ...players[2].zones, deck } } } },
       },
     };
-    state = gamesReducer(state, show());
+    state = gamesReducer(withoutReveal(state), show());
     state = gamesReducer(state, Actions.incomingRevealDismissed());
 
     expect(deckOf(state).byId[REVEALED.id]).toBeDefined();
@@ -98,7 +104,7 @@ describe('incomingRevealDismissed prunes the source hidden zone', () => {
       topRevealedCard: makeCard({ id: REVEALED.id, name: 'Island' }),
     });
     let state = reveal(baseState(1, deck));
-    state = gamesReducer(state, show());
+    state = gamesReducer(withoutReveal(state), show());
     state = gamesReducer(state, Actions.incomingRevealDismissed());
 
     expect(deckOf(state).byId[REVEALED.id]).toBeDefined();
@@ -112,7 +118,7 @@ describe('incomingRevealDismissed prunes the source hidden zone', () => {
       byId: { [OTHER.id]: OTHER },
     });
     let state = baseState(1, deck);
-    state = gamesReducer(state, show());
+    state = gamesReducer(withoutReveal(state), show());
     state = gamesReducer(state, Actions.incomingRevealDismissed());
 
     expect(deckOf(state).byId[REVEALED.id]).toBeUndefined();
@@ -123,17 +129,71 @@ describe('incomingRevealDismissed prunes the source hidden zone', () => {
 
   it('is a no-op when the game or zone is gone', () => {
     let state = reveal(baseState());
-    state = gamesReducer(state, show());
+    state = gamesReducer(withoutReveal(state), show());
 
     const withoutGame = gamesReducer({ ...state, games: {} }, Actions.incomingRevealDismissed());
     expect(withoutGame.incomingReveal).toBeNull();
 
     state = reveal(baseState());
-    state = gamesReducer(state, show());
+    state = gamesReducer(withoutReveal(state), show());
     const withoutZone = gamesReducer(
       { ...state, games: { 1: { ...state.games[1], players: { 1: state.games[1].players[1] } } } },
       Actions.incomingRevealDismissed(),
     );
     expect(withoutZone.incomingReveal).toBeNull();
+  });
+});
+
+describe('reveals that arrive while one is open', () => {
+  const state = baseState();
+
+  function names(from: ReturnType<typeof baseState>) {
+    return [from.incomingReveal, ...(from.waitingReveals ?? [])].map((shown) => shown?.cards.map((card) => card.name).join());
+  }
+
+  function lend(from: ReturnType<typeof baseState>, cards: (typeof REVEALED)[]) {
+    return gamesReducer(from, Actions.cardsRevealed({
+      gameId: 1, playerId: 2, data: create(Event_RevealCardsSchema, { zoneName: 'deck', cards, grantWriteAccess: true }),
+    }));
+  }
+
+  it('wait in order, and closing one brings up the next', () => {
+    let next = reveal(reveal(reveal(state, [REVEALED]), [OTHER]), [REVEALED]);
+    expect(names(next)).toEqual(['Island', 'Forest', 'Island']);
+
+    next = gamesReducer(next, Actions.incomingRevealDismissed());
+    expect(names(next)).toEqual(['Forest', 'Island']);
+    next = gamesReducer(next, Actions.incomingRevealDismissed());
+    next = gamesReducer(next, Actions.incomingRevealDismissed());
+    expect(next.incomingReveal).toBeNull();
+    expect(next.waitingReveals).toBeUndefined();
+  });
+
+  it('closing all leaves none, and drops the faces of every one', () => {
+    const next = gamesReducer(reveal(reveal(state), [OTHER]), Actions.incomingRevealDismissed({ all: true }));
+    expect(next.incomingReveal).toBeNull();
+    expect(next.waitingReveals).toBeUndefined();
+    expect(deckOf(next).order).toEqual([]);
+  });
+
+  it('lending a zone again updates its own entry in place', () => {
+    const next = lend(reveal(lend(state, [REVEALED]), [OTHER]), [REVEALED, OTHER]);
+    expect(names(next)).toEqual(['Island,Forest', 'Forest']);
+  });
+
+  it('a read-only reveal leaves the live view of a lent zone alone', () => {
+    const next = reveal(lend(state, [REVEALED, OTHER]), [OTHER]);
+    expect(deckOf(next).revealedCards?.map((card) => card.name)).toEqual(['Island', 'Forest']);
+  });
+
+  it('keeps a limited number, dropping the oldest that waits but never the open one or a lent zone', () => {
+    let next = lend(reveal(state), [OTHER]);
+    const many = Array.from({ length: MAX_WAITING_REVEALS + 2 }, (_, i) => makeCard({ id: 2000 + i, name: `Card ${i}` }));
+    for (const card of many) {
+      next = reveal(next, [card]);
+    }
+    expect(names(next)).toEqual(['Island', 'Forest', ...many.slice(2).map((card) => card.name)]);
+    expect(deckOf(next).byId[many[0].id]).toBeUndefined();
+    expect(deckOf(next).byId[many[2].id]).toBeDefined();
   });
 });

@@ -96,7 +96,9 @@ function IncomingRevealPanel({
   localPlayerId,
   canDragLent,
   readOnly,
+  waitingCount,
   close,
+  closeAll,
 }: IncomingReveal & { reveal: NonNullable<IncomingReveal['reveal']> }) {
   const { t } = useTranslation();
   const { groupBy, setGroupBy, sortBy, setSortBy, pileView, setPileView } = useZoneViewPreferences(STORAGE_KEY);
@@ -171,12 +173,30 @@ function IncomingRevealPanel({
     disabled: !canDragLent,
   });
 
+  // Closing one reveal brings up the next in the same window. The focused card or button may go with the closed
+  // one; the focus then moves to Close rather than out of the window.
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const hadFocus = useRef(false);
+  const closeShown = useCallback(() => {
+    hadFocus.current = panelRef.current?.contains(document.activeElement) ?? false;
+    close();
+  }, [close, panelRef]);
+  useEffect(() => {
+    if (hadFocus.current && !panelRef.current?.contains(document.activeElement)) {
+      closeButtonRef.current?.focus();
+    }
+    hadFocus.current = false;
+  }, [reveal, panelRef]);
+
   // An overlay layer on the Escape stack: it outranks the selection, and a menu open inside the
   // panel handles (and prevents) Escape before the stack sees it.
-  useEffect(() => registerEscape(ESCAPE_OVERLAY, () => {
-    close();
+  useEffect(() => registerEscape(ESCAPE_OVERLAY, (e) => {
+    // Holding the key must not run through the reveals that wait.
+    if (!e.repeat) {
+      closeShown();
+    }
     return true;
-  }), [close]);
+  }), [closeShown]);
 
   const { metaByName, metadataLoaded } = useCardCatalogMeta(cards);
   const effectiveGroupBy: GroupMode = metadataLoaded ? groupBy : 'none';
@@ -318,6 +338,7 @@ function IncomingRevealPanel({
   });
 
   const title = incomingRevealTitle(t, sourceName, reveal.zoneName);
+  const waitingText = waitingCount > 0 ? t('IncomingRevealDialog.waiting', { count: waitingCount }) : null;
 
   return createPortal(
     <div
@@ -334,6 +355,9 @@ function IncomingRevealPanel({
         ].join(' ')}
         style={panelStyle}
       >
+        <span role="status" aria-atomic="true" className="sr-only">
+          {waitingText ? `${title}. ${waitingText}` : title}
+        </span>
         {/* Header — title + pile-view toggle + close. */}
         <div
           onPointerDown={onHeaderPointerDown}
@@ -362,7 +386,7 @@ function IncomingRevealPanel({
           <PileViewToggle groupBy={groupBy} pileView={pileView} onChange={setPileView} />
           <button
             type="button"
-            onClick={close}
+            onClick={closeShown}
             className="p-1 rounded hover:bg-bg-elevated text-text-muted hover:text-text-primary"
             aria-label={t('Common.action.close')}
           >
@@ -403,10 +427,23 @@ function IncomingRevealPanel({
           )}
         </div>
 
-        <div className="px-4 py-3 coarse:pr-12 border-t border-border-subtle flex items-center justify-end shrink-0">
+        <div className="px-4 py-3 coarse:pr-12 border-t border-border-subtle flex flex-wrap items-center justify-end gap-3 shrink-0">
+          {waitingText && (
+            <>
+              <span aria-hidden="true" className="text-xs text-text-muted">{waitingText}</span>
+              <button
+                type="button"
+                onClick={closeAll}
+                className="px-3 py-1.5 rounded-md text-sm font-semibold text-text-primary hover:bg-bg-elevated"
+              >
+                {t('IncomingRevealDialog.closeAll')}
+              </button>
+            </>
+          )}
           <button
+            ref={closeButtonRef}
             type="button"
-            onClick={close}
+            onClick={closeShown}
             className={[
               'px-3 py-1.5 rounded-md text-sm font-semibold bg-accent',
               'text-on-accent hover:bg-accent-hover shadow-glow board-motion transition-colors',

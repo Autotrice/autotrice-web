@@ -9,6 +9,8 @@ export type KeyOf<Map, V> = { [K in keyof Map]: Map[K] extends V ? K : never }[k
 
 export interface ReplayEventOptions {
   skipRevealWindow?: boolean;
+  /** A reveal replaces the replay's open ones instead of waiting behind them (seeking, fast-forward). */
+  replaceReveals?: boolean;
 }
 
 export interface GameEventMeta {
