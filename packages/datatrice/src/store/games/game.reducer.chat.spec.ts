@@ -663,7 +663,8 @@ describe('refusal slice', () => {
   const apply = (state: GamesState, noticeType: Event_GameLogNotice_NoticeType) =>
     gamesReducer(state, notice(noticeType, refused));
 
-  it.each([T.CAST_RESTRICTED, T.RESOLVE_REFUSED, T.UNDO_RESOLVE_FAILED, T.COMBAT_REFUSED])('records refusal notice %s with its seq', (noticeType) => {
+  const refusalNotices = [T.CAST_RESTRICTED, T.RESOLVE_REFUSED, T.UNDO_RESOLVE_FAILED, T.COMBAT_REFUSED];
+  it.each(refusalNotices)('records refusal notice %s with its seq', (noticeType) => {
     const result = apply(baseState(), noticeType);
     expect(result.games[1].refusalSeq).toBe(1);
     expect(result.games[1].refusals).toEqual([{ seq: 1, noticeType, playerId: 1, timeReceived: 1000, ...refused }]);
