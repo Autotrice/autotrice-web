@@ -7,17 +7,21 @@ import type { SourceFile } from '@app/services';
 import { findCardName, type CardNameLookup } from '../../services/cards/catalog';
 import { createLimiter } from './createLimiter';
 import { createPictureKeys } from './pictureKeys';
+import { FILL_CROP, type CardCrop } from './cardCrop';
 import {
   checkRows,
+  isAdjustable,
   newRow,
   sendableRows,
   settleSent,
   splitFolderJunk,
   stopsRun,
+  unadjustedRows,
   withoutDone,
   type BatchRow,
 } from './batchRows';
-import { localRefusal, matchCardName, readFileFacts, suggestCardName, CARD_NAME_MAX } from './proxyArtFile';
+import { canAdjust, localRefusal, matchCardName, readFileFacts, suggestCardName, CARD_NAME_MAX } from './proxyArtFile';
+import { renderProxyArt } from './renderProxyArt';
 
 /** Each check decodes a picture, so only a few run together. */
 const CHECKS_AT_ONCE = 3;
@@ -95,7 +99,8 @@ export function useProxyArtBatch({ refresh, upload }: BatchOptions) {
       return;
     }
     const { file } = row;
-    let refusal = localRefusal(await readFileFacts(file));
+    const { width, height, ...facts } = await readFileFacts(file);
+    let refusal = localRefusal({ ...facts, width, height });
     let key: string | null = null;
     if (!refusal) {
       try {
@@ -104,7 +109,7 @@ export function useProxyArtBatch({ refresh, upload }: BatchOptions) {
         refusal = 'unreadable';
       }
     }
-    const named = refusal ? null : await matchCardName(file.name, lookup);
+    const named = refusal && !canAdjust(refusal) ? null : await matchCardName(file.name, lookup);
     const now = latest.current.find((each) => each.id === id);
     if (!now || !mounted.current) {
       return;
@@ -112,8 +117,9 @@ export function useProxyArtBatch({ refresh, upload }: BatchOptions) {
     patch(id, {
       checked: true,
       refusal,
+      pixels: width !== null && height !== null ? { width, height } : null,
       pictureKey: key,
-      previewUrl: !refusal || refusal === 'dimensions' ? URL.createObjectURL(file) : null,
+      previewUrl: !refusal || canAdjust(refusal) ? URL.createObjectURL(file) : null,
       ...(named && !now.nameEdited ? { cardName: named.name, nameVerdict: named.verdict } : {}),
     });
   }, [lookup, mounted, patch]);
@@ -126,6 +132,66 @@ export function useProxyArtBatch({ refresh, upload }: BatchOptions) {
     update((current) => [...current, ...added]);
     added.forEach(({ id }) => void limitChecks.current(() => checkRow(id)));
   }, [checkRow, update]);
+
+  /** Makes the picture to send for a row, unless the row is gone or something else was asked for it meanwhile. */
+  const makePicture = useCallback(async (id: number, crop: CardCrop) => {
+    const wanted = () => latest.current.find((row) => row.id === id && row.making === crop);
+    const file = wanted()?.file;
+    if (!file) {
+      return;
+    }
+    let made: Pick<BatchRow, 'adjusted' | 'pictureKey'> | null = null;
+    try {
+      const image = await renderProxyArt(file, crop);
+      made = { adjusted: { crop, image }, pictureKey: await pictureKey.current(image) };
+    } catch {
+      // Not enough memory, or the file changed on disk: the row says so.
+    }
+    if (wanted()) {
+      patch(id, {
+        making: null,
+        adjustFailed: !made,
+        previewUrl: URL.createObjectURL(made?.adjusted?.image ?? file),
+        ...(made ?? { adjusted: null, pictureKey: null }),
+      });
+    }
+  }, [patch]);
+
+  const adjust = useCallback((ids: number[], crop: CardCrop) => {
+    if (running.current) {
+      return;
+    }
+    const asked = new Set(latest.current.filter((row) => ids.includes(row.id) && isAdjustable(row)).map((row) => row.id));
+    setSummary(null);
+    // A new picture is a new try, whatever became of the old one.
+    update((current) => current.map((row) => (asked.has(row.id)
+      ? { ...row, making: crop, adjustFailed: false, status: 'waiting', outcome: null, clashWith: null }
+      : row)));
+    asked.forEach((id) => void limitChecks.current(() => makePicture(id, crop)));
+  }, [makePicture, update]);
+
+  const adjustAll = useCallback(() => {
+    adjust(unadjustedRows(latest.current).map((row) => row.id), FILL_CROP);
+  }, [adjust]);
+
+  /** Back to the file as it was picked. */
+  const restore = useCallback((id: number) => {
+    const row = latest.current.find((each) => each.id === id);
+    if (running.current || !row || !isAdjustable(row)) {
+      return;
+    }
+    setSummary(null);
+    patch(id, {
+      adjusted: null,
+      making: null,
+      adjustFailed: false,
+      pictureKey: null,
+      previewUrl: URL.createObjectURL(row.file),
+      status: 'waiting',
+      outcome: null,
+      clashWith: null,
+    });
+  }, [patch]);
 
   const rename = useCallback((id: number, cardName: string) => {
     setSummary(null);
@@ -177,13 +243,13 @@ export function useProxyArtBatch({ refresh, upload }: BatchOptions) {
       }
       setRun({ current: index + 1, total: ids.length, stopping: false });
       patch(id, { status: 'uploading', outcome: null });
-      const bytes = await row.file.arrayBuffer().then((buffer) => new Uint8Array(buffer), () => null);
+      const bytes = await (row.adjusted?.image ?? row.file).arrayBuffer().then((buffer) => new Uint8Array(buffer), () => null);
       if (!mounted.current) {
         return;
       }
       if (!bytes) {
         // Moved or changed on disk since it was picked.
-        patch(id, { status: 'waiting', refusal: 'unreadable' });
+        patch(id, { status: 'waiting', refusal: 'unreadable', adjusted: null });
         continue;
       }
       const result = await upload(row.cardName, bytes);
@@ -229,6 +295,22 @@ export function useProxyArtBatch({ refresh, upload }: BatchOptions) {
   const checks = useMemo(() => checkRows(rows), [rows]);
 
   return {
-    rows, checks, skipped, run, summary, add, rename, checkName, remove, clearDone, sendNew, retry, retryFailed, stop,
+    rows,
+    checks,
+    skipped,
+    run,
+    summary,
+    add,
+    adjust,
+    adjustAll,
+    restore,
+    rename,
+    checkName,
+    remove,
+    clearDone,
+    sendNew,
+    retry,
+    retryFailed,
+    stop,
   };
 }

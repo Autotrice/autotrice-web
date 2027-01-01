@@ -1,7 +1,9 @@
 import type { ProxyArtItem, UploadProxyArtResult } from '@autotrice/sockatrice';
 import { uploadMatchesCard, type SourceFile } from '@app/services';
+import type { Size } from '@app/utils';
 
-import type { LocalRefusal, NameVerdict } from './proxyArtFile';
+import type { CardCrop } from './cardCrop';
+import { canAdjust, type LocalRefusal, type NameVerdict } from './proxyArtFile';
 
 /**
  * Where a row is in its life. `sent`: the server said ok, and the list hasn't been checked yet. `clash`: the server
@@ -14,8 +16,17 @@ export interface BatchRow {
   file: File;
   /** False until the picture was read: type, size, pixels, bytes. */
   checked: boolean;
+  /** Why the file can't be sent as it is. It stays when the image was adjusted. */
   refusal: LocalRefusal | null;
-  /** The same for two files only when their bytes are the same. */
+  /** The file's size in pixels, as it is seen. */
+  pixels: Size | null;
+  /** The picture made from the file, which is sent in its place. */
+  adjusted: { crop: CardCrop; image: Blob } | null;
+  /** The crop a picture is being made of now. */
+  making: CardCrop | null;
+  /** Making the picture failed. */
+  adjustFailed: boolean;
+  /** The same for two rows only when the bytes to send are the same. */
   pictureKey: string | null;
   previewUrl: string | null;
   cardName: string;
@@ -44,6 +55,10 @@ export function newRow(id: number, file: File, cardName: string): BatchRow {
     file,
     checked: false,
     refusal: null,
+    pixels: null,
+    adjusted: null,
+    making: null,
+    adjustFailed: false,
     pictureKey: null,
     previewUrl: null,
     cardName,
@@ -57,6 +72,21 @@ export function newRow(id: number, file: File, cardName: string): BatchRow {
 
 const onServer = (row: BatchRow) => row.status === 'uploading' || row.status === 'sent' || row.status === 'done';
 
+/** The image isn't right as it is, but can be made so; it may have been already. */
+export const isAdjustable = (row: BatchRow) =>
+  row.checked && row.pixels !== null && canAdjust(row.refusal) && !onServer(row);
+
+/** Adjustable rows nothing was done about yet. */
+export const unadjustedRows = (rows: BatchRow[]) => rows.filter((row) => isAdjustable(row) && !row.adjusted && !row.making);
+
+/** The other adjustable rows whose image has the same size in pixels, such as print files with the same bleed edge. */
+export function sameSizeRows(rows: BatchRow[], row: BatchRow): BatchRow[] {
+  return rows.filter((other) => (
+    other.id !== row.id && isAdjustable(other)
+    && other.pixels?.width === row.pixels?.width && other.pixels?.height === row.pixels?.height
+  ));
+}
+
 const sameCard = (a: string, b: string) => uploadMatchesCard(a, b) || uploadMatchesCard(b, a);
 
 /** What stands in the way of sending each row. The same picture for the same card is sent once; the other rows name it. */
@@ -67,9 +97,9 @@ export function checkRows(rows: BatchRow[]): Map<number, { check: RowCheck; dupl
   for (const row of [...rows.filter(onServer), ...rows.filter((each) => !onServer(each))]) {
     let check: RowCheck = 'ready';
     let duplicateOf: number | null = null;
-    if (!row.checked) {
+    if (!row.checked || row.making) {
       check = 'checking';
-    } else if (row.refusal) {
+    } else if (row.refusal && !row.adjusted) {
       check = 'refused';
     } else if (!row.cardName.trim()) {
       check = 'no-name';

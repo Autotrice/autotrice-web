@@ -1,18 +1,21 @@
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { RotateCcw, X } from 'lucide-react';
+import { Crop, RotateCcw, Undo2, X } from 'lucide-react';
 
 import { PROXY_ART_HEIGHT, PROXY_ART_WIDTH, type UploadProxyArtResult } from '@autotrice/sockatrice';
 import { Button, IconButton, TextInput } from '@app/components';
 
-import type { BatchRow, RowCheck } from './batchRows';
-import { CARD_NAME_MAX, type LocalRefusal } from './proxyArtFile';
+import { isAdjustable, type BatchRow, type RowCheck } from './batchRows';
+import { looksBlurry } from './cardCrop';
+import { CARD_NAME_MAX, SOURCE_MAX_MEGABYTES, SOURCE_MAX_MEGAPIXELS, type LocalRefusal } from './proxyArtFile';
 
 const LOCAL_REFUSAL_KEYS = {
   type: 'ProxyArt.refusal.type',
+  webp: 'ProxyArt.refusal.webp',
   size: 'ProxyArt.refusal.size',
   dimensions: 'ProxyArt.refusal.dimensions',
   unreadable: 'ProxyArt.refusal.unreadable',
+  'too-big': 'ProxyArt.refusal.tooBig',
 } as const satisfies Record<LocalRefusal, string>;
 
 const UPLOAD_OUTCOME_KEYS = {
@@ -51,10 +54,21 @@ function useRowState(row: BatchRow, check: RowCheck): { tone: Tone; text: string
       return { tone: 'danger', text: t('ProxyArt.row.clash', { name: row.clashWith ?? '' }) };
     default:
   }
+  if (row.making) {
+    return { tone: 'muted', text: t('ProxyArt.row.adjusting') };
+  }
+  if (row.adjustFailed) {
+    return { tone: 'danger', text: t('ProxyArt.row.adjustFailed') };
+  }
   if (check === 'refused' && row.refusal) {
     return {
       tone: 'danger',
-      text: t(LOCAL_REFUSAL_KEYS[row.refusal], { width: PROXY_ART_WIDTH, height: PROXY_ART_HEIGHT }),
+      text: t(LOCAL_REFUSAL_KEYS[row.refusal], {
+        width: PROXY_ART_WIDTH,
+        height: PROXY_ART_HEIGHT,
+        megabytes: SOURCE_MAX_MEGABYTES,
+        megapixels: SOURCE_MAX_MEGAPIXELS,
+      }),
     };
   }
   if (check === 'duplicate') {
@@ -88,11 +102,15 @@ export interface ProxyArtRowProps {
   onNameDone: (id: number) => void;
   onRetry: (id: number) => void;
   onRemove: (id: number) => void;
+  /** Opens the editor for this image. */
+  onAdjust: (id: number) => void;
+  /** Drops the adjusted picture. */
+  onRestore: (id: number) => void;
 }
 
 /** One picked image. Memoized: a batch can hold hundreds, and typing changes one. */
 export const ProxyArtRow = memo(function ProxyArtRow({
-  row, check, hasArt, running, enterUploads, onRename, onNameDone, onRetry, onRemove,
+  row, check, hasArt, running, enterUploads, onRename, onNameDone, onRetry, onRemove, onAdjust, onRestore,
 }: ProxyArtRowProps) {
   const { t } = useTranslation();
   const state = useRowState(row, check);
@@ -100,7 +118,10 @@ export const ProxyArtRow = memo(function ProxyArtRow({
   const stateId = `${rowElementId(row.id)}-state`;
   const settled = row.status === 'uploading' || row.status === 'sent' || row.status === 'done';
   const canRetry = !running && check === 'ready' && (row.status === 'failed' || row.status === 'not-sent');
-  const nameable = check !== 'refused' && !settled;
+  const adjustable = isAdjustable(row);
+  const named = check !== 'refused' || adjustable;
+  const nameable = named && !settled;
+  const adjustLocked = running || row.making !== null;
 
   return (
     <li
@@ -125,7 +146,7 @@ export const ProxyArtRow = memo(function ProxyArtRow({
         : <div className="aspect-[745/1040] w-14 shrink-0 rounded-[4.75%/3.4%] bg-bg-sunken" aria-hidden />}
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="truncate text-[12px] text-text-muted" title={file}>{file}</span>
-        {check !== 'refused' && (
+        {named && (
           <TextInput
             icon={null}
             aria-label={t('ProxyArt.cardNameFor', { file })}
@@ -152,7 +173,41 @@ export const ProxyArtRow = memo(function ProxyArtRow({
           {nameable && check === 'ready' && hasArt && (
             <span className="text-text-secondary">{t('ProxyArt.row.hasArt')}</span>
           )}
+          {row.adjusted && !row.making && !settled && (
+            <span className="text-text-secondary">{t('ProxyArt.row.adjusted')}</span>
+          )}
+          {row.adjusted && !row.making && !settled && row.pixels && looksBlurry(row.pixels, row.adjusted.crop) && (
+            <span className="text-warning">{t('ProxyArt.editor.blurry')}</span>
+          )}
         </div>
+        {adjustable && (
+          <div className="flex flex-wrap gap-2">
+            {/* One button for both, and aria-disabled, so that it keeps the focus the editor gives back. */}
+            <Button
+              size="sm"
+              icon={<Crop size={13} aria-hidden />}
+              aria-label={t(row.adjusted ? 'ProxyArt.adjustAgainFor' : 'ProxyArt.adjustFor', { file })}
+              aria-disabled={adjustLocked}
+              className="aria-disabled:cursor-not-allowed aria-disabled:opacity-45"
+              onClick={() => !adjustLocked && onAdjust(row.id)}
+            >
+              {t(row.adjusted ? 'ProxyArt.adjustAgain' : 'ProxyArt.adjust')}
+            </Button>
+            {row.adjusted && (
+              <Button
+                size="sm"
+                variant="quiet"
+                icon={<Undo2 size={13} aria-hidden />}
+                aria-label={t('ProxyArt.useOriginalFor', { file })}
+                aria-disabled={adjustLocked}
+                className="aria-disabled:cursor-not-allowed aria-disabled:opacity-45"
+                onClick={() => !adjustLocked && onRestore(row.id)}
+              >
+                {t('ProxyArt.useOriginal')}
+              </Button>
+            )}
+          </div>
+        )}
       </div>
       {canRetry && (
         <Button

@@ -1,4 +1,4 @@
-async function readBytes(file: File): Promise<Uint8Array<ArrayBuffer>> {
+async function readBytes(file: Blob): Promise<Uint8Array<ArrayBuffer>> {
   return new Uint8Array(await file.arrayBuffer());
 }
 
@@ -6,11 +6,11 @@ async function readBytes(file: File): Promise<Uint8Array<ArrayBuffer>> {
  * Gives every picture a key; two files get the same key only when their bytes are the same. The key is the SHA-256 of
  * the bytes. A page on plain http has no crypto.subtle, so there files of the same size are compared byte by byte.
  */
-export function createPictureKeys(): (file: File) => Promise<string> {
-  const seen: { file: File; key: string }[] = [];
+export function createPictureKeys(): (file: Blob) => Promise<string> {
+  const seen: { file: Blob; key: string }[] = [];
   let comparing: Promise<unknown> = Promise.resolve();
 
-  const compare = async (file: File): Promise<string> => {
+  const compare = async (file: Blob): Promise<string> => {
     const bytes = await readBytes(file);
     for (const other of seen) {
       if (other.file.size !== file.size) {
