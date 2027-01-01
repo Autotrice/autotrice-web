@@ -16,7 +16,7 @@ import {
   stopsRun,
   withoutDone,
   type BatchRow,
-} from './proxyArtBatch';
+} from './batchRows';
 import { localRefusal, matchCardName, readFileFacts, suggestCardName, CARD_NAME_MAX } from './proxyArtFile';
 
 /** Each check decodes a picture, so only a few run together. */

@@ -7,7 +7,7 @@ import { Button } from '@app/components';
 import { cardsWithUploads, fromInputFiles, type SourceFile } from '@app/services';
 import { cx } from '@app/utils';
 
-import { sendableRows } from './proxyArtBatch';
+import { sendableRows } from './batchRows';
 import { ACCEPTED_TYPES } from './proxyArtFile';
 import { ProxyArtRow, rowElementId } from './ProxyArtRow';
 import type { useProxyArtBatch } from './useProxyArtBatch';

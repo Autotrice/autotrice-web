@@ -1,4 +1,4 @@
-import { checkRows, newRow, sendableRows, settleSent, splitFolderJunk, withoutDone, type BatchRow } from './proxyArtBatch';
+import { checkRows, newRow, sendableRows, settleSent, splitFolderJunk, withoutDone, type BatchRow } from './batchRows';
 
 const file = (name: string, type = 'image/png') => new File(['x'], name, { type });
 

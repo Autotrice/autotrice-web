@@ -5,7 +5,7 @@ import { RotateCcw, X } from 'lucide-react';
 import { PROXY_ART_HEIGHT, PROXY_ART_WIDTH, type UploadProxyArtResult } from '@autotrice/sockatrice';
 import { Button, IconButton, TextInput } from '@app/components';
 
-import type { BatchRow, RowCheck } from './proxyArtBatch';
+import type { BatchRow, RowCheck } from './batchRows';
 import { CARD_NAME_MAX, type LocalRefusal } from './proxyArtFile';
 
 const LOCAL_REFUSAL_KEYS = {
