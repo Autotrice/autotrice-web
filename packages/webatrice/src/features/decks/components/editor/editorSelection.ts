@@ -1,6 +1,6 @@
 import { ScryfallImageSize } from '@autotrice/data';
 
-import { getScryfallUrlById } from '@app/services';
+import { getScryfallUrlById, isProxyArtId } from '@app/services';
 
 import { searchCardAsPreview, type ScryfallSearchCard } from '../../search';
 import type { DeckCard } from '../../types';
@@ -46,6 +46,15 @@ export function resolveInspectedRow(cards: readonly DeckCard[], selected: Inspec
 
 export function searchCardInspection(card: ScryfallSearchCard, providerId?: string): InspectedCard {
   const preview = searchCardAsPreview(card);
+  if (isProxyArtId(providerId)) {
+    // The search result's own picture stays as the fallback; its set and number aren't the upload's.
+    return {
+      name: card.name,
+      category: 'main',
+      scryfallId: providerId,
+      preview: { ...preview, scryfallId: providerId, set: undefined, collectorNumber: undefined },
+    };
+  }
   return {
     name: card.name,
     category: 'main',

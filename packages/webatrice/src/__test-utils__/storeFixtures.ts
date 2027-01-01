@@ -149,3 +149,12 @@ type DeepPartial<T> = T extends object ? { [K in keyof T]?: DeepPartial<T[K]> } 
 export function makeStoreState(partial: DeepPartial<RootState>): Partial<RootState> {
   return partial as Partial<RootState>;
 }
+
+/** Signed in to a server that stores proxy art (player-uploaded card images). */
+export const proxyArtState: Partial<RootState> = {
+  ...connectedState,
+  server: {
+    ...(connectedState.server as any),
+    info: { ...(connectedState.server as any).info, supportsProxyArt: true },
+  } as any,
+};

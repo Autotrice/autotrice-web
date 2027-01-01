@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { Archive, ArrowLeft, Crown, Layers, Loader2, Minus, PackageOpen, Plus, RefreshCw, Trash2, X } from 'lucide-react';
 
 import { CardRelatedLinks, ManaSymbols, relatedCardKey, SymbolText } from '@app/components';
-import { otherCardFace, selectCardFaceForDisplay } from '@app/services';
+import { useProxyArtUrl } from '@app/hooks';
+import { isProxyArtId, otherCardFace, selectCardFaceForDisplay } from '@app/services';
 import type { DeckCategory, FoilFinish } from '@app/types';
 
 import { canAddBrowsedCard, describeCardDetail, resolveDetailRow } from '../cardDetail';
@@ -52,13 +53,15 @@ export function CardDetailDialog({
   const { t } = useTranslation();
   const { detail, detailLoading, browsed, pending, flipped, canFlip, flip, browse, back } = useCardDetail(snapshot);
   const titleId = useId();
+  const liveIndex = snapshot ? resolveDetailRow(deckCards, snapshot, browsed) : -1;
+  const liveCard = liveIndex >= 0 ? deckCards[liveIndex] : null;
+  const shownPrintingId = browsed ? liveCard?.scryfallId : snapshot?.scryfallId;
+  const uploadUrl = useProxyArtUrl(shownPrintingId);
 
   if (!snapshot) {
     return null;
   }
 
-  const liveIndex = resolveDetailRow(deckCards, snapshot, browsed);
-  const liveCard = liveIndex >= 0 ? deckCards[liveIndex] : null;
   const removed = !browsed && !liveCard;
   const browsedNotInDeck = !!browsed && !liveCard;
 
@@ -71,6 +74,8 @@ export function CardDetailDialog({
     activeName: activeCardName,
     liveCard,
     fallback: browsed ? {} : snapshot,
+    // The upload is the front; turning the card over shows the real back face.
+    upload: isProxyArtId(shownPrintingId) && !flipped ? { url: uploadUrl } : undefined,
   });
 
   const priceInfo = priceForCard(prices, liveCard ?? (browsed ? { name: browsed.name } as DeckCard : snapshot));

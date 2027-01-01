@@ -1,6 +1,7 @@
-import type { LookupResult } from '@app/services';
+import { parseCod, type LookupResult } from '@app/services';
 
-import { applyDeckCardDataRefresh, assembleDeckCard } from './hydrate';
+import { setCardPrinting } from './deckEdits';
+import { applyDeckCardDataRefresh, assembleDeckCard, lookupHintOf } from './hydrate';
 import { serializeDeckForSave } from './deckPersistence';
 
 const ID = '0f1a2b3c-4d5e-4f60-8a7b-9c0d1e2f3a4b';
@@ -120,5 +121,37 @@ describe('assembleDeckCard image', () => {
     );
 
     expect(card.imageUris).toEqual(['https://img/first.jpg', 'https://img/second.jpg']);
+  });
+});
+
+describe('a card set to one of the player\'s uploads', () => {
+  const UPLOAD = 'proxy-0123456789abcdef0123456789abcdef';
+
+  it('keeps only the id through saving, loading and a refresh, with the ordinary picture as its fallback', () => {
+    const before = assembleDeckCard(
+      { name: 'Sol Ring', quantity: 1, category: 'main', set: 'c21', collectorNumber: '263', scryfallId: 'other-id' },
+      lookup(),
+    );
+    const deck = { name: 'Saved', meta: { v: 1 as const, updatedAt: '' }, format: 'commander', cards: [before] };
+    const xml = serializeDeckForSave(setCardPrinting(deck, 0, { scryfallId: UPLOAD }));
+    expect(xml).toContain(`uuid="${UPLOAD}"`);
+    expect(xml).not.toMatch(/setShortName|collectorNumber|blob:/);
+
+    const card = assembleDeckCard(parseCod(xml).cards[0], lookup());
+    expect(card).toMatchObject({ scryfallId: UPLOAD, imageUri: 'https://mirror/c21.jpg' });
+    expect(card.set).toBeUndefined();
+    expect(card.collectorNumber).toBeUndefined();
+
+    const refreshed = applyDeckCardDataRefresh({ ...deck, cards: [card] }, [{
+      card,
+      lookup: lookup({ printings: [{ set: 'NEW', collectorNumber: '1', scryfallId: 'new', imageUri: 'https://img/new.jpg' }] }),
+    }]).cards[0];
+    expect(refreshed).toMatchObject({ scryfallId: UPLOAD, imageUri: 'https://img/new.jpg' });
+    expect(refreshed.set).toBeUndefined();
+  });
+
+  it('is looked up by name alone', () => {
+    expect(lookupHintOf({ name: 'Sol Ring', set: 'c21', collectorNumber: '263', scryfallId: UPLOAD })).toEqual({ name: 'Sol Ring' });
+    expect(lookupHintOf({ name: 'Sol Ring', set: 'c21', scryfallId: 'other-id' })).toMatchObject({ set: 'c21', scryfallId: 'other-id' });
   });
 });

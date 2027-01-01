@@ -17,6 +17,8 @@ let fetcher: ProxyArtFetcher | null = null;
 const urls = new Map<string, string>();
 const settled = new Set<string>();
 const pending = new Set<string>();
+/** Asked for while there was no session: fetched as soon as there is one. */
+const waiting = new Set<string>();
 let snapshot: ReadonlyMap<string, string> = new Map();
 const listeners = new Set<() => void>();
 
@@ -31,12 +33,19 @@ export function setProxyArtFetcher(next: ProxyArtFetcher | null): void {
   if (next) {
     // Ids that failed while signed out (or on another server) get another chance.
     settled.clear();
+    const ids = [...waiting];
+    waiting.clear();
+    ids.forEach(requestProxyArt);
   }
 }
 
-/** Starts fetching an image unless it is here, on its way, or already refused. */
+/** Starts fetching an image unless it is here, on its way, or already refused. Signed out, it waits for a session. */
 export function requestProxyArt(id: string): void {
-  if (!fetcher || !isProxyArtId(id) || urls.has(id) || pending.has(id) || settled.has(id)) {
+  if (!isProxyArtId(id) || urls.has(id) || pending.has(id) || settled.has(id)) {
+    return;
+  }
+  if (!fetcher) {
+    waiting.add(id);
     return;
   }
   pending.add(id);
@@ -76,6 +85,7 @@ export function resetProxyArtForTests(): void {
   urls.clear();
   settled.clear();
   pending.clear();
+  waiting.clear();
   fetcher = null;
   snapshot = new Map();
 }

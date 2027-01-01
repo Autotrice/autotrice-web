@@ -1,6 +1,7 @@
 import { chunkForCollection, postCollection } from '../../services/scryfall/client';
 import { rethrowCancellationOrRateLimit } from '../../services/scryfall/scheduler';
 import { dexieService } from '../../services/dexie/DexieService';
+import { isProxyArtId } from '../../services/proxyArt';
 
 import type { DeckCard } from './types';
 
@@ -151,9 +152,11 @@ const inFlight = new Map<string, Promise<void>>();
  * batches.
  */
 export async function fetchPricesForCards(
-  cards: ReadonlyArray<{ scryfallId?: string; name: string }>,
+  requested: ReadonlyArray<{ scryfallId?: string; name: string }>,
   onProgress?: (partial: PriceLookup) => void,
 ): Promise<PriceLookup> {
+  // PROXY-ART: an upload is no printing a price service knows: its card is priced by name.
+  const cards = requested.map((card) => (isProxyArtId(card.scryfallId) ? { name: card.name } : card));
   await hydratePrices(cards);
   const idsSeen = new Set<string>();
   const namesSeen = new Set<string>();

@@ -51,6 +51,7 @@ export {
 } from './Notifications';
 export type { NotifyOptions, NotifyResult } from './Notifications';
 export { default as SeasonalEffects } from './SeasonalEffects/SeasonalEffects';
+export { MyUploads } from './MyUploads/MyUploads';
 export { default as PlaymatImage } from './PlaymatImage/PlaymatImage';
 export { GameLinkButton, GameLinkJoinHost, renderGameLinks, requestGameLinkJoin } from './GameLink';
 export { default as PlaymatCropEditor } from './PlaymatCropEditor/PlaymatCropEditor';

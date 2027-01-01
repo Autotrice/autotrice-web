@@ -45,6 +45,7 @@ export * from './useWatchReplay';
 export * from './useActionFeed';
 export * from './useScryfallRateShare';
 export * from './useArtPacks';
+export * from './useMyUploadsFor';
 export * from './useCardDataPreferences';
 export * from './useNameImages';
 export * from './useCardOverride';

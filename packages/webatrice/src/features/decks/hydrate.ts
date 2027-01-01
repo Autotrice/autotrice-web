@@ -5,12 +5,14 @@ import {
   peekArtPacks,
   getScryfallUrlById,
   imageCandidatesOf,
+  isProxyArtId,
   isScryfallId,
   lookupCardsForHydration,
   printingKey,
   parseCod,
   preferredPrinting,
   primaryImageUri,
+  type LookupHint,
   type LookupResult,
   type PrintingSummary,
 } from '@app/services';
@@ -22,25 +24,29 @@ import type { DeckCard, HydratedDeck } from './types';
 
 export type DeckCardDataRefresh = ReadonlyArray<{ card: DeckCard; lookup: LookupResult }>;
 
+/** What a deck row asks the card data for. PROXY-ART: an upload is no printing, so its card is looked up by name alone. */
+export function lookupHintOf({ name, set, collectorNumber, scryfallId }: LookupHint): LookupHint {
+  return isProxyArtId(scryfallId) ? { name } : { name, set, collectorNumber, scryfallId };
+}
+
 export async function hydrateDeck(
   parsed: ParsedDeck,
   signal?: AbortSignal,
   receiveRefresh?: (refresh: Promise<DeckCardDataRefresh>) => void,
 ): Promise<HydratedDeck> {
-  const local = await lookupCardsForHydration(parsed.cards.map(({ name, set, collectorNumber, scryfallId }) => (
-    { name, set, collectorNumber, scryfallId }
-  )), signal);
+  const local = await lookupCardsForHydration(parsed.cards.map(lookupHintOf), signal);
   const lookups = local.lookups;
 
   const cards: DeckCard[] = mergeDuplicateRows(parsed.cards.map((row) => {
-    const lookup = lookups.get(printingKey(row));
+    const lookup = lookups.get(printingKey(lookupHintOf(row)));
     return assembleDeckCard(row, lookup);
   }));
 
   if (receiveRefresh) {
     receiveRefresh(local.refreshed.then((refreshed) => parsed.cards.flatMap((row) => {
-      const lookup = refreshed.get(printingKey(row));
-      const card = assembleDeckCard(row, lookups.get(printingKey(row)));
+      const key = printingKey(lookupHintOf(row));
+      const lookup = refreshed.get(key);
+      const card = assembleDeckCard(row, lookups.get(key));
       return lookup ? [{ card, lookup }] : [];
     })));
   }
@@ -85,10 +91,13 @@ export function assembleDeckCard(
     };
   }
 
-  const chosen = pickPrinting(row, lookup);
+  // PROXY-ART: an upload keeps only its id here; these pictures are its fallback (see useDeckCardImageUrls), and the
+  // printing they come from must not pass for the row's own set and number.
+  const uploaded = isProxyArtId(row.scryfallId);
+  const chosen = uploaded ? preferredPrinting(lookup) : pickPrinting(row, lookup);
 
   // ART-PACKS: a printing from one of the deployment's art packs draws its pack image first.
-  const packImageUri = artPackUrl(row.scryfallId, peekArtPacks());
+  const packImageUri = uploaded ? undefined : artPackUrl(row.scryfallId, peekArtPacks());
   const fallbackImageUri = row.scryfallId && isScryfallId(row.scryfallId)
     ? getScryfallUrlById(row.scryfallId, ScryfallImageSize.Normal)
     : undefined;
@@ -110,8 +119,8 @@ export function assembleDeckCard(
     colorIdentity: lookup.colorIdentity,
     power: lookup.power,
     toughness: lookup.toughness,
-    set: row.set ?? chosen?.set,
-    collectorNumber: row.collectorNumber ?? chosen?.collectorNumber,
+    set: row.set ?? (uploaded ? undefined : chosen?.set),
+    collectorNumber: row.collectorNumber ?? (uploaded ? undefined : chosen?.collectorNumber),
     scryfallId: row.scryfallId ?? chosen?.scryfallId,
     imageUri: primaryImageUri({ imageUris }),
     imageUris,

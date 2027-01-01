@@ -74,6 +74,17 @@ describe('fetchPricesForCards (Scryfall request characterization)', () => {
     vi.unstubAllGlobals();
   });
 
+  it('prices a card set to an upload by name, never sending the upload\'s id', async () => {
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => ({
+      ok: true, json: async () => ({ data: [{ id: 'x', name: 'Uploaded Card', prices: { usd: '3.00' } }], not_found: [] }),
+    } as unknown as Response));
+    vi.stubGlobal('fetch', fetchMock);
+    const card = { scryfallId: 'proxy-0123456789abcdef0123456789abcdef', name: 'Uploaded Card' };
+    const prices = await fetchPricesForCards([card]);
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1].body)).identifiers).toEqual([{ name: 'Uploaded Card' }]);
+    expect(priceForCard(prices, card)?.usd).toBe(3);
+  });
+
   it('posts an id and a name identifier per card, 75 to a request, one request at a time', async () => {
     const pending: Array<() => void> = [];
     const fetchMock = vi.fn((_url: string, _init: RequestInit) =>

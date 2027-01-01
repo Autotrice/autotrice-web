@@ -4,7 +4,7 @@ import { lookupCards, printingKey, printingRounds, serializeCod, type LookupHint
 import type { DeckCategory, ParsedCard, ParsedDeck } from '@app/types';
 
 import { deckColorIdentity } from './deckPersistence';
-import { assembleDeckCard } from './hydrate';
+import { assembleDeckCard, lookupHintOf } from './hydrate';
 import type { DeckCard } from './types';
 
 export type ImportEntry = Omit<ParsedCard, 'category'> & { category: DeckCategory };
@@ -24,12 +24,12 @@ function hasHint(entry: ImportEntry): boolean {
 }
 
 function hintOf(entry: ImportEntry): LookupHint {
-  return {
+  return lookupHintOf({
     name: entry.name,
     ...(entry.set ? { set: entry.set } : {}),
     ...(entry.collectorNumber ? { collectorNumber: entry.collectorNumber } : {}),
     ...(entry.scryfallId ? { scryfallId: entry.scryfallId } : {}),
-  };
+  });
 }
 
 export interface ImportLookups {

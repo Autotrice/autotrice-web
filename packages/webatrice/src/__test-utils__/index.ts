@@ -9,4 +9,5 @@ export {
   connectedWithRoomsState,
   makeStoreState,
   makeUser,
+  proxyArtState,
 } from './storeFixtures';

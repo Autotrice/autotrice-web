@@ -13,6 +13,7 @@ import {
   useDocumentAdminFlag,
   useDocumentLanguage,
   usePlaymatArtFetcherSync,
+  useProxyArtFetcherSync,
   useServerArtPacks,
   useSyncLocaleToStore,
 } from '@app/hooks';
@@ -60,6 +61,7 @@ function AppShell() {
   usePlaymatSync();
   usePlaymatArtFetcherSync();
   useServerArtPacks();
+  useProxyArtFetcherSync();
   useSyncWidget();
   useSyncLocaleToStore();
   useAdminLockSession();

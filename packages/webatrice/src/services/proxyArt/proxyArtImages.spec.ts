@@ -54,12 +54,19 @@ describe('proxy art images', () => {
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
-  it('fetches nothing without a session or for other ids', () => {
-    requestProxyArt(ID);
+  it('fetches nothing for other ids', () => {
     const fetcher = vi.fn();
     setProxyArtFetcher(fetcher);
     requestProxyArt('scryfall-id');
     expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it('fetches what was asked for before there was a session as soon as there is one', () => {
+    requestProxyArt(ID);
+    requestProxyArt('scryfall-id');
+    const fetcher = vi.fn(() => Promise.resolve({ kind: 'not-found' as const }));
+    setProxyArtFetcher(fetcher);
+    expect(fetcher).toHaveBeenCalledExactlyOnceWith(ID);
   });
 
   it('takes an image the page already has', () => {

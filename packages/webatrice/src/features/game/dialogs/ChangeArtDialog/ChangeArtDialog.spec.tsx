@@ -1,8 +1,6 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 
-import { makeServerState } from '@autotrice/data/testing';
-
-import { createMockWebClient, renderWithProviders } from '../../../../__test-utils__';
+import { connectedState, createMockWebClient, proxyArtState, renderWithProviders } from '../../../../__test-utils__';
 import ChangeArtDialog from './ChangeArtDialog';
 import { changeArtStore } from './changeArtStore';
 
@@ -94,7 +92,7 @@ describe('ChangeArtDialog', () => {
       });
       renderWithProviders(<ChangeArtDialog />, {
         webClient,
-        preloadedState: { server: makeServerState({ info: { message: null, name: 'S', version: '1', supportsProxyArt } }) },
+        preloadedState: supportsProxyArt ? proxyArtState : connectedState,
       });
       act(() => changeArtStore.open({ gameId: 3, zone: 'table', cardId: 9, cardName: 'Sol Ring', providerId }));
       return webClient;

@@ -2,9 +2,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, ChevronRight, Hand, Shuffle } from 'lucide-react';
 
-import { imageCandidatesOf } from '@app/services';
-
 import { MIN_SAMPLE_HAND_SIZE } from '../../sampleHand';
+import { useDeckCardImageUrls } from '../../hooks/useDeckCardImageUrls';
 import { useSampleHand } from '../../hooks/useSampleHand';
 import type { DeckCard } from '../../types';
 import { DeckCardImage } from './DeckCardImage';
@@ -87,7 +86,7 @@ function SampleHand({ cards, showImages, random }: SampleHandPanelProps) {
 
 function SampleHandImage({ card }: { card: DeckCard }) {
   return (
-    <DeckCardImage urls={imageCandidatesOf(card)} alt={card.name} className="aspect-[5/7] w-full rounded-md shadow" lazy>
+    <DeckCardImage urls={useDeckCardImageUrls(card)} alt={card.name} className="aspect-[5/7] w-full rounded-md shadow" lazy>
       <div className="h-full rounded-md border border-border-subtle bg-bg-elevated p-2 text-xs text-text-primary">
         {card.name}
       </div>

@@ -40,12 +40,15 @@ export function describeCardDetail({
   activeName,
   liveCard,
   fallback,
+  upload,
 }: {
   detail: ScryfallDetail | null;
   face: ScryfallDetailFace | undefined;
   activeName: string;
   liveCard: DeckCard | null;
   fallback: Partial<DeckCard>;
+  /** PROXY-ART: set when the card shows one of the player's uploads; `url` once the image is here. */
+  upload?: { url: string | undefined };
 }): CardDetailView {
   const cmc = (() => {
     if (face) {
@@ -61,7 +64,8 @@ export function describeCardDetail({
   return {
     name: face?.name ?? activeName,
     imageUrl:
-      face?.image_uris?.normal
+      upload?.url
+      ?? face?.image_uris?.normal
       ?? face?.image_uris?.large
       ?? detail?.image_uris?.normal
       ?? detail?.image_uris?.large,
@@ -70,8 +74,8 @@ export function describeCardDetail({
     flavor: face?.flavor_text ?? detail?.flavor_text ?? '',
     manaCost: face?.mana_cost ?? detail?.mana_cost ?? liveCard?.manaCost ?? fallback.manaCost ?? '',
     cmc,
-    setCode: detail?.set ?? liveCard?.set ?? fallback.set,
-    collectorNumber: detail?.collector_number ?? liveCard?.collectorNumber ?? fallback.collectorNumber,
+    setCode: (upload ? undefined : detail?.set) ?? liveCard?.set ?? fallback.set,
+    collectorNumber: (upload ? undefined : detail?.collector_number) ?? liveCard?.collectorNumber ?? fallback.collectorNumber,
   };
 }
 

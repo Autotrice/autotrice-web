@@ -174,9 +174,16 @@ export function resetArtPacksForTests(): void {
   folder = '';
 }
 
-/** The pack image for a printing id. */
+/**
+ * The image for a printing id that isn't Scryfall's: an art pack's, or a player's upload (useArtPacks has those
+ * fetched so far). An upload that isn't there yet is asked for, and its card draws by name until it arrives.
+ */
 export function artPackUrl(id: string | undefined, packs: ReadonlyMap<string, string> | undefined): string | undefined {
-  return id ? packs?.get(id) : undefined;
+  const url = id ? packs?.get(id) : undefined;
+  if (!url && isProxyArtId(id)) {
+    requestProxyArt(id);
+  }
+  return url;
 }
 
 /** A card's printings from the art packs (none for a card no pack has). */
@@ -198,10 +205,6 @@ export function cardImageUrlByIdOrExactName(
     const packUrl = artPackUrl(id, packs);
     if (packUrl) {
       return packUrl;
-    }
-    if (isProxyArtId(id)) {
-      // A player's upload: fetched by id; the card draws by name until it arrives (useArtPacks then has it).
-      requestProxyArt(id);
     }
     if (isScryfallId(id) || !card.name) {
       return getScryfallUrlById(id, size);
