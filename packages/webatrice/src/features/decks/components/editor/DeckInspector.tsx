@@ -2,9 +2,9 @@ import { useTranslation } from 'react-i18next';
 import { Archive, ImageOff, Info, Layers, Minus, PackageOpen, Plus, Trash2 } from 'lucide-react';
 
 import { Button, FoilLayer, ManaSymbols, SectionLabel } from '@app/components';
-import { imageCandidatesOf } from '@app/services';
 import type { DeckCategory, FoilFinish } from '@app/types';
 
+import { useDeckCardImageUrls } from '../../hooks/useDeckCardImageUrls';
 import { priceForCard, type PriceLookup } from '../../pricing';
 import { upgradeScryfallImageSize } from '../../scryfallImage';
 import type { DeckCard } from '../../types';
@@ -121,7 +121,7 @@ export function DeckInspector({
 
 function CardSummary({ card, prices, children }: { card: DeckCard; prices: PriceLookup; children: React.ReactNode }) {
   const { t } = useTranslation();
-  const imageUris = imageCandidatesOf(card)
+  const imageUris = useDeckCardImageUrls(card)
     .map(upgradeScryfallImageSize)
     .filter((url): url is string => Boolean(url));
   const price = priceForCard(prices, card)?.usd;

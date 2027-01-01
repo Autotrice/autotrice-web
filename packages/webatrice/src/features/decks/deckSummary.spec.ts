@@ -116,6 +116,15 @@ describe('deckArtUrl', () => {
       .toBe(crop);
   });
 
+  it('shows a fetched upload for the banner or commander, and the ordinary art by name until then', () => {
+    const id = 'proxy-0123456789abcdef0123456789abcdef';
+    const uploads = Object.assign(new Map([[id, 'blob:upload']]), { printingsByName: new Map() });
+    expect(deckArtUrl({ bannerCard: 'Sol Ring', bannerCardProviderId: id }, uploads)).toBe('blob:upload');
+    expect(deckArtUrl({ commanderScryfallId: id, commanderName: 'Saruman' }, uploads)).toBe('blob:upload');
+    expect(deckArtUrl({ bannerCard: 'Sol Ring', bannerCardProviderId: id })).toBe(crop);
+    expect(deckArtUrl({ commanderScryfallId: id, commanderName: 'Saruman' })).toBe(crop);
+  });
+
   it('prefers the banner card, then the commander printing, then the commander name', () => {
     expect(deckArtUrl({ bannerCard: ' Sol Ring ', commanderScryfallId: 'id' }))
       .toBe(crop);

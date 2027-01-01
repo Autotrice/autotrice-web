@@ -4,7 +4,7 @@ import { I18nextProvider } from 'react-i18next';
 import i18n, { type i18n as I18n } from 'i18next';
 import ICU from 'i18next-icu';
 
-import { renderWithProviders } from '../../../../__test-utils__';
+import { createMockWebClient, proxyArtState, renderWithProviders } from '../../../../__test-utils__';
 import { emptyPriceLookup } from '../../pricing';
 import type { ScryfallSearchCard } from '../../search';
 import searchText from './CardSearch.i18n.json';
@@ -298,4 +298,23 @@ describe('CardSearchDock', () => {
     act(() => api!.focusSearch());
     expect(input).toHaveFocus();
   });
+});
+
+it('offers the player\'s uploads above the printings and adds the card with the chosen one', async () => {
+  const upload = 'proxy-0123456789abcdef0123456789abcdef';
+  const webClient = createMockWebClient();
+  vi.mocked(webClient.request.session.listMyProxyArt).mockResolvedValue({
+    kind: 'ok', limit: 500, items: [{ id: upload, cardName: bowmasters.name, createdMs: 1 }],
+  });
+  const onAdd = vi.fn();
+  renderWithProviders(
+    <I18nextProvider i18n={testI18n}><CardSearchDock onAdd={onAdd} /></I18nextProvider>,
+    { webClient, preloadedState: proxyArtState },
+  );
+  const uploads = await screen.findByRole('list', { name: 'ChangeArtDialog.uploads' });
+  const tile = within(uploads).getByRole('button');
+  fireEvent.click(tile);
+  expect(tile).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(screen.getByRole('button', { name: `Add ${bowmasters.name} to the deck` }));
+  expect(onAdd).toHaveBeenCalledWith(bowmasters.name, 'main', upload);
 });

@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { isProxyArtId } from '@app/services';
+
 import { bannerCandidates, type BannerCandidate } from '../../deckTags';
 import type { DeckCard } from '../../types';
 
@@ -60,8 +62,10 @@ export function DeckBannerPicker({ cards, bannerCard, bannerCardProviderId, onCh
       >
         <option value={NONE}>-</option>
         {candidates.map((c) => {
-          const set = sets.get(`${c.name}|${c.providerId ?? ''}`);
-          const label = (nameCounts.get(c.name) ?? 0) > 1 && set ? `${c.name} (${set.toUpperCase()})` : c.name;
+          const set = isProxyArtId(c.providerId)
+            ? t('ChangeArtDialog.yourUpload')
+            : sets.get(`${c.name}|${c.providerId ?? ''}`)?.toUpperCase();
+          const label = (nameCounts.get(c.name) ?? 0) > 1 && set ? `${c.name} (${set})` : c.name;
           return (
             <option key={optionValue(c)} value={optionValue(c)}>
               {label}

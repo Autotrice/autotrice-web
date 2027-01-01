@@ -1,4 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+
+import { putProxyArt, resetProxyArtForTests } from '@app/services';
 
 import type { CardDetailState } from '../hooks/useCardDetail';
 import { useCardDetail } from '../hooks/useCardDetail';
@@ -206,5 +208,24 @@ describe('CardDetailDialog', () => {
     vi.mocked(useCardDetail).mockReturnValue(detailState());
     renderDialog({ onSetFoil: undefined });
     expect(screen.queryByTestId('card-detail-foil')).toBeNull();
+  });
+});
+
+describe('CardDetailDialog with an upload', () => {
+  const UPLOAD = 'proxy-0123456789abcdef0123456789abcdef';
+  const images = { normal: 'https://img/sol.jpg' };
+  afterEach(() => resetProxyArtForTests());
+
+  it('shows the upload once it is here, without the looked-up printing\'s set', () => {
+    resetProxyArtForTests();
+    const card = { ...solRing, set: undefined, collectorNumber: undefined, scryfallId: UPLOAD };
+    vi.mocked(useCardDetail).mockReturnValue(detailState({
+      detail: { id: 'sol', name: 'Sol Ring', set: 'c21', collector_number: '263', image_uris: images },
+    }));
+    renderDialog({ snapshot: card, deckCards: [card] });
+    expect(screen.getByAltText('Sol Ring')).toHaveAttribute('src', images.normal);
+    expect(screen.queryByText('C21 · #263')).toBeNull();
+    act(() => putProxyArt(UPLOAD, 'blob:upload'));
+    expect(screen.getByAltText('Sol Ring')).toHaveAttribute('src', 'blob:upload');
   });
 });

@@ -80,6 +80,16 @@ describe('searchCardInspection', () => {
   });
 });
 
+describe('searchCardInspection with an upload', () => {
+  it('keeps the result\'s picture as the fallback, without its set', () => {
+    const upload = 'proxy-0123456789abcdef0123456789abcdef';
+    const bolt = { id: 'm11', name: 'Lightning Bolt', set: 'm11', image_uris: { normal: 'https://img/m11.jpg' } };
+    const inspected = searchCardInspection(bolt, upload);
+    expect(inspected.scryfallId).toBe(upload);
+    expect(inspected.preview).toMatchObject({ scryfallId: upload, imageUri: 'https://img/m11.jpg', set: undefined });
+  });
+});
+
 describe('resolvePreviewTarget', () => {
   const cards = [card('Sol Ring'), card('Ponder', 'sideboard')];
   const selected = inspectedRow(cards[0]);

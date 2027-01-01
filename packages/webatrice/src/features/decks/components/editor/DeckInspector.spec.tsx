@@ -1,4 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+
+import { putProxyArt, rememberNameImage, resetProxyArtForTests, setProxyArtFetcher } from '@app/services';
 
 import { emptyPriceLookup } from '../../pricing';
 import type { DeckCard } from '../../types';
@@ -149,5 +151,29 @@ describe('DeckInspector', () => {
     fireEvent.click(screen.getByRole('button', { name: 'DeckInspector.addToSideboard' }));
     expect(props.onAdd).toHaveBeenNthCalledWith(1, 'Ponder', 'main', 'p1');
     expect(props.onAdd).toHaveBeenNthCalledWith(2, 'Ponder', 'side', 'p1');
+  });
+});
+
+describe('DeckInspector with an upload', () => {
+  const UPLOAD = 'proxy-0123456789abcdef0123456789abcdef';
+  afterEach(() => resetProxyArtForTests());
+
+  it('draws the ordinary picture until the upload arrives, then the upload', () => {
+    resetProxyArtForTests();
+    const fetcher = vi.fn(() => new Promise<never>(() => {}));
+    setProxyArtFetcher(fetcher);
+    renderInspector({ deckCards: [{ ...bolt, set: undefined, scryfallId: UPLOAD }] });
+    expect(screen.getByAltText('Lightning Bolt')).toHaveAttribute('src', 'https://cards.scryfall.io/normal/front/b.jpg');
+    expect(fetcher).toHaveBeenCalledWith(UPLOAD);
+    act(() => putProxyArt(UPLOAD, 'blob:upload'));
+    expect(screen.getByAltText('Lightning Bolt')).toHaveAttribute('src', 'blob:upload');
+  });
+
+  it('draws a card just set to an upload by its name when the upload is gone', () => {
+    resetProxyArtForTests();
+    const id = '5aeebaf5-8c7d-4636-9e82-8c27447861f7';
+    rememberNameImage('Lightning Bolt', id);
+    renderInspector({ deckCards: [{ ...bolt, imageUri: undefined, imageUris: [], scryfallId: UPLOAD }] });
+    expect(screen.getByAltText('Lightning Bolt').getAttribute('src')).toContain(id);
   });
 });

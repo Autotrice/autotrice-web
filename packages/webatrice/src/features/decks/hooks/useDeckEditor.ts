@@ -7,7 +7,7 @@ import { server, type games } from '@autotrice/data';
 import type { CommandFailedPayload } from '@autotrice/data';
 import { useWebClient } from '@autotrice/data/react';
 import { useCommandFailureMessage, useReduxEffect, useRequestTracker } from '@app/hooks';
-import { lookupCard, parseCod, takeStagedDeck, trackEvent } from '@app/services';
+import { isProxyArtId, lookupCard, parseCod, takeStagedDeck, trackEvent } from '@app/services';
 import { onSessionEnd } from '@app/services/session';
 import { useAppSelector, type RootState } from '@app/store';
 import { RouteEnum, type BracketAssessment, type FoilFinish } from '@app/types';
@@ -546,13 +546,18 @@ export function useDeckEditor(deckId: number | null, draftToken: string | null =
     (assessment: BracketAssessment | undefined) => applyEdit((d) => setDeckBracketAssessment(d, assessment)),
     [applyEdit],
   );
+  const uploadLabel = t('ChangeArtDialog.yourUpload');
   const setPrinting = useCallback(
     (index: number, printing: CardPrinting) => editCard(
       index,
       (d) => setCardPrinting(d, index, printing),
-      (card) => ({ kind: 'changePrinting', name: card.name, set: printing.set ?? '' }),
+      (card) => ({
+        kind: 'changePrinting',
+        name: card.name,
+        set: isProxyArtId(printing.scryfallId) ? uploadLabel : printing.set ?? '',
+      }),
     ),
-    [editCard],
+    [editCard, uploadLabel],
   );
   const deleteCard = useCallback(
     (index: number) => editCard(index, (d) => removeCard(d, index), (card) => ({ kind: 'removeCard', name: card.name })),

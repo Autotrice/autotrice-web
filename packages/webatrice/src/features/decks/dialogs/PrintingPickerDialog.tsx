@@ -2,7 +2,7 @@ import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CheckCircle2, CircleAlert, Loader2, Pin, PinOff, X } from 'lucide-react';
 
-import { IconButton } from '@app/components';
+import { IconButton, MyUploads } from '@app/components';
 import { useImageCandidates } from '@app/hooks';
 import { imageCandidatesOf, type PrintingSummary } from '@app/services';
 
@@ -67,12 +67,6 @@ export function PrintingPickerDialog({
           </p>
         </div>
 
-        {loading && (
-          <div className="flex-1 flex items-center justify-center py-16 text-text-muted text-sm">
-            <Loader2 size={18} className="animate-spin mr-2 text-accent" /> {t('PrintingPicker.loading')}
-          </div>
-        )}
-
         {error && (
           <div className="mt-4 flex items-start gap-2 text-sm text-danger bg-red-500/10 border border-red-500/30 rounded-md px-3 py-2">
             <CircleAlert size={14} className="shrink-0 mt-0.5" />
@@ -82,14 +76,22 @@ export function PrintingPickerDialog({
 
         {pinError && <p role="alert" className="mt-4 text-sm text-danger">{pinError}</p>}
 
-        {!loading && !error && printings.length === 0 && (
-          <div className="flex-1 flex items-center justify-center py-16 text-text-muted text-sm">
-            {t('PrintingPicker.empty')}
-          </div>
-        )}
+        <div data-dialog-content className="mt-4 flex-1 overflow-y-auto pr-1">
+          <MyUploads cardName={request.card.name} currentId={currentId} onPick={(scryfallId) => onPick({ scryfallId })} />
 
-        {!loading && !error && printings.length > 0 && (
-          <div data-dialog-content className="mt-4 flex-1 overflow-y-auto pr-1">
+          {loading && (
+            <div className="flex items-center justify-center py-16 text-text-muted text-sm">
+              <Loader2 size={18} className="animate-spin mr-2 text-accent" /> {t('PrintingPicker.loading')}
+            </div>
+          )}
+
+          {!loading && !error && printings.length === 0 && (
+            <div className="flex items-center justify-center py-16 text-text-muted text-sm">
+              {t('PrintingPicker.empty')}
+            </div>
+          )}
+
+          {!loading && !error && printings.length > 0 && (
             <div
               className="grid gap-3"
               style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))' }}
@@ -171,8 +173,8 @@ export function PrintingPickerDialog({
                 );
               })}
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </DeckDialogFrame>
   );
