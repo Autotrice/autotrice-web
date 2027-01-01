@@ -45,11 +45,11 @@ import { useBattlefieldCardOps } from './components/ui/PlayerBoard/useBattlefiel
 import { useLandTapMana, type ServerManaCommands } from './components/ui/PlayerBoard/useLandTapMana';
 import { useSeatClickToPlay } from './components/ui/PlayerBoard/useSeatClickToPlay';
 import type { SeatCardMeta } from './components/ui/PlayerBoard/useSeatCardMetadata';
+import { useTapDecision } from './components/ui/PlayerBoard/useTapDecision';
 import { useTapActivatedAbility } from './components/ui/PlayerBoard/useTapActivatedAbility';
 import { useAbilityRadialSource } from './components/ui/RadialMenu/abilities/useAbilityRadialSource';
 import {
   RadialGestureProvider,
-  useRadialGestureContext,
   useRegisterRadialSource,
 } from './components/ui/RadialMenu/activation/RadialGestureContext';
 import type { RadialCardRef, RadialSource } from './components/ui/RadialMenu/activation/radialSources';
@@ -454,48 +454,13 @@ function TapDecisionInner({
     activateAbilityCommands: undefined,
   });
 
-  const radialGestures = useRadialGestureContext();
-
-  const onTapCards = useCallback(
-    (tappedCards: readonly BattlefieldCardViewModel[]): readonly string[] => {
-      const tapPlain = (cards: readonly BattlefieldCardViewModel[]) => onLandTapCards(cards);
-      if (radialGestures?.isMenuTap()) {
-        return tapPlain(tappedCards);
-      }
-      const [only] = tappedCards;
-      const id = only ? Number(only.id) : NaN;
-      if (radialGestures && tappedCards.length === 1 && Number.isFinite(id) && !only.tapped && !only.faceDown) {
-        const tapNow = () => {
-          const handled = new Set(tapPlain([only]));
-          if (!handled.has(only.id)) {
-            cardCommands.setTapped([id], true);
-          }
-        };
-        if (radialGestures.requestTap({ playerId, zone: ZoneName.TABLE, cardId: id }, tapNow)) {
-          return [only.id];
-        }
-      }
-      const byServer = onLandTapCards(tappedCards);
-      onTapActivatedAbilityCards(tappedCards, new Set(byServer));
-      return byServer;
-    },
-    [onLandTapCards, onTapActivatedAbilityCards, radialGestures, cardCommands],
-  );
-
-  const onUntapCards = useCallback(
-    (untappedCards: readonly BattlefieldCardViewModel[]) => {
-      if (!radialGestures) {
-        return;
-      }
-      for (const c of untappedCards) {
-        const id = Number(c.id);
-        if (Number.isFinite(id)) {
-          radialGestures.closeOwnMenu({ playerId, zone: ZoneName.TABLE, cardId: id });
-        }
-      }
-    },
-    [radialGestures],
-  );
+  const { onTapCards, onUntapCards } = useTapDecision({
+    playerId,
+    canDecide: true,
+    onLandTapCards,
+    onTapActivatedAbilityCards,
+    setTapped: cardCommands.setTapped,
+  });
 
   const tapLandsByHand = useCallback((cardIds: number[]) => cardCommands.setTapped(cardIds, true), [cardCommands]);
   const othersSelectedWith = useCallback(() => [], []);
