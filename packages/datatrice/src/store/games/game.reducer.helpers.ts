@@ -24,7 +24,7 @@ import {
 import type { CaseReducer, PayloadAction } from '@reduxjs/toolkit';
 import type { GamesState, IncomingReveal } from './game.interfaces';
 import { cloneWith } from '../../common';
-import { formatLogDescriptor } from '../../common/gameLog';
+import { hasLogLine } from '../../common/gameLog/hasLogLine';
 import type { LogDescriptor } from '../../types/gameLog';
 
 export const MAX_GAME_MESSAGES = 1000;
@@ -235,7 +235,7 @@ export function pushEventMessage(
   timeReceived: number,
 ): void {
   // A descriptor that renders nothing (an unknown card attribute, say) makes no line.
-  if (!message || (typeof message !== 'string' && !formatLogDescriptor(message)?.text)) {
+  if (!message || (typeof message !== 'string' && !hasLogLine(message))) {
     return;
   }
   if (game.messages.length >= MAX_GAME_MESSAGES) {

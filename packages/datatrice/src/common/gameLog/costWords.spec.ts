@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 
-import { testI18n } from '../__test-utils__/renderWithProviders';
 import {
   abilityEffectInWords,
   abilityTextInWords,
@@ -9,9 +8,8 @@ import {
   costSelectorInWords,
   costTextInWords,
   formatAbilityCost,
-} from '@autotrice/data';
-
-const t = testI18n.t;
+} from './costWords';
+import { translateEnglish as t } from './translate';
 
 describe('formatAbilityCost', () => {
   // The forms the card scripts use, the most common first within each group; every line is a real script's cost.
