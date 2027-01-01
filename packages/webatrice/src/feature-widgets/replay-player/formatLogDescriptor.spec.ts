@@ -7,6 +7,8 @@ import costText from '../../utils/costWords.i18n.json';
 import phaseText from '../../utils/phaseLabels.i18n.json';
 import { phaseLabel } from '@app/utils';
 import { formatLogDescriptor } from './formatLogDescriptor';
+import { logCaseDescriptors } from '../../../../datatrice/src/common/gameLog/logCases.fixture';
+import snapshot from '../../../../datatrice/src/common/gameLog/logCases.snapshot.json';
 import { translatedLog, p, n } from './logTranslation';
 
 const actor = { id: 1, name: 'Alice' };
@@ -264,5 +266,12 @@ describe('translated game-log descriptors', () => {
     const result = formatLogDescriptor({ kind: 'cardDestroyed', params: { actor: { id: 9 }, cardName: 'Bolt' } }, instance.t);
     expect(result.text).toBe('Joueur 9 détruit Bolt.');
     expect(result.segments.find(segment => segment.kind === 'card')).toEqual({ kind: 'card', text: 'Bolt' });
+  });
+});
+
+describe('pinned log output', () => {
+  it('formats every kind and branch exactly as pinned', async () => {
+    const { t } = await translator();
+    expect(logCaseDescriptors().map((descriptor) => formatLogDescriptor(descriptor, t))).toEqual(snapshot);
   });
 });
