@@ -27,6 +27,15 @@ describe('ReadOnlyDeck', () => {
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 
+  it('marks only the foil cards', () => {
+    const foiled = { ...deck, cards: [{ ...deck.cards[0], foil: 'galaxy' as const }, ...deck.cards.slice(1)] };
+    render(<ReadOnlyDeck deck={foiled} onClose={vi.fn()} />);
+    const marks = screen.getAllByRole('img', { name: /Foil/ });
+    expect(marks).toHaveLength(1);
+    expect(marks[0]).toHaveAccessibleName('Foil.finish.galaxy');
+    expect(marks[0].closest('li')).toHaveTextContent('Lightning Bolt');
+  });
+
   it('imports and closes', () => {
     const onImport = vi.fn();
     const onClose = vi.fn();

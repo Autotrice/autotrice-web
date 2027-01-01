@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, ChevronRight, Hand, Shuffle } from 'lucide-react';
 
+import { FoilBadge, FoilLayer } from '@app/components';
+
 import { MIN_SAMPLE_HAND_SIZE } from '../../sampleHand';
 import { useDeckCardImageUrls } from '../../hooks/useDeckCardImageUrls';
 import { useSampleHand } from '../../hooks/useSampleHand';
@@ -74,6 +76,7 @@ function SampleHand({ cards, showImages, random }: SampleHandPanelProps) {
               ) : (
                 <div className="h-36 rounded-md border border-border-subtle bg-bg-elevated p-2 text-xs text-text-primary">
                   {card.name}
+                  {card.foil && <FoilBadge finish={card.foil} className="ml-1 align-middle" />}
                 </div>
               )}
             </li>
@@ -86,10 +89,13 @@ function SampleHand({ cards, showImages, random }: SampleHandPanelProps) {
 
 function SampleHandImage({ card }: { card: DeckCard }) {
   return (
-    <DeckCardImage urls={useDeckCardImageUrls(card)} alt={card.name} className="aspect-[5/7] w-full rounded-md shadow" lazy>
-      <div className="h-full rounded-md border border-border-subtle bg-bg-elevated p-2 text-xs text-text-primary">
-        {card.name}
-      </div>
-    </DeckCardImage>
+    <div className="relative">
+      <DeckCardImage urls={useDeckCardImageUrls(card)} alt={card.name} className="aspect-[5/7] w-full rounded-md shadow" lazy>
+        <div className="h-full rounded-md border border-border-subtle bg-bg-elevated p-2 text-xs text-text-primary">
+          {card.name}
+        </div>
+      </DeckCardImage>
+      {card.foil && <FoilLayer finish={card.foil} />}
+    </div>
   );
 }

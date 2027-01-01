@@ -358,6 +358,19 @@
   );
 }
 
+/* The mark beside a foil card's name in a list (FoilBadge). Its own colours, so it reads the same on every theme. */
+.foil-badge {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+  color: #1c1a2b;
+  background: linear-gradient(120deg, #ffb3c7, #ffe29a 30%, #a8f0c6 55%, #9fd4ff 78%, #d3b5ff);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .foil-surface::before,
   .foil-surface::after {

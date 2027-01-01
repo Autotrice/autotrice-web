@@ -2,6 +2,8 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Crown, Plus } from 'lucide-react';
 
+import { FoilBadge } from '@app/components';
+
 import { fetchOracleText } from '../../bracketSources';
 import { canTakeSecondCommander, commanderPairStatus } from '../../commanderPairing';
 import { useQuickAddSuggestions } from '../../hooks/useQuickAddSuggestions';
@@ -148,6 +150,7 @@ export function CommanderSlots({ cards, onAssign, onUnmark, onShowDetails }: Com
         {commanders.map(({ card, index }) => (
           <li key={`${card.name}-${index}`} className="flex items-center gap-2 rounded-ui-sm border border-border px-2 py-1 text-sm">
             <span>{card.name}</span>
+            {card.foil && <FoilBadge finish={card.foil} />}
             {card.colorIdentity && card.colorIdentity.length > 0 && (
               <span
                 role="img"
