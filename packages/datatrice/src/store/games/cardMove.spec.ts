@@ -20,6 +20,7 @@ import {
   makeState,
   makeZoneEntry,
 } from '../../testing/fixtures/games';
+import { formatLogDescriptor } from '../../common/gameLog';
 
 function move(init: MessageInitShape<typeof Event_MoveCardSchema>) {
   return create(Event_MoveCardSchema, {
@@ -323,7 +324,8 @@ describe('cardMovedLogEntry', () => {
     ['logs an undo draw of a hidden card', { targetZone: 'deck' }, true, 'Alice undoes their last draw.'],
   ])('%s', (_label, init, isUndoDraw, text) => {
     const data = move(init);
-    expect(cardMovedLogEntry(game, 1, data, resolveMoveIdentity(hand, data), isUndoDraw)?.text).toBe(text);
+    const entry = cardMovedLogEntry(game, 1, data, resolveMoveIdentity(hand, data), isUndoDraw);
+    expect(entry && formatLogDescriptor(entry)?.text).toBe(text);
   });
 
   it('stays silent for a same-zone reorder', () => {

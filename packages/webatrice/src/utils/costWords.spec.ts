@@ -9,7 +9,7 @@ import {
   costSelectorInWords,
   costTextInWords,
   formatAbilityCost,
-} from './costWords';
+} from '@autotrice/data';
 
 const t = testI18n.t;
 

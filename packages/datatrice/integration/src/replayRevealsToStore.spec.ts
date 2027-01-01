@@ -10,6 +10,7 @@ import {
 
 import { attachResponseHandlers, createStore } from '../../src';
 import { makeGameEntry, makePlayerEntry, makePlayerProperties, makeState, makeZoneEntry } from '../../src/testing';
+import { lineText } from '../../src/store/games/renderedLog.fixture';
 
 const LIVE_GAME_ID = 42;
 const REPLAY_GAME_ID = -1000;
@@ -87,7 +88,7 @@ function setup() {
 
 function expectRecordedReveal(store: ReturnType<typeof setup>['store']) {
   const game = store.getState().games.games[REPLAY_GAME_ID];
-  expect(game.messages.map(({ message, gameSeconds }) => ({ message, gameSeconds }))).toEqual([
+  expect(game.messages.map((m) => ({ message: lineText(m), gameSeconds: m.gameSeconds }))).toEqual([
     { message: 'Alice reveals their hand.', gameSeconds: REPLAY_SECONDS },
   ]);
   expect(game.players[PLAYER_ID].zones.hand.byId).toEqual({

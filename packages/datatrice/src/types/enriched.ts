@@ -396,12 +396,9 @@ export interface ZoneEntry {
 
 export interface GameMessage {
   playerId: number;
-  message: string;
-  /** Optional per-token segments — populated by the `formatX(...)`
-   *  helpers for event lines so the chat renderer can color card /
-   *  player / number tokens independently. Chat lines and pre-segment
-   *  legacy events leave this undefined. */
-  segments?: LogMessageSegment[];
+  /** A chat line's text, or an ad-hoc event's. Absent when `descriptor` holds the event. */
+  message?: string;
+  /** A game event; render it with `formatLogDescriptor`. */
   descriptor?: LogDescriptor;
   timeReceived: number;
   gameSeconds?: number;
@@ -409,11 +406,6 @@ export interface GameMessage {
   senderName?: string;
 }
 
-export type LogMessageSegmentKind = 'plain' | 'player' | 'card' | 'number';
-export interface LogMessageSegment {
-  text: string;
-  kind: LogMessageSegmentKind;
-}
 
 export interface LogGroups {
   room: ServerInfo_ChatMessage[];

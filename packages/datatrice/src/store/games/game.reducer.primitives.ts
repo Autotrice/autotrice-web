@@ -27,7 +27,7 @@ import {
   removeStackOrder,
   setZoneCardOwner,
 } from './game.reducer.helpers';
-import type { LogEntry } from './messageLog';
+import type { LogDescriptor } from './messageLog';
 
 const pingField = ServerInfo_PlayerPropertiesSchema.field.pingSeconds;
 
@@ -651,6 +651,6 @@ export const primitiveReducers = {
   }) as CaseReducer<GamesState, PayloadAction<{
     gameId: number;
     playerId: number;
-    message: string | LogEntry;
+    message: string | LogDescriptor;
   } & EventTime>>),
 };

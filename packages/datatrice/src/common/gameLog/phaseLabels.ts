@@ -1,5 +1,5 @@
-import type { TFunction } from 'i18next';
-import { Phase } from '@autotrice/data';
+import type { Translate } from './translate';
+import { Phase } from '../../types/game';
 
 const PHASE_KEYS: Record<Phase, string> = {
   [Phase.Untap]: 'untap', [Phase.Upkeep]: 'upkeep', [Phase.Draw]: 'draw',
@@ -9,7 +9,7 @@ const PHASE_KEYS: Record<Phase, string> = {
   [Phase.SecondMain]: 'secondMain', [Phase.EndCleanup]: 'endCleanup',
 };
 
-export function phaseLabel(t: TFunction, phase: number, form: 'short' | 'log' | 'title'): string {
+export function phaseLabel(t: Translate, phase: number, form: 'short' | 'log' | 'title'): string {
   const key = PHASE_KEYS[phase as Phase];
   return key ? t(`GamePhase.${key}.${form}`) : t('GamePhase.unknown', { phase });
 }

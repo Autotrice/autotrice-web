@@ -29,6 +29,7 @@ export default defineConfig({
   outDir: 'dist',
   external: [
     '@reduxjs/toolkit',
+    'intl-messageformat',
     '@bufbuild/protobuf',
     'react',
     'react-redux',

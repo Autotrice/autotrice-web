@@ -8,6 +8,7 @@ import {
 } from '@autotrice/sockatrice/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { attachResponseHandlers, createStore } from '../../src';
+import { lineText } from '../../src/store/games/renderedLog.fixture';
 
 describe('game clocks through the WebClient and store', () => {
   let store: ReturnType<typeof createStore>;
@@ -61,7 +62,7 @@ describe('game clocks through the WebClient and store', () => {
       client.loadReplayGame(-1001, create(Data.ServerInfo_GameSchema, { gameId: 77 }));
       expect(store.getState().games.games[-1001].secondsElapsed).toBe(0);
       expect(store.getState().games.games[-1001].secondsElapsedAt).toBeUndefined();
-      expect(store.getState().games.games[-1001].messages.map(message => message.message))
+      expect(store.getState().games.games[-1001].messages.map(lineText))
         .toEqual(['You are watching a replay of game #77.']);
 
       const snapshot = create(Data.GameEventSchema, { playerId: -1 });
@@ -93,8 +94,8 @@ describe('game clocks through the WebClient and store', () => {
           gameSeconds: 95, kind: 'chat', senderName: undefined,
         },
         {
-          playerId: -1, message: 'The game has been closed.', timeReceived: 9_000,
-          gameSeconds: 95, kind: 'event', segments: [{ text: 'The game has been closed.', kind: 'plain' }],
+          playerId: -1, timeReceived: 9_000,
+          gameSeconds: 95, kind: 'event',
           descriptor: { kind: 'gameClosed', params: {} },
         },
         {

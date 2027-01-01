@@ -18,7 +18,11 @@ import { Actions } from './game.actions';
 import { gamesReducer } from './game.reducer';
 import { GamesState } from './game.interfaces';
 import { MAX_GAME_MESSAGES } from './game.reducer.helpers';
-import { formatCardResolved, formatOffersMerged, formatPhaseStop, formatUndoDrawFailed } from './messageLog';
+import * as messageLog from './messageLog';
+import { renderedFormatters } from './renderedLog.fixture';
+import { lineText } from './renderedLog.fixture';
+
+const { formatCardResolved, formatOffersMerged, formatPhaseStop, formatUndoDrawFailed } = renderedFormatters(messageLog);
 
 function baseState(overrides: Parameters<typeof makeGameEntry>[0] = {}): GamesState {
   return makeState({
@@ -83,7 +87,7 @@ describe('gameSay', () => {
     state = gamesReducer(state, Actions.gameSay({ gameId: 1, playerId: 1, message: 'first', timeReceived: 100 }));
     state = gamesReducer(state, Actions.gameSay({ gameId: 1, playerId: 2, message: 'second', timeReceived: 200 }));
 
-    expect(state.games[1].messages.map((m) => [m.message, m.playerId, m.senderName, m.timeReceived, m.kind])).toEqual([
+    expect(state.games[1].messages.map((m) => [lineText(m), m.playerId, m.senderName, m.timeReceived, m.kind])).toEqual([
       ['first', 1, 'Alice', 100, 'chat'],
       ['second', 2, 'Bob', 200, 'chat'],
     ]);
@@ -98,8 +102,8 @@ describe('gameSay', () => {
     const result = gamesReducer(state, Actions.gameSay({ gameId: 1, playerId: 1, message: 'overflow', timeReceived: 9999 }));
 
     expect(result.games[1].messages).toHaveLength(MAX_GAME_MESSAGES);
-    expect(result.games[1].messages[0].message).toBe('m1');
-    expect(result.games[1].messages.at(-1)?.message).toBe('overflow');
+    expect(lineText(result.games[1].messages[0])).toBe('m1');
+    expect(lineText(result.games[1].messages.at(-1))).toBe('overflow');
   });
 
   it('ignores an unknown game', () => {
@@ -113,7 +117,7 @@ describe('gameLogNotice formats through the message-log helpers', () => {
     const state = baseState();
     const result = gamesReducer(state, notice(Event_GameLogNotice_NoticeType.UNDO_DRAW_FAILED));
 
-    expect(lastMessage(result)?.message).toBe(formatUndoDrawFailed(state.games[1], 1).text);
+    expect(lineText(lastMessage(result))).toBe(formatUndoDrawFailed(state.games[1], 1).text);
     expect(lastMessage(result)?.descriptor?.kind).toBe('undoDrawFailed');
   });
 
@@ -121,7 +125,7 @@ describe('gameLogNotice formats through the message-log helpers', () => {
     const state = baseState();
     const result = gamesReducer(state, notice(Event_GameLogNotice_NoticeType.CARD_RESOLVED, { cardName: 'Lightning Bolt' }));
 
-    expect(lastMessage(result)?.message).toBe(formatCardResolved(state.games[1], 1, 'Lightning Bolt').text);
+    expect(lineText(lastMessage(result))).toBe(formatCardResolved(state.games[1], 1, 'Lightning Bolt').text);
     expect(lastMessage(result)?.descriptor?.kind).toBe('cardResolved');
     expect(result.games[1].lastResolve).toEqual({ cardName: 'Lightning Bolt', playerId: 1 });
   });
@@ -131,11 +135,11 @@ describe('gameLogNotice formats through the message-log helpers', () => {
     ['CARD_PARTIALLY_RESOLVED', Event_GameLogNotice_NoticeType.CARD_PARTIALLY_RESOLVED],
   ])('%s names the opponent who resolved it, and the controller when they did it themselves', (_name, type) => {
     const byBob = gamesReducer(baseState(), notice(type, { resolvedByPlayerId: 2 }));
-    expect(lastMessage(byBob)?.message).toMatch(/Bob/);
-    expect(lastMessage(byBob)?.message).not.toMatch(/Alice/);
+    expect(lineText(lastMessage(byBob))).toMatch(/Bob/);
+    expect(lineText(lastMessage(byBob))).not.toMatch(/Alice/);
     expect(lastMessage(byBob)?.playerId).toBe(2);
     const byAlice = gamesReducer(baseState(), notice(type));
-    expect(lastMessage(byAlice)?.message).toMatch(/Alice/);
+    expect(lineText(lastMessage(byAlice))).toMatch(/Alice/);
   });
 
   // These two lines name the card only; the player goes with the line.
@@ -158,7 +162,7 @@ describe('gameLogNotice formats through the message-log helpers', () => {
     const state = baseState();
     const result = gamesReducer(state, notice(Event_GameLogNotice_NoticeType.PHASE_STOP, { value: 3 }));
 
-    expect(lastMessage(result)?.message).toBe(formatPhaseStop(state.games[1], 1, 3).text);
+    expect(lineText(lastMessage(result))).toBe(formatPhaseStop(state.games[1], 1, 3).text);
     expect(lastMessage(result)?.descriptor?.kind).toBe('phaseStop');
   });
 
@@ -169,7 +173,7 @@ describe('gameLogNotice formats through the message-log helpers', () => {
     }));
 
     expect(result.games[1].messages).toHaveLength(1);
-    expect(lastMessage(result)?.message).toBe(formatOffersMerged(state.games[1], 1, 'Watcher', 2, 3).text);
+    expect(lineText(lastMessage(result))).toBe(formatOffersMerged(state.games[1], 1, 'Watcher', 2, 3).text);
     expect(lastMessage(result)?.descriptor).toMatchObject({
       kind: 'offersMerged',
       params: { cardName: 'Watcher', merged: 2, remaining: 3 },
@@ -352,7 +356,7 @@ describe('gameLogNotice appends a line for every known notice', () => {
     const result = gamesReducer(state, notice(type, overrides));
 
     expect(result.games[1].messages).toHaveLength(1);
-    expect(result.games[1].messages[0].message.length).toBeGreaterThan(0);
+    expect(lineText(result.games[1].messages[0]).length).toBeGreaterThan(0);
     expect(result.games[1].messages[0].kind).toBe('event');
   });
 });
@@ -374,7 +378,7 @@ describe('zone events', () => {
 
     expect(result.games[1].players[1].zones.deck.order).toEqual([]);
     expect(result.games[1].players[1].zones.deck.byId).toEqual({});
-    expect(lastMessage(result)?.message).toBe('Alice shuffles their library.');
+    expect(lineText(lastMessage(result))).toBe('Alice shuffles their library.');
   });
 
   it('zoneDumped logs how many cards were seen', () => {
@@ -383,7 +387,7 @@ describe('zone events', () => {
       data: create(Event_DumpZoneSchema, { zoneOwnerId: 1, zoneName: 'hand', numberCards: 3 }),
       timeReceived: 1000,
     }));
-    expect(lastMessage(result)?.message).toContain('3');
+    expect(lineText(lastMessage(result))).toContain('3');
   });
 
   it('dieRolled logs every die and records only d20 rolls on an open roll-off', () => {
@@ -392,7 +396,7 @@ describe('zone events', () => {
       gameId: 1, playerId: 1, data: create(Event_RollDieSchema, { sides: 20, value: 17, values: [17] }), timeReceived: 1000,
     }));
     expect(state.games[1].rollOff?.rolls).toEqual([{ playerId: 1, value: 17 }]);
-    expect(lastMessage(state)?.message).toContain('17');
+    expect(lineText(lastMessage(state))).toContain('17');
 
     state = gamesReducer(state, Actions.dieRolled({
       gameId: 1, playerId: 2, data: create(Event_RollDieSchema, { sides: 6, value: 4, values: [4] }), timeReceived: 1001,
@@ -442,9 +446,9 @@ describe('hand size hold without a limit', () => {
   it('stores no limit when the server did not send one, and words the log without a number', () => {
     let state = gamesReducer(baseState(), notice(Event_GameLogNotice_NoticeType.HAND_SIZE_EXCEEDED, { value: 9 }));
     expect(state.games[1].handSizeAlert?.limit).toBeUndefined();
-    expect(lastMessage(state)?.message).toBe('Alice ends the turn with 9 cards in hand and must discard down.');
+    expect(lineText(lastMessage(state))).toBe('Alice ends the turn with 9 cards in hand and must discard down.');
     state = gamesReducer(state, notice(Event_GameLogNotice_NoticeType.HAND_SIZE_KEPT, { value: 9 }));
-    expect(lastMessage(state)?.message).toBe('Alice keeps 9 cards in hand.');
+    expect(lineText(lastMessage(state))).toBe('Alice keeps 9 cards in hand.');
   });
 
   it('does not reconcile an unknown limit as 0: the hold survives a hand count change', () => {
@@ -458,7 +462,7 @@ describe('hand size hold with a limit of 0', () => {
   it('keeps a real limit of 0 from the notice and the snapshot, and clears when the hand is empty', () => {
     let state = gamesReducer(baseState(), notice(Event_GameLogNotice_NoticeType.HAND_SIZE_EXCEEDED, { value: 2, limit: 0 }));
     expect(state.games[1].handSizeAlert?.limit).toBe(0);
-    expect(lastMessage(state)?.message).toContain('must discard down to 0.');
+    expect(lineText(lastMessage(state))).toContain('must discard down to 0.');
     state = gamesReducer(state, Actions.handSizeHoldSnapshot({
       gameId: 1, hold: { playerId: 1, handSize: 2, limit: 0 }, timeReceived: 5,
     }));
@@ -623,7 +627,7 @@ describe('gameLogNotice without details falls back to defaults', () => {
     const result = gamesReducer(state, notice(type));
 
     expect(result.games[1].messages).toHaveLength(1);
-    expect(result.games[1].messages[0].message.length).toBeGreaterThan(0);
+    expect(lineText(result.games[1].messages[0]).length).toBeGreaterThan(0);
   });
 
   it('drops the card name when the server marks the card as not visible', () => {
@@ -631,7 +635,7 @@ describe('gameLogNotice without details falls back to defaults', () => {
       baseState(),
       notice(Event_GameLogNotice_NoticeType.SBA_LEGEND_RULE, { cardId: -1, cardName: 'Hidden' }),
     );
-    expect(state.games[1].messages[0].message).not.toContain('Hidden');
+    expect(lineText(state.games[1].messages[0])).not.toContain('Hidden');
   });
 
   it('drops a resolve refusal once the card resolves', () => {
@@ -649,6 +653,6 @@ describe('gameLogNotice without details falls back to defaults', () => {
       notice(Event_GameLogNotice_NoticeType.MONARCH_DRAW),
     );
     expect(result.games[1].messages).toHaveLength(MAX_GAME_MESSAGES);
-    expect(result.games[1].messages.at(-1)?.message).not.toBe('m0');
+    expect(lineText(result.games[1].messages.at(-1))).not.toBe('m0');
   });
 });

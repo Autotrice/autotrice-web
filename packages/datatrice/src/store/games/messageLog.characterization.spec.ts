@@ -1,7 +1,15 @@
 import { create } from '@bufbuild/protobuf';
 import { Event_SetCounterSchema } from '@autotrice/sockatrice/generated';
 import { makeGameEntry, makePlayerEntry, makePlayerProperties } from '../../testing/fixtures/games';
-import { formatActivePhaseSet, formatCardsDrawn, formatCounterSet, formatLeaveMessage } from './messageLog';
+import * as messageLog from './messageLog';
+import { renderedFormatters } from './renderedLog.fixture';
+
+const {
+  formatActivePhaseSet,
+  formatCardsDrawn,
+  formatCounterSet,
+  formatLeaveMessage,
+} = renderedFormatters(messageLog);
 
 describe('game-log compatibility before structured entries', () => {
   const game = makeGameEntry({

@@ -12,5 +12,3 @@ export { GameLogRows } from './GameLogRows';
 export type { GameLogRowsProps } from './GameLogRows';
 export { formatLogDescriptor } from './formatLogDescriptor';
 export { logRowKey } from './logRowKey';
-export { plain, p, n, translatedLog } from './logTranslation';
-export type { FormattedLog } from './logTranslation';

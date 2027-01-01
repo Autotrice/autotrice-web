@@ -76,7 +76,7 @@ const GameLogRowContent = memo(function GameLogRowContent({
       : null;
 
   if (m.kind === 'event') {
-    const formatted = m.descriptor ? formatLogDescriptor(m.descriptor, t) : { text: m.message, segments: m.segments };
+    const formatted = m.descriptor ? formatLogDescriptor(m.descriptor, t) : { text: m.message ?? '', segments: undefined };
     return (
       <>
         {stamp && <span className="text-text-muted font-normal not-italic tabular-nums mr-1.5">{stamp}</span>}
@@ -118,7 +118,7 @@ const GameLogRowContent = memo(function GameLogRowContent({
       <span className="font-semibold text-accent">
         {senderName && renderSender ? renderSender(senderName) : name}:
       </span>{' '}
-      <span>{renderGameLinks(m.message)}</span>
+      <span>{renderGameLinks(m.message ?? '')}</span>
     </>
   );
 });
@@ -137,7 +137,7 @@ export const GameLogRows = memo(function GameLogRows({
         const senderName = m.senderName ?? players?.[m.playerId]?.properties.userInfo?.name;
         const stripe = stripeClass(idx);
         if (m.kind === 'event') {
-          const tone = m.descriptor ? games.logTone(m.descriptor.kind) : classifyLogTone(m.message);
+          const tone = m.descriptor ? games.logTone(m.descriptor.kind) : classifyLogTone(m.message ?? '');
           return (
             <div
               key={logRowKey(m)}

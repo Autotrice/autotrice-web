@@ -66,7 +66,6 @@ describe('game action timestamps', () => {
     expect(result.games[1].messages[0]).toMatchObject({
       timeReceived: 0, gameSeconds: 15, kind: 'event',
       descriptor: { kind: 'cardsDrawn', params: { count: 2 } },
-      message: message.text, segments: message.segments,
     });
     expect(clock).not.toHaveBeenCalled();
   });

@@ -2,7 +2,7 @@ import i18next from 'i18next';
 import ICU from 'i18next-icu';
 import type { TFunction } from 'i18next';
 import { ZoneName } from '@autotrice/sockatrice';
-import type { LogParamsByKind, LogPlayer } from '@autotrice/data';
+import type { LogParamsByKind, LogPlayer } from '../../types/gameLog';
 import logText from './formatLogDescriptor.i18n.json';
 import { createLogContext } from './logContext';
 

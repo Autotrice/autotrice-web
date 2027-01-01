@@ -4,7 +4,7 @@ import { Event_MoveCard, ServerInfo_Card, ServerInfo_CardSchema } from '@autotri
 import { cloneWith } from '../../common';
 import type { GamesState } from './game.interfaces';
 import { buildEmptyCard, NOT_EXILED_BY, resetCardState } from './game.reducer.helpers';
-import { formatCardMoved, formatCardUndoneDraw, type LogEntry } from './messageLog';
+import { formatCardMoved, formatCardUndoneDraw, type LogDescriptor } from './messageLog';
 
 export interface MoveIdentity {
   targetZone: string;
@@ -201,7 +201,7 @@ export function cardMovedLogEntry(
   move: MoveIdentity,
   isUndoDraw: boolean,
   isMulligan = false,
-): LogEntry | null {
+): LogDescriptor | null {
   const knownName = move.sourceCard?.name;
   if (isUndoDraw) {
     return formatCardUndoneDraw(game, playerId, knownName ?? data.cardName);

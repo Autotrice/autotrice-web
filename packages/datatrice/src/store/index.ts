@@ -50,4 +50,4 @@ export { ReportStatus } from './server/server.reports';
 // by the chat-log renderer to color-code event messages by kind;
 // the segment types describe the per-token log message shape.
 export { classifyLogTone } from './games/messageLog';
-export type { LogTone, LogSegment, LogSegmentKind, LogEntry } from './games/messageLog';
+export type { LogTone, LogSegment, LogSegmentKind, LogDescriptor } from './games/messageLog';

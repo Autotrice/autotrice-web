@@ -22,6 +22,7 @@ import {
   makeState,
   makeZoneEntry,
 } from '../../testing/fixtures/games';
+import { lineText } from './renderedLog.fixture';
 
 registerGameListeners(listenerMiddleware);
 
@@ -102,7 +103,7 @@ describe('gameJoined', () => {
     }));
 
     expect(resumed.games[1].resuming).toBe(true);
-    expect(resumed.games[1].messages.map((m) => m.message)).toEqual(['still here']);
+    expect(resumed.games[1].messages.map((m) => lineText(m))).toEqual(['still here']);
     expect(resumed.games[1].players[2].zones.table.byId[10].name).toBe('Grizzly Bears');
     expect(resumed.games[1].reversed).toBe(true);
 
@@ -260,7 +261,7 @@ describe('game teardown', () => {
     const result = gamesReducer(state, Actions.gameClosed({ gameId: -1000 }));
 
     expect(result.games[-1000]).toBeDefined();
-    expect(result.games[-1000].messages.at(-1)?.message).toBe('The game has been closed.');
+    expect(lineText(result.games[-1000].messages.at(-1))).toBe('The game has been closed.');
   });
 
   it('gameLeft and kicked remove the game and its pings', () => {
@@ -320,7 +321,7 @@ describe('replay lifecycle', () => {
     state = gamesReducer(state, Actions.replayGameLoaded({ gameId: -1000, gameInfo: replayInfo, timeReceived: 5 }));
     expect(state.games[-1000]).toMatchObject({ replay: true, spectator: true, localPlayerId: -1, started: false });
     expect(state.games[-1000].info.spectatorsOmniscient).toBe(true);
-    expect(state.games[-1000].messages.map((m) => m.message)).toEqual(['You are watching a replay of game #77.']);
+    expect(state.games[-1000].messages.map((m) => lineText(m))).toEqual(['You are watching a replay of game #77.']);
     expect(state.pings[-1000]).toEqual({});
 
     state = gamesReducer(state, Actions.replayGameLoaded({ gameId: -1000, gameInfo: replayInfo, timeReceived: 6 }));

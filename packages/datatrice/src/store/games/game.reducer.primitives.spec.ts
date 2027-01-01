@@ -13,6 +13,7 @@ import {
   makeState,
   makeZoneEntry,
 } from '../../testing/fixtures/games';
+import { lineText } from './renderedLog.fixture';
 
 function cardsIn(state: GamesState, gameId: number, playerId: number, zoneName: string): ServerInfo_Card[] {
   const zone = state.games[gameId]?.players[playerId]?.zones[zoneName];
@@ -953,7 +954,7 @@ describe('gameMessageAppended', () => {
       gameId: 1, playerId: 1, message: 'Hello',
     }));
     const messages = result.games[1].messages;
-    expect(messages[messages.length - 1].message).toBe('Hello');
+    expect(lineText(messages[messages.length - 1])).toBe('Hello');
     expect(messages[messages.length - 1].kind).toBe('event');
     expect(messages[messages.length - 1].playerId).toBe(1);
   });
@@ -970,7 +971,7 @@ describe('gameMessageAppended', () => {
       gameId: 1, playerId: 1, message: 'overflow',
     }));
     expect(result.games[1].messages).toHaveLength(MAX_GAME_MESSAGES);
-    expect(result.games[1].messages[MAX_GAME_MESSAGES - 1].message).toBe('overflow');
+    expect(lineText(result.games[1].messages[MAX_GAME_MESSAGES - 1])).toBe('overflow');
   });
 
   it('no-ops on empty message string', () => {

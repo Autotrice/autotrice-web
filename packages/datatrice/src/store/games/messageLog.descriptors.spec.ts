@@ -1,13 +1,24 @@
 import { create } from '@bufbuild/protobuf';
 import { Event_MoveCardSchema, Event_RollDieSchema, Event_SetCounterSchema } from '@autotrice/sockatrice/generated';
 import { makeGameEntry, makePlayerEntry, makePlayerProperties, makeZoneEntry } from '../../testing/fixtures/games';
-import {
-  classifyLogTone, formatActivePhaseSet, formatCardsDrawn, formatCardMoved, formatCounterSet,
-  formatDieRolled, formatLeaveMessage, formatPropertyDiff, logPlayer, logTone,
-} from './messageLog';
+import * as messageLog from './messageLog';
+import { renderedFormatters } from './renderedLog.fixture';
 import { Actions } from './game.actions';
 import { gamesReducer } from './game.reducer';
 import { makeState } from '../../testing/fixtures/games';
+
+const {
+  classifyLogTone,
+  formatActivePhaseSet,
+  formatCardsDrawn,
+  formatCardMoved,
+  formatCounterSet,
+  formatDieRolled,
+  formatLeaveMessage,
+  formatPropertyDiff,
+  logPlayer,
+  logTone,
+} = renderedFormatters(messageLog);
 
 function fixture() {
   return makeGameEntry({
@@ -91,12 +102,11 @@ describe('structured log descriptors', () => {
     expect(logTone('playerLeft')).toBe('system');
   });
 
-  it('keeps descriptor-free legacy entries accepted at the append boundary', () => {
-    const entry = { text: 'legacy event', segments: [{ text: 'legacy event', kind: 'plain' as const }] };
+  it('keeps a plain string as text at the append boundary', () => {
     const result = gamesReducer(makeState({ games: { 1: fixture() } }), Actions.gameMessageAppended({
-      gameId: 1, playerId: 1, message: entry, timeReceived: 1234,
+      gameId: 1, playerId: 1, message: 'plain event', timeReceived: 1234,
     }));
-    expect(result.games[1].messages[0]).toMatchObject({ message: entry.text, segments: entry.segments, timeReceived: 1234 });
+    expect(result.games[1].messages[0]).toMatchObject({ message: 'plain event', timeReceived: 1234 });
     expect(result.games[1].messages[0].descriptor).toBeUndefined();
   });
 });

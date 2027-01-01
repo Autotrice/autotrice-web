@@ -2,14 +2,14 @@ import i18next from 'i18next';
 import ICU from 'i18next-icu';
 import { CardAttribute } from '@autotrice/sockatrice/generated';
 import type { LogDescriptor } from '@autotrice/data';
-import logText from './formatLogDescriptor.i18n.json';
-import costText from '../../utils/costWords.i18n.json';
-import phaseText from '../../utils/phaseLabels.i18n.json';
+import logText from '../../../../datatrice/src/common/gameLog/formatLogDescriptor.i18n.json';
+import costText from '../../../../datatrice/src/common/gameLog/costWords.i18n.json';
+import phaseText from '../../../../datatrice/src/common/gameLog/phaseLabels.i18n.json';
 import { phaseLabel } from '@app/utils';
 import { formatLogDescriptor } from './formatLogDescriptor';
 import { logCaseDescriptors } from '../../../../datatrice/src/common/gameLog/logCases.fixture';
 import snapshot from '../../../../datatrice/src/common/gameLog/logCases.snapshot.json';
-import { translatedLog, p, n } from './logTranslation';
+import { translatedLog, p, n } from '@autotrice/data';
 
 const actor = { id: 1, name: 'Alice' };
 const other = { id: 2, name: 'Bob' };

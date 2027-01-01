@@ -12,7 +12,7 @@ export interface LogSegment {
   kind: LogSegmentKind;
 }
 
-export interface LegacyLogText {
+export interface FormattedLog {
   text: string;
   segments: LogSegment[];
 }
@@ -185,8 +185,3 @@ export type LogKind = keyof LogParamsByKind;
 export type LogDescriptor = {
   [K in LogKind]: { kind: K; params: LogParamsByKind[K] }
 }[LogKind];
-
-export interface LogEntry extends LegacyLogText {
-  kind?: LogKind;
-  params?: LogDescriptor['params'];
-}

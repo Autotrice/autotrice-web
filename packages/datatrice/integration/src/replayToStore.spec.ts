@@ -6,6 +6,7 @@ import { WebsocketTypes } from '@autotrice/sockatrice/types';
 import { attachResponseHandlers, createStore, games } from '../../src';
 import { Actions } from '../../src/store/games/game.actions';
 import { Actions as ServerActions } from '../../src/store/server/server.actions';
+import { lineText } from '../../src/store/games/renderedLog.fixture';
 
 function setup() {
   const store = createStore();
@@ -37,8 +38,7 @@ describe('replay response bridge', () => {
     };
     expect(store.getState().games.games[-1000]).toEqual({
       ...expectedGame, messages: [{
-        playerId: -1, message: 'You are watching a replay of game #77.', timeReceived: expect.any(Number), gameSeconds: 0, kind: 'event',
-        segments: [{ text: 'You are watching a replay of game #77.', kind: 'plain' }],
+        playerId: -1, timeReceived: expect.any(Number), gameSeconds: 0, kind: 'event',
         descriptor: { kind: 'replayStarted', params: { gameId: 77 } },
       }],
     });
@@ -48,7 +48,7 @@ describe('replay response bridge', () => {
     response.game.gameSay(-1000, 3, 'recorded', 123);
     expect(store.getState().games.pings[-1000]).toEqual({ 3: 19 });
     expect(Object.keys(store.getState().games.games[-1000].players)).toEqual(['3']);
-    expect(store.getState().games.games[-1000].messages.map((entry) => entry.message)).toContain('recorded');
+    expect(store.getState().games.games[-1000].messages.map(lineText)).toContain('recorded');
     response.game.replayGameLoaded!(-1000, create(Data.ServerInfo_GameSchema, { gameId: 77, description: 'Recording' }));
     expect(store.getState().games.games[-1000]).toEqual(expectedGame);
     expect(store.getState().games.pings[-1000]).toEqual({});
@@ -75,7 +75,7 @@ describe('replay response bridge', () => {
     response.game.gameClosed(-1000);
     expect(store.getState().games.games[-1000].players).toEqual(players);
     expect(store.getState().games.pings[-1000]).toEqual({ 3: 19 });
-    expect(store.getState().games.games[-1000].messages.map((entry) => entry.message)).toEqual([
+    expect(store.getState().games.games[-1000].messages.map(lineText)).toEqual([
       'You are watching a replay of game #77.', 'Player 3 has joined the game.', 'The game has been closed.',
     ]);
     response.game.gameClosed(42);
@@ -99,13 +99,11 @@ describe('replay response bridge', () => {
       seatOrder: [3],
       messages: [
         {
-          playerId: -1, message: 'You are watching a replay of game #77.', timeReceived: expect.any(Number), gameSeconds: 0, kind: 'event',
-          segments: [{ text: 'You are watching a replay of game #77.', kind: 'plain' }],
+          playerId: -1, timeReceived: expect.any(Number), gameSeconds: 0, kind: 'event',
           descriptor: { kind: 'replayStarted', params: { gameId: 77 } },
         },
         {
-          playerId: 3, message: 'Player 3 has joined the game.', timeReceived: expect.any(Number), gameSeconds: 0, kind: 'event',
-          segments: [{ text: 'Player 3', kind: 'player' }, { text: ' has joined the game.', kind: 'plain' }],
+          playerId: 3, timeReceived: expect.any(Number), gameSeconds: 0, kind: 'event',
           descriptor: { kind: 'playerJoined', params: { actor: { id: 3, name: undefined } } },
         },
       ],

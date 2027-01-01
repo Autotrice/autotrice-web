@@ -4000,37 +4000,37 @@
       "count": 1
     },
     {
-      "file": "src/feature-widgets/replay-player/logContext.ts",
+      "file": "../datatrice/src/common/gameLog/logContext.ts",
       "prefix": "GameLog.",
       "count": 1
     },
     {
-      "file": "src/feature-widgets/replay-player/logContext.ts",
+      "file": "../datatrice/src/common/gameLog/logContext.ts",
       "prefix": "GameLog.counter.",
       "count": 1
     },
     {
-      "file": "src/feature-widgets/replay-player/logContext.ts",
+      "file": "../datatrice/src/common/gameLog/logContext.ts",
       "prefix": "GameLog.source.",
       "count": 1
     },
     {
-      "file": "src/feature-widgets/replay-player/logContext.ts",
+      "file": "../datatrice/src/common/gameLog/logContext.ts",
       "prefix": "GameLog.source.library.",
       "count": 1
     },
     {
-      "file": "src/feature-widgets/replay-player/logContext.ts",
+      "file": "../datatrice/src/common/gameLog/logContext.ts",
       "prefix": "GameLog.sourceCard.",
       "count": 1
     },
     {
-      "file": "src/feature-widgets/replay-player/logContext.ts",
+      "file": "../datatrice/src/common/gameLog/logContext.ts",
       "prefix": "GameLog.zone.",
       "count": 2
     },
     {
-      "file": "src/feature-widgets/replay-player/logTranslation.ts",
+      "file": "../datatrice/src/common/gameLog/logTranslation.ts",
       "expression": "key",
       "count": 1
     },
@@ -4045,7 +4045,7 @@
       "count": 1
     },
     {
-      "file": "src/utils/phaseLabels.ts",
+      "file": "../datatrice/src/common/gameLog/phaseLabels.ts",
       "prefix": "GamePhase.",
       "count": 1
     },

@@ -418,7 +418,7 @@ function validDynamicEntries(entries, templates = false) {
   }
   const ids = new Set();
   return entries.every((entry) => {
-    if (!entry || typeof entry.file !== 'string' || !entry.file.startsWith('src/') || entry.file.includes('\\')
+    if (!entry || typeof entry.file !== 'string' || !/^(?:src|\.\.\/datatrice\/src)\//.test(entry.file) || entry.file.includes('\\')
       || !Number.isSafeInteger(entry.count) || entry.count < 1) {
       return false;
     }
@@ -568,10 +568,13 @@ function main() {
   const src = path.join(root, 'src');
   const rel = (file) => path.relative(root, file).split(path.sep).join('/');
 
-  const catalogFiles = walk(src, (f) => CATALOG_FILE.test(f))
+  // The game log's formatter and catalogues live in @autotrice/data.
+  const roots = [path.join(root, '../datatrice/src/common/gameLog'), src];
+  const walkRoots = (test) => roots.flatMap((dir) => walk(dir, test));
+  const catalogFiles = walkRoots((f) => CATALOG_FILE.test(f))
     .map((file) => ({ file: rel(file), json: JSON.parse(fs.readFileSync(file, 'utf8')) }))
     .sort((a, b) => compareCatalogPaths(a.file, b.file));
-  const sources = walk(src, (f) => SOURCE_EXTENSIONS.test(f) && !SKIPPED_SOURCES.test(f.split(path.sep).join('/')))
+  const sources = walkRoots((f) => SOURCE_EXTENSIONS.test(f) && !SKIPPED_SOURCES.test(f.split(path.sep).join('/')))
     .map((file) => ({ file: rel(file), text: fs.readFileSync(file, 'utf8') }))
     .sort((a, b) => compareCatalogPaths(a.file, b.file));
   const allowlist = Object.keys(JSON.parse(fs.readFileSync(path.join(root, 'scripts/i18n-allowlist.json'), 'utf8')));

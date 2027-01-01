@@ -6,7 +6,7 @@ export function gameChatContext(messages: GameMessage[]): string {
     .filter((m) => m.kind === 'chat')
     .map((m) => ({
       userName: m.senderName ?? '',
-      message: m.message,
+      message: m.message ?? '',
       timeReceived: m.timeReceived,
     })));
 }

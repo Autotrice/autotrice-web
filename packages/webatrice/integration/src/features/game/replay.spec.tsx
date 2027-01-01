@@ -5,6 +5,7 @@ import { act, fireEvent, screen } from '@testing-library/react';
 import { Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { formatLogDescriptor, type GameMessage } from '@autotrice/data';
 import { WebClient } from '@autotrice/sockatrice';
 import { GameReplay } from '@app/features/game';
 import { closeReplay, getOpenedReplays, getOpenedReplay, openReplay, parseReplay } from '@app/services';
@@ -14,6 +15,11 @@ import { buildReplay, sayContainer } from '../../../../src/services/replay/__moc
 import { renderFeatureScreen, store } from '../helpers';
 
 const FIXTURE = resolve(__dirname, '../../../../src/services/replay/__mocks__/two-player-game.cor');
+
+/** The line a log entry shows: events carry only their descriptor. */
+function lineText(entry: GameMessage): string {
+  return entry.descriptor ? formatLogDescriptor(entry.descriptor).text : entry.message ?? '';
+}
 
 function gameOf(gameId: number) {
   return store.getState().games.games[gameId];
@@ -55,10 +61,10 @@ describe('replay playback of a recorded game', () => {
 
     const game = gameOf(gameId);
     const joined = game.messages
-      .map((m) => /^(e2e_\w+) has joined the game\.$/.exec(m.message)?.[1])
+      .map((m) => /^(e2e_\w+) has joined the game\.$/.exec(lineText(m))?.[1])
       .filter((name): name is string => name != null);
     expect(new Set(joined).size).toBe(2);
-    expect(game.messages.some((m) => m.message === 'The game has started.')).toBe(true);
+    expect(game.messages.some((m) => lineText(m) === 'The game has started.')).toBe(true);
     expect(screen.queryByTestId('game-log-timer')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: /players/i }));
     const rows = screen.getAllByTestId(/^player-list-item-/);
@@ -92,7 +98,7 @@ describe('replay playback of a recorded game', () => {
       vi.advanceTimersByTime(durationMs / 10 + 1000);
     });
 
-    expect(gameOf(gameId).messages.at(-1)?.message).toBe('The game has been closed.');
+    expect(lineText(gameOf(gameId).messages.at(-1)!)).toBe('The game has been closed.');
     expect(screen.getByRole('button', { name: 'GameReplay.controls.play' })).toBeInTheDocument();
     expect(screen.getByTestId('replay-time')).toHaveTextContent(/^(\d+:\d\d) \/ \1$/);
   });

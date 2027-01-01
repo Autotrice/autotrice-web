@@ -1,4 +1,4 @@
-import type { TFunction } from 'i18next';
+import type { Translate } from './translate';
 
 /**
  * Turns the costs the server sends (a card script's `Cost$` string, e.g. `2 G T Sac<1/CARDNAME>`) into the words a card
@@ -217,7 +217,7 @@ interface ThingOptions {
 
 /** The words for one cost, for one card. */
 class CostWriter {
-  constructor(private readonly t: TFunction, private readonly cardName: string | undefined) {}
+  constructor(private readonly t: Translate, private readonly cardName: string | undefined) {}
 
   say(key: CostKey, values: Record<string, string> = {}): string {
     return this.t(COST_KEYS[key], values);
@@ -301,7 +301,8 @@ class CostWriter {
         } else if (!adjective) {
           after.add(`(${spaced(qualifier.replace(/^!/, 'not '))})`);
         } else if (/^[A-Z]/.test(noun) && /^[A-Z]/.test(adjective)) {
-          noun = `${noun} ${adjective}`; // Eldrazi Spawn
+          // Eldrazi Spawn
+          noun = `${noun} ${adjective}`;
         } else {
           before.push(adjective);
         }
@@ -310,7 +311,8 @@ class CostWriter {
         noun = noun === 'card' || noun === 'permanent' ? 'token' : `${noun} token`;
       }
       if (noun === 'permanent' && before.some((word) => /^[A-Z]/.test(word))) {
-        noun = before.pop()!; // Card.Eldrazi+Scion: the last subtype is the noun
+        // Card.Eldrazi+Scion: the last subtype is the noun
+        noun = before.pop()!;
       }
       hasCardNoun ||= noun === 'card' || noun === 'token' || noun === 'spell';
       // Colours and the like come before a card type: "black artifact creature".
@@ -558,7 +560,7 @@ function isTypeWord(word: string): boolean {
 }
 
 /** A cost as a card would print it: `2 G T Sac<1/CARDNAME>` → `{2}{G}, {T}, Sacrifice Rootbound Crag`. */
-export function formatAbilityCost(cost: string, t: TFunction, cardName?: string): string {
+export function formatAbilityCost(cost: string, t: Translate, cardName?: string): string {
   const tokens = costTokens(cost);
   // Lower-case words mean the cost is already written out ("Sacrifice a creature").
   if (tokens.some((token) => /^[a-z]/.test(token) && !token.includes('<'))) {
@@ -580,7 +582,7 @@ export function costManaTokens(cost: string): string {
 }
 
 /** Everything in a cost but its mana, in words; empty when mana is all there is. */
-export function costPartsInWords(cost: string, t: TFunction, cardName?: string): string {
+export function costPartsInWords(cost: string, t: Translate, cardName?: string): string {
   return new CostWriter(t, cardName).parts(costTokens(cost).filter((token) => token.includes('<'))).join(', ');
 }
 
@@ -589,7 +591,7 @@ const PART_PATTERN = '(?:[A-Z][a-z]+[A-Za-z]*|tapXType|untapYType)<[\\w-][^<>]*(
 const PARTS_IN_TEXT = new RegExp(`(\\bPay | )?(\\b${PART_PATTERN}(?:\\s*${PART_PATTERN})*)`, 'g');
 
 /** Replaces the raw cost parts inside a text the server wrote ("Cycling PayLife<2>"), leaving everything else alone. */
-export function costTextInWords(text: string, t: TFunction, cardName?: string): string {
+export function costTextInWords(text: string, t: Translate, cardName?: string): string {
   if (!text.includes('<')) {
     return text;
   }
@@ -612,7 +614,7 @@ export function costTextInWords(text: string, t: TFunction, cardName?: string): 
 }
 
 /** The words for a selector or description sent on its own (what a mana ability's cost takes): `Creature.Other` → "other creature". */
-export function costSelectorInWords(text: string, t: TFunction, cardName?: string): string {
+export function costSelectorInWords(text: string, t: Translate, cardName?: string): string {
   const [, lead, what] = /^((?:cards? to \w+: |untapped )?)([\s\S]*)$/.exec(text)!;
   const writer = new CostWriter(t, cardName);
   if (SELF.test(what)) {
@@ -637,12 +639,12 @@ function scriptedEffect({ text, cost }: AbilityWords): string | null {
 }
 
 /** What an ability does, without its cost: for a label that shows the cost itself. Empty when the server sent no text. */
-export function abilityEffectInWords(ability: AbilityWords, t: TFunction, cardName?: string): string {
+export function abilityEffectInWords(ability: AbilityWords, t: Translate, cardName?: string): string {
   return scriptedEffect(ability) ?? costTextInWords(ability.text, t, cardName);
 }
 
 /** An ability's text for a label that shows nothing else; its cost when the server sent no text. */
-export function abilityTextInWords(ability: AbilityWords, t: TFunction, cardName?: string): string {
+export function abilityTextInWords(ability: AbilityWords, t: Translate, cardName?: string): string {
   const effect = scriptedEffect(ability);
   if (effect) {
     return t('CostWords.abilityText', { cost: formatAbilityCost(ability.cost, t, cardName), effect });

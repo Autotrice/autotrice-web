@@ -24,7 +24,8 @@ import {
 import type { CaseReducer, PayloadAction } from '@reduxjs/toolkit';
 import type { GamesState, IncomingReveal } from './game.interfaces';
 import { cloneWith } from '../../common';
-import type { LogDescriptor, LogEntry } from '../../types/gameLog';
+import { formatLogDescriptor } from '../../common/gameLog';
+import type { LogDescriptor } from '../../types/gameLog';
 
 export const MAX_GAME_MESSAGES = 1000;
 
@@ -224,36 +225,25 @@ export function reconcileHandSizeAlert(game: Enriched.GameEntry, playerId: numbe
 }
 
 /**
- * Push a formatted game event onto the log. Accepts a plain string for
- * legacy paths (chat, ad-hoc system messages) or a `LogEntry` from the
- * `formatX(...)` helpers — the latter carries per-token segments so
- * the chat renderer can highlight card names / player names / numbers.
+ * Push a game event onto the log. The `formatX(...)` helpers hand over a descriptor, which readers
+ * render with `formatLogDescriptor`; a plain string is for ad-hoc system messages.
  */
 export function pushEventMessage(
   game: Enriched.GameEntry,
   playerId: number,
-  message: string | LogEntry | null | undefined,
+  message: string | LogDescriptor | null | undefined,
   timeReceived: number,
 ): void {
-  if (!message) {
-    return;
-  }
-  const text = typeof message === 'string' ? message : message.text;
-  const segments = typeof message === 'string' ? undefined : message.segments;
-  if (!text) {
+  // A descriptor that renders nothing (an unknown card attribute, say) makes no line.
+  if (!message || (typeof message !== 'string' && !formatLogDescriptor(message)?.text)) {
     return;
   }
   if (game.messages.length >= MAX_GAME_MESSAGES) {
     game.messages = game.messages.slice(game.messages.length - MAX_GAME_MESSAGES + 1);
   }
-  const descriptor = typeof message !== 'string' && message.kind && message.params
-    ? { kind: message.kind, params: message.params } as LogDescriptor
-    : undefined;
   game.messages.push({
     playerId,
-    message: text,
-    segments,
-    ...(descriptor ? { descriptor } : {}),
+    ...(typeof message === 'string' ? { message } : { descriptor: message }),
     timeReceived,
     gameSeconds: gameSecondsNow(game, timeReceived),
     kind: 'event',

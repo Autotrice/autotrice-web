@@ -45,6 +45,7 @@ import {
   makeState,
   makeZoneEntry,
 } from '../../testing/fixtures/games';
+import { lineText } from './renderedLog.fixture';
 
 const ALICE = 1;
 const BOB = 2;
@@ -247,7 +248,7 @@ function makeRecordingStore(state: GamesState) {
       }
       const log = Object.entries(after.games).flatMap(([id, g]) => g.messages
         .slice(logBefore[id] ?? 0)
-        .map((m) => `${m.playerId}: ${m.message}`));
+        .map((m) => `${m.playerId}: ${lineText(m)}`));
       return { log, changes: changes.sort() };
     },
     // Store notifications the last play() caused.
@@ -1176,7 +1177,7 @@ describe('game listeners: branch recordings', () => {
         gameId: 1, playerId: ALICE, isMulligan: true,
         data: create(Event_DrawCardsSchema, { number: 7, cards: [] }),
       }));
-      expect(games().games[1].messages.slice(messagesBefore).map((m) => m.message)).toEqual([
+      expect(games().games[1].messages.slice(messagesBefore).map((m) => lineText(m))).toEqual([
         'Alice shuffles their deck and draws a new hand of 7 cards.',
       ]);
       expect(games().games[1].players[ALICE].drawSeq).toBe(1);
@@ -1187,7 +1188,7 @@ describe('game listeners: branch recordings', () => {
         gameId: 1, playerId: ALICE,
         data: create(Event_DrawCardsSchema, { number: 7, cards: [] }),
       }));
-      expect(plain.games().games[1].messages.slice(messagesBefore).map((m) => m.message)).toEqual(['Alice draws 7 cards.']);
+      expect(plain.games().games[1].messages.slice(messagesBefore).map((m) => lineText(m))).toEqual(['Alice draws 7 cards.']);
     });
 
     it('logs nothing for a mulligan shuffle but still clears the known deck', () => {
@@ -1214,7 +1215,7 @@ describe('game listeners: branch recordings', () => {
         data: create(Event_ShuffleSchema, { zoneName: 'deck' }),
       }));
       expect(plain.games().games[1].messages.length).toBe(plainMessagesBefore + 1);
-      expect(plain.games().games[1].messages.at(-1)?.message).toBe('Alice shuffles their library.');
+      expect(lineText(plain.games().games[1].messages.at(-1))).toBe('Alice shuffles their library.');
     });
   });
 

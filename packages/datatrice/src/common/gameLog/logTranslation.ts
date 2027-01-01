@@ -1,12 +1,12 @@
-import type { TFunction } from 'i18next';
-import type { LogSegment } from '@autotrice/data';
+import type { Translate } from './translate';
+import type { FormattedLog, LogSegment } from '../../types/gameLog';
 
-export interface FormattedLog { text: string; segments: LogSegment[] }
+export type { FormattedLog };
 export const plain = (text: string): LogSegment => ({ text, kind: 'plain' });
 export const p = (text: string): LogSegment => ({ text, kind: 'player' });
 export const n = (value: number | string): LogSegment => ({ text: String(value), kind: 'number' });
 
-export function translatedLog(t: TFunction, key: string, values: Record<string, string | LogSegment> = {}): FormattedLog {
+export function translatedLog(t: Translate, key: string, values: Record<string, string | LogSegment> = {}): FormattedLog {
   const tokens = Object.values(values).map(value => typeof value === 'string' ? plain(value) : value);
   const placeholders = Object.fromEntries(Object.keys(values).map((name, index) => [name, `\uE000${index}\uE001`]));
   const translated = t(key, placeholders);
