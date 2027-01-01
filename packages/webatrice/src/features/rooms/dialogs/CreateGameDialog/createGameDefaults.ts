@@ -11,6 +11,7 @@ import {
   type CreateGameForm,
   type PresetId,
 } from './createGamePresets';
+import { writeLocalStorage } from '@app/services';
 
 export const CREATE_GAME_DEFAULTS_KEY = 'createGame:defaults';
 
@@ -138,11 +139,7 @@ export function writeCreateGameDefaults(
           : presetId,
     }
     : { remember };
-  try {
-    window.localStorage.setItem(CREATE_GAME_DEFAULTS_KEY, JSON.stringify(stored));
-  } catch {
-    return;
-  }
+  writeLocalStorage(CREATE_GAME_DEFAULTS_KEY, JSON.stringify(stored));
 }
 
 export function initialCreateGameForm(

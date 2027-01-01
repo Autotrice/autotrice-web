@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { writeLocalStorage } from '@app/services';
 
 const DISABLED_HOSTS_KEY = 'webatrice.registrationDisabledHosts';
 const DISABLED_REASON_RE = /registration\s+is\s+(currently\s+)?disabled/i;
@@ -40,13 +41,7 @@ function writeDisabledHosts(next: ReadonlySet<string>): void {
   cachedHosts = next;
   const serialized = JSON.stringify(Array.from(next));
   cachedRaw = serialized;
-  if (typeof window !== 'undefined') {
-    try {
-      window.localStorage.setItem(DISABLED_HOSTS_KEY, serialized);
-    } catch {
-      // Ignore storage errors (private mode / quota).
-    }
-  }
+  writeLocalStorage(DISABLED_HOSTS_KEY, serialized);
   listeners.forEach((listener) => listener());
 }
 
@@ -155,13 +150,7 @@ function writeRequiredHosts(next: ReadonlySet<string>): void {
   requiredHosts = next;
   const serialized = JSON.stringify(Array.from(next));
   requiredRaw = serialized;
-  if (typeof window !== 'undefined') {
-    try {
-      window.localStorage.setItem(REQUIRED_HOSTS_KEY, serialized);
-    } catch {
-      // Ignore storage errors (private mode / quota).
-    }
-  }
+  writeLocalStorage(REQUIRED_HOSTS_KEY, serialized);
   requiredListeners.forEach((listener) => listener());
 }
 

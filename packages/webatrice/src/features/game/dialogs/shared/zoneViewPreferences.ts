@@ -1,4 +1,5 @@
 import type { GroupMode, SortMode } from './zoneViewSort';
+import { readLocalStorage, writeLocalStorage } from '@app/services';
 
 export interface ZoneViewPreferences {
   groupBy: GroupMode;
@@ -11,26 +12,10 @@ const SORT_MODES: readonly SortMode[] = ['none', 'name', 'cmc', 'type', 'color',
 
 export const DEFAULT_ZONE_VIEW_PREFERENCES: ZoneViewPreferences = { groupBy: 'type', sortBy: 'name', pileView: true };
 
-function read(key: string): string | null {
-  try {
-    return window.localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function write(key: string, value: string): void {
-  try {
-    window.localStorage.setItem(key, value);
-  } catch {
-    // Storage disabled or full: the choice holds for this view only.
-  }
-}
-
 export function readZoneViewPreferences(storageKey: string): ZoneViewPreferences {
-  const groupBy = read(`${storageKey}GroupBy`);
-  const sortBy = read(`${storageKey}SortBy`);
-  const pileView = read(`${storageKey}PileView`);
+  const groupBy = readLocalStorage(`${storageKey}GroupBy`);
+  const sortBy = readLocalStorage(`${storageKey}SortBy`);
+  const pileView = readLocalStorage(`${storageKey}PileView`);
   return {
     groupBy: GROUP_MODES.find((m) => m === groupBy) ?? DEFAULT_ZONE_VIEW_PREFERENCES.groupBy,
     sortBy: SORT_MODES.find((m) => m === sortBy) ?? DEFAULT_ZONE_VIEW_PREFERENCES.sortBy,
@@ -40,22 +25,22 @@ export function readZoneViewPreferences(storageKey: string): ZoneViewPreferences
 
 export function writeZoneViewPreferences(storageKey: string, prefs: Partial<ZoneViewPreferences>): void {
   if (prefs.groupBy !== undefined) {
-    write(`${storageKey}GroupBy`, prefs.groupBy);
+    writeLocalStorage(`${storageKey}GroupBy`, prefs.groupBy);
   }
   if (prefs.sortBy !== undefined) {
-    write(`${storageKey}SortBy`, prefs.sortBy);
+    writeLocalStorage(`${storageKey}SortBy`, prefs.sortBy);
   }
   if (prefs.pileView !== undefined) {
-    write(`${storageKey}PileView`, prefs.pileView ? '1' : '0');
+    writeLocalStorage(`${storageKey}PileView`, prefs.pileView ? '1' : '0');
   }
 }
 
 const SHUFFLE_ON_CLOSE_STORAGE_KEY = 'webatrice.searchLibraryShuffleOnClose';
 
 export function readShuffleOnClose(): boolean {
-  return read(SHUFFLE_ON_CLOSE_STORAGE_KEY) !== '0';
+  return readLocalStorage(SHUFFLE_ON_CLOSE_STORAGE_KEY) !== '0';
 }
 
 export function writeShuffleOnClose(value: boolean): void {
-  write(SHUFFLE_ON_CLOSE_STORAGE_KEY, value ? '1' : '0');
+  writeLocalStorage(SHUFFLE_ON_CLOSE_STORAGE_KEY, value ? '1' : '0');
 }

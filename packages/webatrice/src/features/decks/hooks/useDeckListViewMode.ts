@@ -1,17 +1,14 @@
 import { useEffect, useState } from 'react';
+import { readLocalStorage, writeLocalStorage } from '@app/services';
 
 export type DeckListViewMode = 'card' | 'compact';
 
 export const VIEW_MODE_STORAGE_KEY = 'decks:viewMode';
 
 export function readStoredViewMode(): DeckListViewMode {
-  try {
-    const raw = window.localStorage.getItem(VIEW_MODE_STORAGE_KEY);
-    if (raw === 'compact' || raw === 'card') {
-      return raw;
-    }
-  } catch {
-    // Storage disabled — fall through.
+  const raw = readLocalStorage(VIEW_MODE_STORAGE_KEY);
+  if (raw === 'compact' || raw === 'card') {
+    return raw;
   }
   return 'card';
 }
@@ -19,12 +16,7 @@ export function readStoredViewMode(): DeckListViewMode {
 export function useDeckListViewMode(): [DeckListViewMode, (mode: DeckListViewMode) => void] {
   const [viewMode, setViewMode] = useState<DeckListViewMode>(readStoredViewMode);
   useEffect(() => {
-    try {
-      window.localStorage.setItem(VIEW_MODE_STORAGE_KEY, viewMode);
-    } catch {
-      // Storage disabled (private mode, quota, …) — the choice still
-      // holds for this session.
-    }
+    writeLocalStorage(VIEW_MODE_STORAGE_KEY, viewMode);
   }, [viewMode]);
   return [viewMode, setViewMode];
 }

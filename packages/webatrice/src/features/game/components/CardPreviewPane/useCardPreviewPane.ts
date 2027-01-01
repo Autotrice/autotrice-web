@@ -11,6 +11,8 @@ import {
   otherCardFace,
   selectCardFaceForDisplay,
   type ScryfallDetail,
+  readLocalStorage,
+  writeLocalStorage,
 } from '@app/services';
 import { useArtPacks } from '@app/hooks';
 
@@ -23,31 +25,16 @@ const CARD_PREVIEW_MODE_STORAGE_KEY = 'webatrice.cardPreviewMode';
 const CARD_PREVIEW_HIDDEN_STORAGE_KEY = 'webatrice.cardPreviewHidden';
 
 function readPersistedHidden(): boolean {
-  try {
-    return window.localStorage.getItem(CARD_PREVIEW_HIDDEN_STORAGE_KEY) === '1';
-  } catch {
-    return false;
-  }
+  return readLocalStorage(CARD_PREVIEW_HIDDEN_STORAGE_KEY) === '1';
 }
 
 function persistHidden(hidden: boolean): void {
-  try {
-    window.localStorage.setItem(CARD_PREVIEW_HIDDEN_STORAGE_KEY, hidden ? '1' : '0');
-  } catch {
-    return;
-  }
+  writeLocalStorage(CARD_PREVIEW_HIDDEN_STORAGE_KEY, hidden ? '1' : '0');
 }
 
 function readPersistedPreviewMode(): PreviewMode {
-  if (typeof window === 'undefined') {
-    return 'image';
-  }
-  try {
-    const raw = window.localStorage.getItem(CARD_PREVIEW_MODE_STORAGE_KEY);
-    return raw === 'text' || raw === 'both' ? raw : 'image';
-  } catch {
-    return 'image';
-  }
+  const raw = readLocalStorage(CARD_PREVIEW_MODE_STORAGE_KEY);
+  return raw === 'text' || raw === 'both' ? raw : 'image';
 }
 
 type NamedCard = { name: string; scryfallId?: string; generated?: boolean };
@@ -88,14 +75,7 @@ export function useCardPreviewPane() {
   const [mode, setMode] = useState<PreviewMode>(readPersistedPreviewMode);
 
   useEffect(() => {
-    if (typeof window === 'undefined') {
-      return;
-    }
-    try {
-      window.localStorage.setItem(CARD_PREVIEW_MODE_STORAGE_KEY, mode);
-    } catch {
-      return;
-    }
+    writeLocalStorage(CARD_PREVIEW_MODE_STORAGE_KEY, mode);
   }, [mode]);
 
   const [hidden, setHidden] = useState(readPersistedHidden);

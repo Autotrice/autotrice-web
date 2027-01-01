@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { readLocalStorage, writeLocalStorage } from '@app/services';
 
 // Range clamps for the resizable right rail. 240 keeps the card preview
 // legible; 600 caps at "about half a wide viewport" so the play area
@@ -10,22 +11,15 @@ export const SIDEBAR_WIDTH_DEFAULT = 288;
 const STORAGE_KEY = 'webatrice.gameSidebarWidth';
 
 function readPersistedWidth(): number {
-  if (typeof window === 'undefined') {
+  const raw = readLocalStorage(STORAGE_KEY);
+  if (!raw) {
     return SIDEBAR_WIDTH_DEFAULT;
   }
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      return SIDEBAR_WIDTH_DEFAULT;
-    }
-    const parsed = Number(raw);
-    if (!Number.isFinite(parsed)) {
-      return SIDEBAR_WIDTH_DEFAULT;
-    }
-    return clamp(parsed);
-  } catch {
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed)) {
     return SIDEBAR_WIDTH_DEFAULT;
   }
+  return clamp(parsed);
 }
 
 function clamp(width: number): number {
@@ -47,14 +41,7 @@ export function useSidebarWidth(): {
   const [width, setWidthState] = useState<number>(readPersistedWidth);
 
   useEffect(() => {
-    if (typeof window === 'undefined') {
-      return;
-    }
-    try {
-      window.localStorage.setItem(STORAGE_KEY, String(width));
-    } catch {
-      // Quota / private mode — drop silently, the runtime state stays valid.
-    }
+    writeLocalStorage(STORAGE_KEY, String(width));
   }, [width]);
 
   const setWidth = useCallback((next: number) => {

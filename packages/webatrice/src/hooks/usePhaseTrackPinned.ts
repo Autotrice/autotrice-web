@@ -1,4 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react';
+import { readLocalStorage, writeLocalStorage } from '../services/storage/localStorage';
 
 /**
  * Global toggle for the phase-track's "pinned open" mode.
@@ -23,29 +24,15 @@ function loadPersisted(): boolean {
   // Default to pinned when nothing is stored yet — new users see the
   // fully-expanded track. Users who've explicitly turned auto-hide on
   // (persisted "0") get their preference back on reload.
-  if (typeof window === 'undefined') {
+  const raw = readLocalStorage(STORAGE_KEY);
+  if (raw == null) {
     return true;
   }
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (raw == null) {
-      return true;
-    }
-    return raw === '1';
-  } catch {
-    return true;
-  }
+  return raw === '1';
 }
 
 function persist(value: boolean): void {
-  if (typeof window === 'undefined') {
-    return;
-  }
-  try {
-    window.localStorage.setItem(STORAGE_KEY, value ? '1' : '0');
-  } catch {
-    /* nothing we can do */
-  }
+  writeLocalStorage(STORAGE_KEY, value ? '1' : '0');
 }
 
 let singleton: boolean = loadPersisted();

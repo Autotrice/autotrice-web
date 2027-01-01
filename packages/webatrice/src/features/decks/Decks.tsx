@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { generatePath, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { createSelector } from '@reduxjs/toolkit';
 
 import { games, server } from '@autotrice/data';
 import { useWebClient } from '@autotrice/data/react';
@@ -8,7 +9,7 @@ import { AuthGuard, Button } from '@app/components';
 import { AlertDialog } from '@app/dialogs';
 import { ShortcutScope, useShortcut } from '@app/feature-widgets/shortcuts';
 import { Layout } from '@app/feature-wrappers/layout';
-import { useAppSelector } from '@app/store';
+import { useAppSelector, type RootState } from '@app/store';
 import { guestDeckStore } from '@app/services';
 import { RouteEnum } from '@app/types';
 import { useDeckEditorRoutePrefetch } from '../../RoutePrefetch';
@@ -59,6 +60,21 @@ export const SEALED_COMMANDER_PARAM = 'sealedCommander';
 /** The drafted pool is a Commander pool: build with a commander, 60 cards, duplicates allowed. */
 export const DRAFT_COMMANDER_PARAM = 'draftCommander';
 
+const selectInSealedCommanderEvent = createSelector(
+  (state: RootState) => games.Selectors.getGames(state),
+  (joined) => Object.values(joined).some((game) => game.info.sealedCommander),
+);
+
+/** The page's one open modal, with whatever it was opened on. */
+type DecksDialog =
+  | { kind: 'create' | 'import' | 'prerelease' | 'newFolder' | 'shareLinks' | 'openLink' }
+  | { kind: 'migrate'; files?: SourceFile[] }
+  | { kind: 'delete' | 'move' | 'history'; deck: FlatDeck }
+  | { kind: 'edit'; edit: DeckStorageEditKind; deck: FlatDeck }
+  | { kind: 'deleteFolder'; folder: DeckFolderEntry }
+  | { kind: 'bulkDelete' | 'bulkMove'; decks: FlatDeck[] }
+  | { kind: 'share'; target: { deckIds: number[] } | { folderPath: string } };
+
 function Decks() {
   const navigate = useNavigate();
   const prefetchDeckEditor = useDeckEditorRoutePrefetch();
@@ -77,8 +93,7 @@ function Decks() {
   const joinedGame = useAppSelector((state) =>
     returnGame && /^\d+$/.test(returnGame) ? games.Selectors.getGame(state, Number(returnGame)) : undefined);
   // The sidebar opens the dialog without a link, so any sealed-Commander game in the store decides there.
-  const inSealedCommanderEvent = useAppSelector((state) =>
-    Object.values(games.Selectors.getGames(state)).some((game) => game.info.sealedCommander));
+  const inSealedCommanderEvent = useAppSelector(selectInSealedCommanderEvent);
   const sealedCommander =
     searchParams.get(SEALED_COMMANDER_PARAM) === '1' || (joinedGame?.info.sealedCommander ?? false)
     || (eventId == null && draftPoolId == null && inSealedCommanderEvent);
@@ -109,16 +124,15 @@ function Decks() {
   const files = useDeckFileDownloads();
   const [viewMode, setViewMode] = useDeckListViewMode();
 
-  const [createOpen, setCreateOpen] = useState(false);
-  const [importOpen, setImportOpen] = useState(false);
-  const [prereleaseOpen, setPrereleaseOpen] = useState(false);
+  const [dialog, setDialog] = useState<DecksDialog | null>(null);
+  const closeDialog = () => setDialog(null);
   useEffect(() => {
     if (eventId != null || draftPoolId != null) {
-      setPrereleaseOpen(true);
+      setDialog({ kind: 'prerelease' });
     }
   }, [eventId, draftPoolId]);
   const closePrerelease = () => {
-    setPrereleaseOpen(false);
+    closeDialog();
     if (eventId != null || draftPoolId != null) {
       setSearchParams((params) => {
         params.delete(PRERELEASE_EVENT_PARAM);
@@ -130,17 +144,7 @@ function Decks() {
       }, { replace: true });
     }
   };
-  const [migrateOpen, setMigrateOpen] = useState(false);
-  const [droppedFiles, setDroppedFiles] = useState<SourceFile[] | undefined>(undefined);
   const [dragging, setDragging] = useState(false);
-  const [newFolderOpen, setNewFolderOpen] = useState(false);
-  const [pendingDelete, setPendingDelete] = useState<FlatDeck | null>(null);
-  const [pendingFolderDelete, setPendingFolderDelete] = useState<DeckFolderEntry | null>(null);
-  const [pendingMove, setPendingMove] = useState<FlatDeck | null>(null);
-  const [pendingEdit, setPendingEdit] = useState<{ kind: DeckStorageEditKind; deck: FlatDeck } | null>(null);
-  const [historyDeck, setHistoryDeck] = useState<FlatDeck | null>(null);
-  const [bulkMove, setBulkMove] = useState<FlatDeck[] | null>(null);
-  const [bulkDelete, setBulkDelete] = useState<FlatDeck[] | null>(null);
 
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<number>>(() => new Set());
   const lastToggledId = useRef<number | null>(null);
@@ -221,29 +225,25 @@ function Decks() {
   const sharingSupported = useDeckSharingSupported() && !guestDecks;
   const share = useDeckShareCreate();
   const visibility = useDeckVisibility();
-  const [shareTarget, setShareTarget] = useState<{ deckIds: number[] } | { folderPath: string } | null>(null);
-  const [shareLinksOpen, setShareLinksOpen] = useState(false);
-  const [openLinkOpen, setOpenLinkOpen] = useState(false);
+  const shareTarget = dialog?.kind === 'share' ? dialog.target : null;
 
   const location = useLocation();
   useEffect(() => {
     const open = (location.state as DecksLocationState | null)?.open;
-    if (open === 'create') {
-      setCreateOpen(true);
-    } else if (open === 'import') {
-      setImportOpen(true);
-    } else if (open === 'migrate') {
-      setMigrateOpen(true);
+    if (open === 'create' || open === 'import' || open === 'migrate') {
+      setDialog({ kind: open });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per navigation, not on every state read
   }, [location.key]);
-  useShortcut('deck.new', () => setCreateOpen(true), { scope: ShortcutScope.DECK_EDITOR, enabled: list.isConnected });
-  useShortcut('deck.load', () => setImportOpen(true), { scope: ShortcutScope.DECK_EDITOR, enabled: list.isConnected });
-  const shareLinks = useDeckShareLinks(shareLinksOpen);
+  // A shortcut never replaces an open dialog, which would throw away what was entered in it.
+  const openFromShortcut = (kind: 'create' | 'import') => setDialog((current) => current ?? { kind });
+  useShortcut('deck.new', () => openFromShortcut('create'), { scope: ShortcutScope.DECK_EDITOR, enabled: list.isConnected });
+  useShortcut('deck.load', () => openFromShortcut('import'), { scope: ShortcutScope.DECK_EDITOR, enabled: list.isConnected });
+  const shareLinks = useDeckShareLinks(dialog?.kind === 'shareLinks');
 
   const startShare = (target: { deckIds: number[] } | { folderPath: string }) => {
     share.reset();
-    setShareTarget(target);
+    setDialog({ kind: 'share', target });
   };
 
   const createShare = (name: string, deckIds: number[]) => {
@@ -265,7 +265,7 @@ function Decks() {
   }, [shareTarget, list.decks]);
 
   const openShareLink = (link: DeckShareLink) => {
-    setOpenLinkOpen(false);
+    closeDialog();
     navigate({ pathname: RouteEnum.SHARED_DECK, search: `?${deckShareQuery(link)}` });
   };
 
@@ -275,27 +275,26 @@ function Decks() {
 
   const handleCreate = (name: string, format: string) => {
     if (list.createDeck(name, format)) {
-      setCreateOpen(false);
+      closeDialog();
     }
   };
 
   const handlePrereleaseCreate = (xml: string): boolean => {
     const sent = list.importDeck(xml);
     if (sent) {
-      setPrereleaseOpen(false);
+      closeDialog();
     }
     return sent;
   };
 
   const openMigration = (files?: SourceFile[]) => {
-    setDroppedFiles(files);
-    setMigrateOpen(true);
+    setDialog({ kind: 'migrate', files });
   };
 
   const handleImport = (xml: string, colorIdentity: string): boolean => {
     const sent = list.importDeck(xml, colorIdentity);
     if (sent) {
-      setImportOpen(false);
+      closeDialog();
     }
     return sent;
   };
@@ -304,24 +303,17 @@ function Decks() {
   const shownSections = useMemo(() => [{ section: 'grid', decks: grid.tiles.map((view) => view.deck) }], [grid.tiles]);
   const focusAfterDelete = useDeckDeleteFocus(shownSections, listRef);
 
-  const confirmDelete = () => {
-    if (!pendingDelete) {
-      return;
-    }
-    focusAfterDelete(pendingDelete);
-    list.deleteDeck(pendingDelete);
-    setPendingDelete(null);
+  const confirmDelete = (deck: FlatDeck) => {
+    focusAfterDelete(deck);
+    list.deleteDeck(deck);
+    closeDialog();
   };
 
-  const confirmFolderDelete = () => {
-    if (!pendingFolderDelete) {
-      return;
-    }
-    const parent = parentDeckPath(pendingFolderDelete.path);
-    list.deleteFolder(pendingFolderDelete.path);
-    setPendingFolderDelete(null);
-    if (list.folder.path === pendingFolderDelete.path || list.folder.path.startsWith(`${pendingFolderDelete.path}/`)) {
-      openFolder(parent);
+  const confirmFolderDelete = ({ path }: DeckFolderEntry) => {
+    list.deleteFolder(path);
+    closeDialog();
+    if (list.folder.path === path || list.folder.path.startsWith(`${path}/`)) {
+      openFolder(parentDeckPath(path));
     }
   };
 
@@ -331,16 +323,16 @@ function Decks() {
 
   const deckActions = ({ deck }: DeckTileView): DeckActions => ({
     onOpen: () => openDeckById(deck.id),
-    onEdit: (kind) => setPendingEdit({ kind, deck }),
-    onHistory: list.isConnected && !guestDecks ? () => setHistoryDeck(deck) : undefined,
+    onEdit: (edit) => setDialog({ kind: 'edit', edit, deck }),
+    onHistory: list.isConnected && !guestDecks ? () => setDialog({ kind: 'history', deck }) : undefined,
     editDisabledReason: !list.isConnected
       ? t('Decks.grid.disconnected')
       : list.documents.has(deck.id) ? undefined : t('Decks.grid.stillLoading'),
     onShare: sharingSupported ? () => startShare({ deckIds: [deck.id] }) : undefined,
     onTogglePublic: sharingSupported ? () => visibility.toggle({ deckId: deck.id }, deck.visibility) : undefined,
-    onMove: canMove ? () => setPendingMove(deck) : undefined,
+    onMove: canMove ? () => setDialog({ kind: 'move', deck }) : undefined,
     onDownload: () => files.download([deck], deck.path),
-    onDelete: () => setPendingDelete(deck),
+    onDelete: () => setDialog({ kind: 'delete', deck }),
   });
 
   const selectionActions = selectedDecks.length > 0 ? {
@@ -350,12 +342,12 @@ function Decks() {
       lastToggledId.current = null;
     },
     onClear: clearSelection,
-    onMove: canMove ? () => setBulkMove(selectedDecks) : undefined,
+    onMove: canMove ? () => setDialog({ kind: 'bulkMove', decks: selectedDecks }) : undefined,
     onDownload: () => {
       files.download(selectedDecks, folder.path);
       clearSelection();
     },
-    onDelete: () => setBulkDelete(selectedDecks),
+    onDelete: () => setDialog({ kind: 'bulkDelete', decks: selectedDecks }),
     onShare: sharingSupported && list.isConnected
       ? () => {
         startShare({ deckIds: selectedDecks.map((deck) => deck.id) });
@@ -378,24 +370,24 @@ function Decks() {
           activePath={folder.path}
           isConnected={list.isConnected}
           onSelect={openFolder}
-          onCreate={() => setCreateOpen(true)}
-          onCreatePrerelease={() => setPrereleaseOpen(true)}
-          onImport={() => setImportOpen(true)}
+          onCreate={() => setDialog({ kind: 'create' })}
+          onCreatePrerelease={() => setDialog({ kind: 'prerelease' })}
+          onImport={() => setDialog({ kind: 'import' })}
           onMigrate={() => openMigration()}
-          onNewFolder={() => setNewFolderOpen(true)}
+          onNewFolder={() => setDialog({ kind: 'newFolder' })}
           publicDeckCount={list.publicDeckTotal}
           onPublicDecks={sharingSupported && userName
             ? () => navigate(generatePath(RouteEnum.PUBLIC_DECKS, { userName }))
             : undefined}
-          onShareLinks={sharingSupported ? () => setShareLinksOpen(true) : undefined}
-          onOpenShareLink={sharingSupported ? () => setOpenLinkOpen(true) : undefined}
+          onShareLinks={sharingSupported ? () => setDialog({ kind: 'shareLinks' }) : undefined}
+          onOpenShareLink={sharingSupported ? () => setDialog({ kind: 'openLink' }) : undefined}
           canDropDecks={list.isConnected}
           onDeckDrop={moveDecksToFolder}
         />
         <div
           className="relative flex min-h-0 min-w-0 flex-1 flex-col"
           onDragOver={(event) => {
-            if (!migrateOpen && dragHasFiles(event.dataTransfer)) {
+            if (dialog?.kind !== 'migrate' && dragHasFiles(event.dataTransfer)) {
               event.preventDefault();
               setDragging(true);
             }
@@ -406,7 +398,7 @@ function Decks() {
             }
           }}
           onDrop={(event) => {
-            if (migrateOpen || !dragHasFiles(event.dataTransfer)) {
+            if (dialog?.kind === 'migrate' || !dragHasFiles(event.dataTransfer)) {
               return;
             }
             event.preventDefault();
@@ -431,9 +423,9 @@ function Decks() {
             folderCount={Math.max(folderCount, 0)}
             folder={currentFolder}
             folderActions={currentFolder ? {
-              onNewFolder: () => setNewFolderOpen(true),
+              onNewFolder: () => setDialog({ kind: 'newFolder' }),
               onDownload: () => files.download(list.decksUnder(currentFolder.path), currentFolder.path),
-              onDelete: () => setPendingFolderDelete(currentFolder),
+              onDelete: () => setDialog({ kind: 'deleteFolder', folder: currentFolder }),
               onShare: sharingSupported ? () => startShare({ folderPath: currentFolder.path }) : undefined,
               onShareDecks: sharingSupported
                 ? () => startShare({ deckIds: list.decks.map((deck) => deck.id) })
@@ -457,9 +449,9 @@ function Decks() {
               {list.storageError && <DeckStorageError message={list.storageError} onDismiss={list.dismissStorageError} />}
               {!list.loading && noDecks && folder.path === '' && (
                 <DeckListEmpty
-                  onCreate={() => setCreateOpen(true)}
+                  onCreate={() => setDialog({ kind: 'create' })}
                   onMigrate={() => openMigration()}
-                  onImport={() => setImportOpen(true)}
+                  onImport={() => setDialog({ kind: 'import' })}
                   disabled={!list.isConnected}
                   guest={guestDecks}
                 />
@@ -502,128 +494,125 @@ function Decks() {
         </div>
       </div>
 
-      {pendingDelete && (
+      {dialog?.kind === 'delete' && (
         <DeleteDeckDialog
-          deckName={pendingDelete.name}
-          onCancel={() => setPendingDelete(null)}
-          onConfirm={confirmDelete}
+          deckName={dialog.deck.name}
+          onCancel={closeDialog}
+          onConfirm={() => confirmDelete(dialog.deck)}
         />
       )}
 
-      {pendingFolderDelete && (
+      {dialog?.kind === 'deleteFolder' && (
         <DeleteFolderDialog
-          folder={pendingFolderDelete}
-          onCancel={() => setPendingFolderDelete(null)}
-          onConfirm={confirmFolderDelete}
+          folder={dialog.folder}
+          onCancel={closeDialog}
+          onConfirm={() => confirmFolderDelete(dialog.folder)}
         />
       )}
 
-      {pendingMove && (
+      {dialog?.kind === 'move' && (
         <MoveDeckDialog
-          deck={pendingMove}
+          deck={dialog.deck}
           folderPaths={list.folderPaths}
-          onCancel={() => setPendingMove(null)}
+          onCancel={closeDialog}
           onMove={(target) => {
-            list.moveDeck(pendingMove, target);
-            setPendingMove(null);
+            list.moveDeck(dialog.deck, target);
+            closeDialog();
           }}
         />
       )}
 
-      {bulkMove && bulkMove.length > 0 && (
+      {dialog?.kind === 'bulkMove' && dialog.decks.length > 0 && (
         <MoveDeckDialog
-          deck={bulkMove[0]}
+          deck={dialog.decks[0]}
           folderPaths={list.folderPaths}
-          onCancel={() => setBulkMove(null)}
+          onCancel={closeDialog}
           onMove={(target) => {
-            for (const deck of bulkMove) {
+            for (const deck of dialog.decks) {
               list.moveDeck(deck, target);
             }
-            setBulkMove(null);
+            closeDialog();
             clearSelection();
           }}
         />
       )}
 
-      {bulkDelete && (
+      {dialog?.kind === 'bulkDelete' && (
         <DeleteDeckDialog
-          deckName={t('Decks.selection.deleteConfirm', { count: bulkDelete.length })}
-          onCancel={() => setBulkDelete(null)}
+          deckName={t('Decks.selection.deleteConfirm', { count: dialog.decks.length })}
+          onCancel={closeDialog}
           onConfirm={() => {
-            for (const deck of bulkDelete) {
+            for (const deck of dialog.decks) {
               list.deleteDeck(deck);
             }
-            setBulkDelete(null);
+            closeDialog();
             clearSelection();
           }}
         />
       )}
 
-      {pendingEdit && list.documents.has(pendingEdit.deck.id) && (
-        pendingEdit.kind === 'playmat' ? (
+      {dialog?.kind === 'edit' && list.documents.has(dialog.deck.id) && (
+        dialog.edit === 'playmat' ? (
           <DeckStoragePlaymatDialog
-            key={`playmat:${pendingEdit.deck.id}`}
-            deck={pendingEdit.deck}
-            xml={list.documents.get(pendingEdit.deck.id)!}
+            key={`playmat:${dialog.deck.id}`}
+            deck={dialog.deck}
+            xml={list.documents.get(dialog.deck.id)!}
             onSaved={list.detailsSaved}
-            onClose={() => setPendingEdit(null)}
+            onClose={closeDialog}
           />
         ) : (
           <DeckStorageEditDialog
-            key={`${pendingEdit.kind}:${pendingEdit.deck.id}`}
-            kind={pendingEdit.kind}
-            deck={pendingEdit.deck}
-            xml={list.documents.get(pendingEdit.deck.id)!}
+            key={`${dialog.edit}:${dialog.deck.id}`}
+            kind={dialog.edit}
+            deck={dialog.deck}
+            xml={list.documents.get(dialog.deck.id)!}
             onSaved={list.detailsSaved}
-            onClose={() => setPendingEdit(null)}
+            onClose={closeDialog}
           />
         )
       )}
 
-      {historyDeck && list.documents.has(historyDeck.id) && (
+      {dialog?.kind === 'history' && list.documents.has(dialog.deck.id) && (
         <DeckHistoryDialog
-          key={historyDeck.id}
-          deck={historyDeck}
-          xml={list.documents.get(historyDeck.id)!}
+          key={dialog.deck.id}
+          deck={dialog.deck}
+          xml={list.documents.get(dialog.deck.id)!}
           onRestored={list.detailsSaved}
-          onClose={() => setHistoryDeck(null)}
+          onClose={closeDialog}
         />
       )}
 
       <CreateFolderDialog
-        open={newFolderOpen}
+        open={dialog?.kind === 'newFolder'}
         parentPath={folder.path}
         siblings={folder.folders.map((f) => f.name)}
-        onClose={() => setNewFolderOpen(false)}
+        onClose={closeDialog}
         onCreate={(name) => {
           list.createFolder(name);
-          setNewFolderOpen(false);
+          closeDialog();
         }}
       />
 
       <ImportDeckDialog
-        open={importOpen}
-        onClose={() => setImportOpen(false)}
+        open={dialog?.kind === 'import'}
+        onClose={closeDialog}
         onImport={handleImport}
       />
 
       <MigrationDialog
-        open={migrateOpen}
-        initialFiles={droppedFiles}
-        onClose={() => setMigrateOpen(false)}
-        onPasteInstead={() => {
-          setMigrateOpen(false);
-          setImportOpen(true);
-        }}
+        open={dialog?.kind === 'migrate'}
+        initialFiles={dialog?.kind === 'migrate' ? dialog.files : undefined}
+        onClose={closeDialog}
+        onPasteInstead={() => setDialog({ kind: 'import' })}
       />
 
       <CreateDeckDialog
-        open={createOpen}
-        onClose={() => setCreateOpen(false)}
+        open={dialog?.kind === 'create'}
+        onClose={closeDialog}
         onCreate={handleCreate}
       />
       <PrereleaseDeckDialog
-        open={prereleaseOpen}
+        open={dialog?.kind === 'prerelease'}
         onClose={closePrerelease}
         onCreate={handlePrereleaseCreate}
         event={draftPoolEvent ?? eventPool}
@@ -637,22 +626,22 @@ function Decks() {
         decks={shareDecks}
         onClose={() => {
           share.reset();
-          setShareTarget(null);
+          closeDialog();
         }}
         onCreate={createShare}
       />
 
-      {shareLinksOpen && (
+      {dialog?.kind === 'shareLinks' && (
         <DeckShareLinksDialog
           shares={shareLinks.shares}
           error={shareLinks.error}
           pending={shareLinks.pending}
           onRevoke={shareLinks.revoke}
-          onClose={() => setShareLinksOpen(false)}
+          onClose={closeDialog}
         />
       )}
 
-      <OpenShareLinkDialog open={openLinkOpen} onClose={() => setOpenLinkOpen(false)} onOpen={openShareLink} />
+      <OpenShareLinkDialog open={dialog?.kind === 'openLink'} onClose={closeDialog} onOpen={openShareLink} />
 
       <AlertDialog
         isOpen={visibility.error != null}

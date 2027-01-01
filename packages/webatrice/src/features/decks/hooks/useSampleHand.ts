@@ -2,17 +2,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { DEFAULT_SAMPLE_HAND_SIZE, clampHandSize, drawSampleHand, sampleLibrary } from '../sampleHand';
 import type { DeckCard } from '../types';
+import { readLocalStorage, writeLocalStorage } from '@app/services';
 
 export const SAMPLE_HAND_SIZE_STORAGE_KEY = 'decks:sampleHandSize';
 
 function readStoredSize(): number {
-  try {
-    const raw = window.localStorage.getItem(SAMPLE_HAND_SIZE_STORAGE_KEY);
-    if (raw != null) {
-      return clampHandSize(Number(raw));
-    }
-  } catch {
-    // Storage disabled — fall through.
+  const raw = readLocalStorage(SAMPLE_HAND_SIZE_STORAGE_KEY);
+  if (raw != null) {
+    return clampHandSize(Number(raw));
   }
   return DEFAULT_SAMPLE_HAND_SIZE;
 }
@@ -39,11 +36,7 @@ export function useSampleHand(cards: readonly DeckCard[], random: () => number =
   }, [library, random]);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(SAMPLE_HAND_SIZE_STORAGE_KEY, String(size));
-    } catch {
-      // Storage disabled — the size still holds for this session.
-    }
+    writeLocalStorage(SAMPLE_HAND_SIZE_STORAGE_KEY, String(size));
   }, [size]);
 
   return { hand, size, librarySize: library.length, setSize, redraw };
