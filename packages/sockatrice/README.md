@@ -1,7 +1,7 @@
 # Sockatrice
 
 WebSocket client layer for [Cockatrice](https://github.com/Cockatrice/Cockatrice).
-Developed inside the [Webatrice monorepo](https://github.com/Cockatrice/Webatrice) and published independently to GitHub Packages.
+Developed inside the [Autotrice Web monorepo](https://github.com/Autotrice/autotrice-web) and published independently to GitHub Packages.
 
 ## Installation
 
@@ -23,9 +23,9 @@ npm install @autotrice/sockatrice
 
 [gh-pkg-auth]: https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry#authenticating-to-github-packages
 
-## Development (inside the Webatrice monorepo)
+## Development (inside the Autotrice Web monorepo)
 
-Sockatrice lives at `packages/sockatrice/` in the [Webatrice monorepo](https://github.com/Cockatrice/Webatrice). Clone the monorepo, then:
+Sockatrice lives at `packages/sockatrice/` in the [Autotrice Web monorepo](https://github.com/Autotrice/autotrice-web). Clone the monorepo, then:
 
 ```sh
 npm install                                            # at the monorepo root

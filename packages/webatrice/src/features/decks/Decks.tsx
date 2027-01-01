@@ -99,7 +99,6 @@ function Decks() {
     || (eventId == null && draftPoolId == null && inSealedCommanderEvent);
   const draftCommander = searchParams.get(DRAFT_COMMANDER_PARAM) === '1';
   const returnGameRef = useRef<string | null>(null);
-  returnGameRef.current = (eventId != null || draftPoolId != null) && returnGame && /^\d+$/.test(returnGame) ? returnGame : null;
   const eventPool = useMemo<PrereleaseEventPool | undefined>(() => (eventId == null ? undefined : {
     fetch: () => webClient.request.session.prereleasePoolGet(eventId),
     submit: (entries) => webClient.request.session.prereleasePoolSubmit(eventId, entries),
@@ -126,10 +125,26 @@ function Decks() {
 
   const [dialog, setDialog] = useState<DecksDialog | null>(null);
   const closeDialog = () => setDialog(null);
+  // A link sends created decks back to its lobby only once its kit has been on screen: a dropped open must not redirect.
+  const kitLink = eventId != null || draftPoolId != null ? `${eventId}:${draftPoolId}:${returnGame}` : null;
+  const openedKitLink = useRef<string | null>(null);
+  if (kitLink == null || dialog?.kind === 'prerelease') {
+    openedKitLink.current = kitLink;
+  }
+  returnGameRef.current = openedKitLink.current === kitLink && kitLink != null && returnGame && /^\d+$/.test(returnGame)
+    ? returnGame
+    : null;
+  // History and the storage editors render only once their deck's document has loaded.
+  const isShown = (open: DecksDialog) =>
+    (open.kind !== 'history' && open.kind !== 'edit') || list.documents.has(open.deck.id);
+  // Shortcuts, links and navigation never replace a dialog on screen, which would throw away what was entered in it.
+  const openUnlessShowing = (next: DecksDialog) =>
+    setDialog((current) => (current && isShown(current) ? current : next));
   useEffect(() => {
     if (eventId != null || draftPoolId != null) {
-      setDialog({ kind: 'prerelease' });
+      openUnlessShowing({ kind: 'prerelease' });
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per link, not when a dialog or document changes
   }, [eventId, draftPoolId]);
   const closePrerelease = () => {
     closeDialog();
@@ -157,6 +172,9 @@ function Decks() {
   const folderPath = list.folder.path;
   useEffect(() => {
     clearSelection();
+    // A dialog still waiting for its document must not pop up over another folder later.
+    setDialog((current) => (current && isShown(current) ? current : null));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per folder, not when a document changes
   }, [folderPath, clearSelection]);
 
   useEffect(() => {
@@ -231,14 +249,12 @@ function Decks() {
   useEffect(() => {
     const open = (location.state as DecksLocationState | null)?.open;
     if (open === 'create' || open === 'import' || open === 'migrate') {
-      setDialog({ kind: open });
+      openUnlessShowing({ kind: open });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per navigation, not on every state read
   }, [location.key]);
-  // A shortcut never replaces an open dialog, which would throw away what was entered in it.
-  const openFromShortcut = (kind: 'create' | 'import') => setDialog((current) => current ?? { kind });
-  useShortcut('deck.new', () => openFromShortcut('create'), { scope: ShortcutScope.DECK_EDITOR, enabled: list.isConnected });
-  useShortcut('deck.load', () => openFromShortcut('import'), { scope: ShortcutScope.DECK_EDITOR, enabled: list.isConnected });
+  useShortcut('deck.new', () => openUnlessShowing({ kind: 'create' }), { scope: ShortcutScope.DECK_EDITOR, enabled: list.isConnected });
+  useShortcut('deck.load', () => openUnlessShowing({ kind: 'import' }), { scope: ShortcutScope.DECK_EDITOR, enabled: list.isConnected });
   const shareLinks = useDeckShareLinks(dialog?.kind === 'shareLinks');
 
   const startShare = (target: { deckIds: number[] } | { folderPath: string }) => {
@@ -321,13 +337,13 @@ function Decks() {
   const canMove = list.folderPaths.length > 1;
   const folderCount = currentFolder ? currentFolder.folderCount : list.folderPaths.length - 1;
 
+  const loadingReason = (deck: FlatDeck) => (list.documents.has(deck.id) ? undefined : t('Decks.grid.stillLoading'));
   const deckActions = ({ deck }: DeckTileView): DeckActions => ({
     onOpen: () => openDeckById(deck.id),
     onEdit: (edit) => setDialog({ kind: 'edit', edit, deck }),
     onHistory: list.isConnected && !guestDecks ? () => setDialog({ kind: 'history', deck }) : undefined,
-    editDisabledReason: !list.isConnected
-      ? t('Decks.grid.disconnected')
-      : list.documents.has(deck.id) ? undefined : t('Decks.grid.stillLoading'),
+    historyDisabledReason: loadingReason(deck),
+    editDisabledReason: list.isConnected ? loadingReason(deck) : t('Decks.grid.disconnected'),
     onShare: sharingSupported ? () => startShare({ deckIds: [deck.id] }) : undefined,
     onTogglePublic: sharingSupported ? () => visibility.toggle({ deckId: deck.id }, deck.visibility) : undefined,
     onMove: canMove ? () => setDialog({ kind: 'move', deck }) : undefined,
@@ -551,7 +567,7 @@ function Decks() {
         />
       )}
 
-      {dialog?.kind === 'edit' && list.documents.has(dialog.deck.id) && (
+      {dialog?.kind === 'edit' && isShown(dialog) && (
         dialog.edit === 'playmat' ? (
           <DeckStoragePlaymatDialog
             key={`playmat:${dialog.deck.id}`}
@@ -572,7 +588,7 @@ function Decks() {
         )
       )}
 
-      {dialog?.kind === 'history' && list.documents.has(dialog.deck.id) && (
+      {dialog?.kind === 'history' && isShown(dialog) && (
         <DeckHistoryDialog
           key={dialog.deck.id}
           deck={dialog.deck}

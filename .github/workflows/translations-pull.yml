@@ -10,7 +10,7 @@ permissions:
 jobs:
   translations:
     # Do not run the scheduled workflow on forks
-    if: github.event_name != 'schedule' || github.repository_owner == 'Cockatrice'
+    if: github.event_name != 'schedule' || github.repository_owner == 'Autotrice'
 
     name: Pull languages
     runs-on: ubuntu-latest
@@ -48,7 +48,7 @@ jobs:
             *After merging, all new languages and translations are available in the next build.*
 
             [1]: https://explore.transifex.com/cockatrice/cockatrice/
-            [2]: https://github.com/Cockatrice/Webatrice/actions/workflows/translations-pull.yml?query=branch%3Amaster
+            [2]: https://github.com/Autotrice/autotrice-web/actions/workflows/translations-pull.yml
           labels: |
             CI
             Translation
