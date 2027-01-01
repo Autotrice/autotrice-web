@@ -2,7 +2,7 @@ import { useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Ban, ChevronDown, CircleAlert, Crown } from 'lucide-react';
 
-import { isContextMenuKey, ManaSymbols, type MenuAnchor } from '@app/components';
+import { FOIL_FINISH_KEYS, FoilBadge, isContextMenuKey, ManaSymbols, type MenuAnchor } from '@app/components';
 import type { DeckCategory } from '@app/types';
 
 import type { DeckRowDensity } from '../../deckEditorLayout';
@@ -58,7 +58,7 @@ export function DeckCardRow({
   const illegal = legality?.status === 'illegal' ? legality : undefined;
   const illegalText = illegal && t(`DeckLegality.reason.${illegal.reason}`, { max: illegal.max });
   const unknownText = !readOnly && card.lookupSource === 'unknown' ? t('DeckEditor.row.unknown') : '';
-  const description = [unknownText, illegalText].filter(Boolean).join(' ');
+  const description = [card.foil && t(FOIL_FINISH_KEYS[card.foil]), unknownText, illegalText].filter(Boolean).join(' ');
 
   const openMenu = (trigger: HTMLElement, anchor: MenuAnchor) => {
     menuTriggerRef.current = trigger;
@@ -131,6 +131,7 @@ export function DeckCardRow({
         >
           {card.name}
         </button>
+        {card.foil && <FoilBadge finish={card.foil} />}
         {card.isCommander && (
           <Crown size={12} className="shrink-0 text-warning" role="img" aria-label={t('DeckEditor.row.commander')} />
         )}

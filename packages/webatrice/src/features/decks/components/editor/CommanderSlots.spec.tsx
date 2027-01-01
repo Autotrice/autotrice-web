@@ -48,6 +48,12 @@ describe('CommanderSlots', () => {
     expect(await screen.findByRole('button', { name: /CommanderSlots.addSecond/ })).toBeInTheDocument();
   });
 
+  it('marks a foil commander', () => {
+    setup([{ ...twoCommanders[0], foil: 'surge' }, twoCommanders[1]]);
+    const mark = screen.getByRole('img', { name: 'Foil.finish.surge' });
+    expect(mark.closest('li')).toHaveTextContent('Atraxa');
+  });
+
   it('returns focus to the opener when the picker is cancelled', () => {
     setup();
     const swap = screen.getByRole('button', { name: 'CommanderSlots.swapNamed' });

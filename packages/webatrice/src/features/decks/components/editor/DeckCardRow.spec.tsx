@@ -37,6 +37,19 @@ describe('DeckCardRow', () => {
     expect(props.onSelect).toHaveBeenCalledTimes(2);
   });
 
+  it('marks a foil row with its finish', () => {
+    renderRow({ card: { ...bolt, foil: 'etched' } });
+    const row = screen.getByRole('row');
+    expect(within(row).getByRole('img', { name: 'Foil.finish.etched' })).toBeInTheDocument();
+    expect(row).toHaveAttribute('aria-description', 'Foil.finish.etched');
+  });
+
+  it('leaves a row that is not foil unmarked', () => {
+    renderRow();
+    expect(screen.queryByRole('img', { name: /Foil/ })).toBeNull();
+    expect(screen.getByRole('row')).not.toHaveAttribute('aria-description');
+  });
+
   it('previews itself while the pointer is over it', () => {
     const onPreview = vi.fn();
     const props = renderRow({ onPreview });

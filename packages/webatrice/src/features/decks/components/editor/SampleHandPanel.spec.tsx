@@ -43,6 +43,17 @@ describe('SampleHandPanel', () => {
     expect(screen.queryByAltText('Bolt')).toBeNull();
   });
 
+  it('draws the finish of a foil card, and marks it when images are off', () => {
+    const foil = card('Bolt', 1, { imageUri: 'https://img/bolt.jpg', foil: 'galaxy' });
+    const { unmount } = render(<SampleHandPanel cards={[foil]} showImages />);
+    fireEvent.click(screen.getByRole('button', { name: 'SampleHand.title' }));
+    expect(document.querySelector('.foil-layer')).toHaveAttribute('data-foil', 'galaxy');
+    unmount();
+    render(<SampleHandPanel cards={[foil]} showImages={false} />);
+    fireEvent.click(screen.getByRole('button', { name: 'SampleHand.title' }));
+    expect(screen.getByRole('img', { name: 'Foil.finish.galaxy' })).toBeInTheDocument();
+  });
+
   it('is collapsed until opened, then shows a 7-card hand from the main deck', () => {
     render(<SampleHandPanel cards={deck} showImages />);
     expect(screen.queryByRole('list')).toBeNull();

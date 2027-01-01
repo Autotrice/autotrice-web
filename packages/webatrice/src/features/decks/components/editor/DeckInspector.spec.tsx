@@ -127,6 +127,7 @@ describe('DeckInspector', () => {
   it('lays the row\'s foil finish over the selected card\'s image', () => {
     renderInspector({ deckCards: [{ ...bolt, foil: 'surge' }, sideBolt] });
     expect(document.querySelector('.foil-layer')).toHaveAttribute('data-foil', 'surge');
+    expect(screen.getByRole('img', { name: 'Foil.finish.surge' })).toBeInTheDocument();
   });
 
   it('shows no foil control for a card not in the deck yet', () => {

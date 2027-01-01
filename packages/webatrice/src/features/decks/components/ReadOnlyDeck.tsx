@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Download, Lock, X } from 'lucide-react';
 
+import { FoilBadge } from '@app/components';
 import type { DeckCategory, ParsedDeck } from '@app/types';
 
 import { formatDisplayLabel } from '../deckSummary';
@@ -64,9 +65,10 @@ export function ReadOnlyDeck({ deck, onImport, onClose }: ReadOnlyDeckProps) {
               </h3>
               <ul className="text-sm text-text-primary space-y-0.5">
                 {cards.map((card, i) => (
-                  <li key={`${card.name}-${i}`} className="flex gap-2">
+                  <li key={`${card.name}-${i}`} className="flex items-center gap-2">
                     <span className="tabular-nums text-text-muted w-6 text-right">{card.quantity}</span>
                     <span className="truncate">{card.name}</span>
+                    {card.foil && <FoilBadge finish={card.foil} />}
                   </li>
                 ))}
               </ul>

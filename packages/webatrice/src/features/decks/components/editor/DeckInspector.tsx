@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Archive, ImageOff, Info, Layers, Minus, PackageOpen, Plus, Trash2 } from 'lucide-react';
 
-import { Button, FoilLayer, ManaSymbols, SectionLabel } from '@app/components';
+import { Button, FoilBadge, FoilLayer, ManaSymbols, SectionLabel } from '@app/components';
 import type { DeckCategory, FoilFinish } from '@app/types';
 
 import { useDeckCardImageUrls } from '../../hooks/useDeckCardImageUrls';
@@ -143,7 +143,10 @@ function CardSummary({ card, prices, children }: { card: DeckCard; prices: Price
       </div>
       <div className="flex min-w-0 flex-col gap-1">
         <div className="flex items-start justify-between gap-2">
-          <span className="min-w-0 text-[15px] font-semibold leading-snug text-text-primary">{card.name}</span>
+          <span className="min-w-0 text-[15px] font-semibold leading-snug text-text-primary">
+            {card.name}
+            {card.foil && <FoilBadge finish={card.foil} className="ml-1.5 align-middle" />}
+          </span>
           {card.manaCost && <ManaSymbols cost={card.manaCost} size={14} className="mt-0.5 shrink-0" />}
         </div>
         {card.typeLine && <span className="text-[12px] leading-snug text-text-secondary">{card.typeLine}</span>}
