@@ -4,7 +4,7 @@ import { Event_GameJoined, ServerInfo_Game, ServerInfo_GameSchema } from '@autot
 import { cloneWith } from '../../common';
 import { Enriched } from '../../types';
 import { GamesState } from './game.interfaces';
-import { dropGameReveals, pushEventMessage } from './game.reducer.helpers';
+import { dropGameReveals, openReveals, pushEventMessage, setOpenReveals } from './game.reducer.helpers';
 import { EVENT_PLAYER_ID_SYSTEM, formatGameClosed, formatReplayStarted } from './messageLog';
 
 const initialState: GamesState = { games: {}, pings: {} };
@@ -75,6 +75,24 @@ function clearExpiredRewind(game: Enriched.GameEntry, now: number): void {
   }
 }
 
+// A lent zone lists live cards with write access; it may be stale or revoked after time away, so a resuming join
+// drops it and clears its cached view (read-only reveals hold their own snapshot copy and stay open).
+function dropLentGameReveals(state: GamesState, game: Enriched.GameEntry, gameId: number): void {
+  const open = openReveals(state);
+  const dropped = open.filter((reveal) => reveal.gameId === gameId && reveal.grantWriteAccess);
+  if (dropped.length === 0) {
+    return;
+  }
+  setOpenReveals(state, open.filter((reveal) => reveal.gameId !== gameId || !reveal.grantWriteAccess));
+  for (const { sourceOwnerId, zoneName } of dropped) {
+    const zone = game.players[sourceOwnerId]?.zones[zoneName];
+    if (zone) {
+      delete zone.revealedCards;
+      delete zone.revealedIsReversed;
+    }
+  }
+}
+
 export const lifecycleReducers = {
   clearStore: ((state) => retainReplayGames(state)) as CaseReducer<GamesState>,
 
@@ -103,6 +121,7 @@ export const lifecycleReducers = {
         delete existing[key];
       }
       clearExpiredRewind(existing, timeReceived);
+      dropLentGameReveals(state, existing, gameInfo.gameId);
       return;
     }
     dropGameReveals(state, gameInfo.gameId);

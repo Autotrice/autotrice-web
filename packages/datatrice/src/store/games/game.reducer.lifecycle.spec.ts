@@ -311,6 +311,66 @@ describe('the reveal window goes with its game', () => {
     const resumed = gamesReducer(withReveal(1), Actions.gameJoined({ data: joinEvent({ gameInfo, resuming: true }) }));
     expect(resumed.incomingReveal).toMatchObject({ gameId: 1 });
   });
+
+  it('a resuming join drops lent-zone reveals for that game and clears their live view, keeping read-only and other-game reveals', () => {
+    const lent = (gameId: number, sourceOwnerId: number, zoneName = 'deck') => ({
+      gameId, sourceOwnerId, zoneName, cards: [makeCard({ id: 0, name: 'Island' })], grantWriteAccess: true,
+    });
+    const readOnly = (gameId: number, sourceOwnerId: number, zoneName = 'hand') => ({
+      gameId, sourceOwnerId, zoneName, cards: [makeCard({ id: 1, name: 'Shock' })], grantWriteAccess: false,
+    });
+    const state = makeState({
+      games: {
+        1: makeGameEntry({
+          started: true,
+          players: {
+            2: makePlayerEntry({
+              zones: {
+                deck: {
+                  ...makeZoneEntry({ name: 'deck', cardCount: 1 }),
+                  revealedCards: [makeCard({ id: 0, name: 'Island' })],
+                  revealedIsReversed: true,
+                },
+                hand: {
+                  ...makeZoneEntry({ name: 'hand', cardCount: 1 }),
+                  revealedCards: [makeCard({ id: 1, name: 'Shock' })],
+                },
+              },
+            }),
+            3: makePlayerEntry({
+              zones: {
+                grave: {
+                  ...makeZoneEntry({ name: 'grave', cardCount: 1 }),
+                  revealedCards: [makeCard({ id: 2, name: 'Bolt' })],
+                },
+              },
+            }),
+          },
+        }),
+        2: makeGameEntry({ started: true }),
+      },
+      incomingReveal: lent(1, 2, 'deck'),
+      waitingReveals: [readOnly(1, 2, 'hand'), lent(1, 3, 'grave'), lent(2, 2, 'deck')],
+    });
+
+    const resumed = gamesReducer(state, Actions.gameJoined({ data: joinEvent({ gameInfo, resuming: true }) }));
+
+    expect(resumed.incomingReveal).toEqual(readOnly(1, 2, 'hand'));
+    expect(resumed.waitingReveals).toEqual([lent(2, 2, 'deck')]);
+    expect(resumed.games[1].players[2].zones.deck.revealedCards).toBeUndefined();
+    expect(resumed.games[1].players[2].zones.deck.revealedIsReversed).toBeUndefined();
+    expect(resumed.games[1].players[3].zones.grave.revealedCards).toBeUndefined();
+    expect(resumed.games[1].players[2].zones.hand.revealedCards).toEqual([makeCard({ id: 1, name: 'Shock' })]);
+
+    // If the only open reveal is a lent reveal for the resumed game, incomingReveal clears to null.
+    const onlyLent = makeState({
+      games: { 1: makeGameEntry({ started: true }) },
+      incomingReveal: lent(1, 2, 'deck'),
+    });
+    const cleared = gamesReducer(onlyLent, Actions.gameJoined({ data: joinEvent({ gameInfo, resuming: true }) }));
+    expect(cleared.incomingReveal).toBeNull();
+    expect(cleared.waitingReveals).toBeUndefined();
+  });
 });
 
 describe('replay lifecycle', () => {
