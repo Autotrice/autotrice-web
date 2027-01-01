@@ -9,6 +9,7 @@ type HandCard = { id: string; name: string; scryfallId: string };
 
 export function useIncomingReveal() {
   const reveal = useAppSelector(games.Selectors.getIncomingReveal);
+  const waiting = useAppSelector(games.Selectors.getWaitingReveals);
   const dispatch = useAppDispatch();
   const gameReadOnly = useGameActionsLocked(reveal?.gameId);
   const readOnly = gameReadOnly || !reveal?.grantWriteAccess;
@@ -46,16 +47,21 @@ export function useIncomingReveal() {
     !isSpectator &&
     reveal.sourceOwnerId !== localPlayerId;
 
-  const close = useCallback(() => {
-    if (reveal) {
-      dispatch(games.Actions.zoneViewCleared({
-        gameId: reveal.gameId,
-        playerId: reveal.sourceOwnerId,
-        zoneName: reveal.zoneName,
-      }));
+  const dismiss = useCallback((all: boolean) => {
+    const closed = reveal ? [reveal, ...(all ? waiting : [])] : [];
+    const stillOpen = all ? [] : waiting;
+    for (const { gameId, sourceOwnerId, zoneName } of closed) {
+      // A lent zone that still waits lists the live view.
+      const isLentOpen = stillOpen.some((other) => other.grantWriteAccess && other.gameId === gameId
+        && other.sourceOwnerId === sourceOwnerId && other.zoneName === zoneName);
+      if (!isLentOpen) {
+        dispatch(games.Actions.zoneViewCleared({ gameId, playerId: sourceOwnerId, zoneName }));
+      }
     }
-    dispatch(games.Actions.incomingRevealDismissed());
-  }, [dispatch, reveal]);
+    dispatch(games.Actions.incomingRevealDismissed({ all }));
+  }, [dispatch, reveal, waiting]);
+  const close = useCallback(() => dismiss(false), [dismiss]);
+  const closeAll = useCallback(() => dismiss(true), [dismiss]);
 
-  return { reveal, sourceName, cards, keepsCopy, localPlayerId, canDragLent, readOnly, close };
+  return { reveal, waitingCount: waiting.length, closeAll, sourceName, cards, keepsCopy, localPlayerId, canDragLent, readOnly, close };
 }

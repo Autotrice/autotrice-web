@@ -12,8 +12,8 @@ export interface GameCommandFailedPayload {
 /** A pending "someone revealed their zone to us" notification. Set when
  *  Event_RevealCards arrives with a non-empty `cards[]` (i.e. WE are on the
  *  receiving side of the reveal). Cleared when the user dismisses the
- *  IncomingRevealDialog. Only one at a time — a fresh reveal replaces
- *  any pending one so the UI never stacks multiple modals. */
+ *  IncomingRevealDialog. The dialog shows one at a time; later ones wait
+ *  in `waitingReveals`. */
 export interface IncomingReveal {
   gameId: number;
   /** Player id of whoever revealed the zone (the source, not the target). */
@@ -34,4 +34,6 @@ export interface GamesState {
    *  don't have to be updated. `getIncomingReveal` selector treats
    *  undefined and null the same (no reveal). */
   incomingReveal?: IncomingReveal | null;
+  /** Reveals that arrived while `incomingReveal` was still open, oldest first. Absent when none wait. */
+  waitingReveals?: IncomingReveal[];
 }

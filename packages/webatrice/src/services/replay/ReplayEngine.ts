@@ -207,7 +207,11 @@ export class ReplayEngine {
     ) {
       const skipRevealWindow = mode === 'rewind' ||
         (mode === 'forward' && this.currentProcessedTime - this.timeline[this.currentEvent] > BIG_SKIP_MS);
-      this.sink.apply(this.containers[this.currentEvent], { skipRevealWindow });
+      this.sink.apply(this.containers[this.currentEvent], {
+        skipRevealWindow,
+        // Faster than anyone closes them: only the newest reveal stays open.
+        ...((mode === 'forward' || this.timeScaleFactor > 1) && { replaceReveals: true }),
+      });
       ++this.currentEvent;
     }
     if (this.currentEvent === this.timeline.length) {

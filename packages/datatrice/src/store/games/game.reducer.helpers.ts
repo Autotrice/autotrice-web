@@ -22,7 +22,7 @@ import {
   ServerInfo_ResolveHistoryEntry_Kind,
 } from '@autotrice/sockatrice/generated';
 import type { CaseReducer, PayloadAction } from '@reduxjs/toolkit';
-import type { GamesState } from './game.interfaces';
+import type { GamesState, IncomingReveal } from './game.interfaces';
 import { cloneWith } from '../../common';
 import type { LogDescriptor, LogEntry } from '../../types/gameLog';
 
@@ -58,6 +58,36 @@ export function invalidateSagaSacrifices(
     return;
   }
   game.sagaSacrifices = game.sagaSacrifices.filter((offer) => offer.cardId !== cardId);
+}
+
+export function openReveals(state: GamesState): IncomingReveal[] {
+  return state.incomingReveal ? [state.incomingReveal, ...(state.waitingReveals ?? [])] : [];
+}
+
+/** The first one is the reveal on screen; the others wait behind it. */
+export function setOpenReveals(state: GamesState, [shown, ...waiting]: IncomingReveal[]): void {
+  state.incomingReveal = shown ?? null;
+  if (waiting.length > 0) {
+    state.waitingReveals = waiting;
+  } else {
+    delete state.waitingReveals;
+  }
+}
+
+/** The reveal window keeps its own cards, so they have to go with their game or they would open over the next one. */
+export function dropGameReveals(state: GamesState, gameId: number): void {
+  const open = openReveals(state);
+  const kept = open.filter((reveal) => reveal.gameId !== gameId);
+  if (kept.length < open.length) {
+    setOpenReveals(state, kept);
+  }
+}
+
+export function isSameRevealZone(
+  a: Pick<IncomingReveal, 'gameId' | 'sourceOwnerId' | 'zoneName'>,
+  b: Pick<IncomingReveal, 'gameId' | 'sourceOwnerId' | 'zoneName'>,
+): boolean {
+  return a.gameId === b.gameId && a.sourceOwnerId === b.sourceOwnerId && a.zoneName === b.zoneName;
 }
 
 /** Plain copies of the server's stack entries. An unset resolver_player_id reads as -1 (or is missing). */

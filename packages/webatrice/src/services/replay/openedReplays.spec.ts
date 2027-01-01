@@ -69,8 +69,12 @@ describe('openedReplays', () => {
 
     engine.seek(20000);
 
-    expect(target.replayGameEventContainer).toHaveBeenNthCalledWith(1, containers[0], gameId, { skipRevealWindow: true });
-    expect(target.replayGameEventContainer).toHaveBeenNthCalledWith(2, containers[1], gameId, { skipRevealWindow: false });
+    expect(target.replayGameEventContainer).toHaveBeenNthCalledWith(1, containers[0], gameId, {
+      skipRevealWindow: true, replaceReveals: true,
+    });
+    expect(target.replayGameEventContainer).toHaveBeenNthCalledWith(2, containers[1], gameId, {
+      skipRevealWindow: false, replaceReveals: true,
+    });
   });
 
   it('notifies subscribers with a new snapshot on open and close only', () => {

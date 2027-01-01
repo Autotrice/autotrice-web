@@ -184,7 +184,9 @@ describe('replay games and incoming reveals', () => {
   }
 
   it.each([undefined, {}, { skipRevealWindow: false }])('shows a replay reveal with options %j', (options) => {
-    expect(revealInto(true, options).incomingReveal).toEqual(playbackReveal);
+    const state = revealInto(true, options);
+    expect(state.incomingReveal).toEqual(liveReveal);
+    expect(state.waitingReveals).toEqual([playbackReveal]);
   });
 
   it.each([
@@ -195,11 +197,23 @@ describe('replay games and incoming reveals', () => {
   });
 
   it('skips the replay reveal window when requested and preserves the live dialog', () => {
-    expect(revealInto(true, { skipRevealWindow: true }).incomingReveal).toEqual(liveReveal);
+    const state = revealInto(true, { skipRevealWindow: true });
+    expect(state.incomingReveal).toEqual(liveReveal);
+    expect(state.waitingReveals).toBeUndefined();
+  });
+
+  it('replaceReveals drops the open reveals of the replay only', () => {
+    const open = { ...playbackReveal, zoneName: 'deck' };
+    expect(revealInto(true, { replaceReveals: true }, open)).toMatchObject({ incomingReveal: playbackReveal });
+    expect(revealInto(true, { replaceReveals: true }, open).waitingReveals).toBeUndefined();
+
+    const withLive = revealInto(true, { replaceReveals: true });
+    expect(withLive.incomingReveal).toEqual(liveReveal);
+    expect(withLive.waitingReveals).toEqual([playbackReveal]);
   });
 
   it.each([undefined, { skipRevealWindow: true }])('keeps live reveal windows unchanged with options %j', (options) => {
-    expect(revealInto(false, options).incomingReveal).toEqual(playbackReveal);
+    expect(revealInto(false, options).waitingReveals).toEqual([playbackReveal]);
   });
 
   it.each([false, true])('keeps reveal logging and zone seeding when skipRevealWindow=%s', (skipRevealWindow) => {

@@ -26,9 +26,13 @@ import {
   buildTokenCard,
   cardAttachFields,
   cardAttrFields,
+  dropGameReveals,
   invalidateCommanderReturns,
+  isSameRevealZone,
   mergeCardCounter,
+  openReveals,
   pushEventMessage,
+  setOpenReveals,
   stepRunner,
 } from './game.reducer.helpers';
 import {
@@ -113,6 +117,36 @@ function deckPositionToRevealIndex(
     return -1;
   }
   return idx;
+}
+
+/** How many read-only reveals of one game wait behind the open one. */
+export const MAX_WAITING_REVEALS = 20;
+
+// Drop the faces a closed reveal inserted into the source's hidden zone
+// (cardsRevealed). The source owner already knows their own deck, so only prune
+// for other players. Keep ids still referenced by an open zone view, the
+// persistent top reveal or a reveal of the same zone that is still open.
+function forgetRevealedFaces(state: GamesState, reveal: IncomingReveal): void {
+  const game = state.games[reveal.gameId];
+  const zone = game?.players[reveal.sourceOwnerId]?.zones[reveal.zoneName];
+  if (!game || !zone || reveal.sourceOwnerId === game.localPlayerId) {
+    return;
+  }
+  const stillOpen = openReveals(state).filter((other) => isSameRevealZone(other, reveal));
+  const keep = new Set([...(zone.revealedCards ?? []), ...stillOpen.flatMap((other) => other.cards)].map((card) => card.id));
+  if (zone.topRevealedCard) {
+    keep.add(zone.topRevealedCard.id);
+  }
+  for (const card of reveal.cards) {
+    if (keep.has(card.id) || !zone.byId[card.id]) {
+      continue;
+    }
+    delete zone.byId[card.id];
+    const index = zone.order.indexOf(card.id);
+    if (index >= 0) {
+      zone.order.splice(index, 1);
+    }
+  }
 }
 
 export const cardReducers = {
@@ -403,38 +437,37 @@ export const cardReducers = {
   // Set the transient "someone revealed their zone to us" notification.
   // Dispatched by the cardsRevealed listener when Event_RevealCards
   // arrives with a populated `cards[]` — the UI mounts an
-  // IncomingRevealDialog against this state. Only one reveal at a time;
-  // a fresh one replaces any pending unread reveal.
+  // IncomingRevealDialog against this state. A reveal that arrives while one is
+  // open waits its turn, so the player can read every one of them.
   incomingRevealShown: ((state, action) => {
-    state.incomingReveal = action.payload;
+    const reveal = action.payload;
+    const open = openReveals(state);
+    // A lent zone's window lists the live zone, so lending it again is the same window.
+    const lentBefore = reveal.grantWriteAccess
+      ? open.findIndex((other) => other.grantWriteAccess && isSameRevealZone(other, reveal))
+      : -1;
+    if (lentBefore >= 0) {
+      setOpenReveals(state, open.map((other, i) => (i === lentBefore ? reveal : other)));
+      return;
+    }
+    // Nobody may be there to close them. The one on screen and lent zones stay; the log still names the rest.
+    const waiting = open.slice(1).filter((other) => other.gameId === reveal.gameId && !other.grantWriteAccess);
+    const dropped = waiting.length >= MAX_WAITING_REVEALS ? waiting[0] : undefined;
+    setOpenReveals(state, [...open.filter((other) => other !== dropped), reveal]);
+    if (dropped) {
+      forgetRevealedFaces(state, dropped);
+    }
   }) as CaseReducer<GamesState, PayloadAction<IncomingReveal>>,
 
-  // Clear the incoming-reveal notification (dialog closed) and drop the faces
-  // it inserted into the source's hidden zone (cardsRevealed). The source owner
-  // already knows their own deck, so only prune for other players. Keep ids
-  // still referenced by an open zone view or the persistent top reveal.
-  incomingRevealDismissed: ((state) => {
-    const reveal = state.incomingReveal;
-    const game = reveal ? state.games[reveal.gameId] : undefined;
-    const zone = reveal ? game?.players[reveal.sourceOwnerId]?.zones[reveal.zoneName] : undefined;
-    if (reveal && game && zone && reveal.sourceOwnerId !== game.localPlayerId) {
-      const keep = new Set<number>((zone.revealedCards ?? []).map((card) => card.id));
-      if (zone.topRevealedCard) {
-        keep.add(zone.topRevealedCard.id);
-      }
-      for (const card of reveal.cards) {
-        if (keep.has(card.id) || !zone.byId[card.id]) {
-          continue;
-        }
-        delete zone.byId[card.id];
-        const index = zone.order.indexOf(card.id);
-        if (index >= 0) {
-          zone.order.splice(index, 1);
-        }
-      }
+  // Close the reveal on screen, which brings up the next one, or close them all.
+  incomingRevealDismissed: ((state, action) => {
+    const open = openReveals(state);
+    const closed = action.payload?.all ? open : open.slice(0, 1);
+    setOpenReveals(state, open.slice(closed.length));
+    for (const reveal of closed) {
+      forgetRevealedFaces(state, reveal);
     }
-    state.incomingReveal = null;
-  }) as CaseReducer<GamesState, PayloadAction<void>>,
+  }) as CaseReducer<GamesState, PayloadAction<{ all: boolean } | undefined>>,
 };
 
 type CardsDrawnPayload = { gameId: number; playerId: number; data: Event_DrawCards; isMulligan?: boolean } & EventTime;
@@ -813,9 +846,17 @@ function applyCardsRevealed(state: GamesState, payload: CardsRevealedPayload): v
   // source zone. isReversed=false: Event_RevealCards carries no direction and reveals are always
   // top-first (server_abstract_player.cpp:1532).
   const run = stepRunner(state, 'games/cardsRevealed');
-  run(cardReducers.zoneViewRevealed, { gameId, playerId, zoneName, cards, isReversed: false });
+  // A lent zone that is still open lists this view, so a read-only reveal must not overwrite it.
+  const isLentOpen = openReveals(state).some((reveal) =>
+    reveal.grantWriteAccess && isSameRevealZone(reveal, { gameId, sourceOwnerId: playerId, zoneName }));
+  if (data.grantWriteAccess || !isLentOpen) {
+    run(cardReducers.zoneViewRevealed, { gameId, playerId, zoneName, cards, isReversed: false });
+  }
   if (game.replay && replayOptions?.skipRevealWindow) {
     return;
+  }
+  if (game.replay && replayOptions?.replaceReveals) {
+    dropGameReveals(state, gameId);
   }
   run(cardReducers.incomingRevealShown, {
     gameId,

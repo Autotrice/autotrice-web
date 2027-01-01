@@ -153,7 +153,7 @@ describe('IncomingRevealDialog', () => {
     expect(selectionCount()).toBeNull();
   });
 
-  it('tallies revealed live P/T and removes the selection when a new reveal replaces it', async () => {
+  it('tallies revealed live P/T and keeps the selection when a new reveal arrives, until this one is closed', async () => {
     const { result } = renderHook(() => useTallyType());
     const { store } = renderReveal();
     try {
@@ -165,6 +165,8 @@ describe('IncomingRevealDialog', () => {
       act(() => store.dispatch(games.Actions.incomingRevealShown({
         gameId: 1, sourceOwnerId: 2, zoneName: ZoneName.DECK, cards: REVEALED, grantWriteAccess: false,
       })));
+      expect(selectionCount()).toBe('2');
+      fireEvent.click(within(popup()).getAllByRole('button', { name: 'Common.action.close' })[0]);
       expect(screen.queryByRole('status', { name: 'Tally' })).not.toBeInTheDocument();
       expect(selectionCount()).toBeNull();
     } finally {
@@ -312,6 +314,8 @@ describe('IncomingRevealDialog', () => {
           grantWriteAccess: false,
         }));
       });
+      expect(within(popup()).queryByTitle('Island')).not.toBeInTheDocument();
+      fireEvent.click(within(popup()).getAllByRole('button', { name: 'Common.action.close' })[0]);
 
       expect(within(popup()).getByTitle('Island')).toBeInTheDocument();
     });
@@ -396,6 +400,61 @@ describe('IncomingRevealDialog', () => {
       expect(shown()).toEqual(['Plains']);
     });
 
+    /** An explore reveals the top card and puts it into the hand. */
+    const exploreTwice = ({ reveal, move }: ReturnType<typeof setup>) => act(() => {
+      for (const card of LANDS) {
+        reveal([card]);
+        move({ startZone: ZoneName.DECK, targetZone: ZoneName.HAND, position: 0, cardId: -1, newCardId: -1 });
+      }
+    });
+
+    it('two reveals of one resolution can both be read, in order', () => {
+      exploreTwice(setup());
+      expect(shown()).toEqual(['Plains']);
+      expect(within(popup()).getByText('1 more reveal is waiting')).toBeInTheDocument();
+      expect(within(popup()).getByRole('status')).toHaveTextContent('P2 reveals their library. 1 more reveal is waiting');
+
+      fireEvent.click(within(popup()).getAllByRole('button', { name: 'Common.action.close' })[0]);
+      expect(shown()).toEqual(['Swamp']);
+      expect(within(popup()).getByRole('status')).toHaveTextContent(/^P2 reveals their library$/);
+      expect(within(popup()).queryByRole('button', { name: 'Close all' })).not.toBeInTheDocument();
+
+      fireEvent.click(within(popup()).getAllByRole('button', { name: 'Common.action.close' })[0]);
+      expect(screen.queryByRole('heading', { name: TITLE })).not.toBeInTheDocument();
+    });
+
+    it('Close all closes every reveal at once', () => {
+      const game = setup();
+      exploreTwice(game);
+      fireEvent.click(within(popup()).getByRole('button', { name: 'Close all' }));
+      expect(screen.queryByRole('heading', { name: TITLE })).not.toBeInTheDocument();
+      expect(game.store.getState().games.incomingReveal).toBeNull();
+      expect(game.deck().revealedCards).toBeUndefined();
+    });
+
+    it('Escape closes one reveal, a held key no more, and the focus stays in the window', () => {
+      exploreTwice(setup());
+      within(popup()).getByRole('button', { name: 'Close all' }).focus();
+
+      fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+      fireEvent.keyDown(document.activeElement!, { key: 'Escape', repeat: true });
+
+      expect(shown()).toEqual(['Swamp']);
+      expect(popup()).toContainElement(document.activeElement as HTMLElement);
+    });
+
+    it('a lent library that waits keeps its live cards when the reveal before it is closed', () => {
+      const { reveal } = setup();
+      act(() => {
+        reveal([LANDS[0]]);
+        reveal(LANDS, true);
+      });
+      fireEvent.click(within(popup()).getAllByRole('button', { name: 'Common.action.close' })[0]);
+      expect(within(popup()).getByText(/write access granted/)).toBeInTheDocument();
+      expect(within(popup()).getByTitle('Plains')).toBeInTheDocument();
+      expect(within(popup()).getByTitle('Swamp')).toBeInTheDocument();
+    });
+
     it('a second reveal shows its own cards only', () => {
       const { cultivate, reveal, shuffle } = setup();
       cultivate();
@@ -403,6 +462,8 @@ describe('IncomingRevealDialog', () => {
         reveal([makeCard({ id: 12, name: 'Island' })]);
         shuffle();
       });
+      expect(shown()).toEqual(['Plains', 'Swamp']);
+      fireEvent.click(within(popup()).getAllByRole('button', { name: 'Common.action.close' })[0]);
       expect(shown()).toEqual(['Island']);
     });
 
@@ -515,7 +576,7 @@ describe('IncomingRevealDialog', () => {
       expect(popup().style.height).toBe('300px');
     });
 
-    it('opens again, at its opening size and centred, when another reveal arrives', () => {
+    it('opens again, at its opening size and centred, when the next reveal comes up', () => {
       vi.useFakeTimers();
       try {
         const { store } = renderReveal();
@@ -540,6 +601,8 @@ describe('IncomingRevealDialog', () => {
             gameId: 1, sourceOwnerId: 2, zoneName: ZoneName.HAND, cards: hand, grantWriteAccess: false,
           }));
         });
+        expect(popup().style.left).toBe('200px');
+        fireEvent.click(within(popup()).getAllByRole('button', { name: 'Common.action.close' })[0]);
 
         expect(screen.getByRole('heading', { name: 'P2 reveals their hand' })).toBeInTheDocument();
         expect(popup().style.width).toBe('560px');

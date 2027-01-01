@@ -332,7 +332,7 @@ describe('ReplayEngine reveal windows', () => {
     engine.play();
     vi.advanceTimersByTime(50);
 
-    expect(apply.mock.calls).toEqual(containers.map((container) => [container, { skipRevealWindow: false }]));
+    expect(apply.mock.calls).toEqual(containers.map((container) => [container, { skipRevealWindow: false, replaceReveals: true }]));
   });
 
   it('shows reveals during a small forward seek', () => {
@@ -341,7 +341,9 @@ describe('ReplayEngine reveal windows', () => {
     const apply = vi.spyOn(sink, 'apply');
     engine.seek(2000);
 
-    expect(apply.mock.calls).toEqual(containers.slice(0, 2).map((container) => [container, { skipRevealWindow: false }]));
+    expect(apply.mock.calls).toEqual(
+      containers.slice(0, 2).map((container) => [container, { skipRevealWindow: false, replaceReveals: true }]),
+    );
   });
 
   it('skips only events strictly more than ten seconds before a forward seek target', () => {
@@ -351,11 +353,11 @@ describe('ReplayEngine reveal windows', () => {
     engine.seek(20000);
 
     expect(apply.mock.calls).toEqual([
-      [containers[0], { skipRevealWindow: true }],
-      [containers[1], { skipRevealWindow: true }],
-      [containers[2], { skipRevealWindow: false }],
-      [containers[3], { skipRevealWindow: false }],
-      [containers[4], { skipRevealWindow: false }],
+      [containers[0], { skipRevealWindow: true, replaceReveals: true }],
+      [containers[1], { skipRevealWindow: true, replaceReveals: true }],
+      [containers[2], { skipRevealWindow: false, replaceReveals: true }],
+      [containers[3], { skipRevealWindow: false, replaceReveals: true }],
+      [containers[4], { skipRevealWindow: false, replaceReveals: true }],
     ]);
   });
 
