@@ -12,7 +12,7 @@ import {
 } from '@autotrice/sockatrice/generated';
 import { WebsocketTypes } from '@autotrice/sockatrice/types';
 import userEvent from '@testing-library/user-event';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 
 import { ShortcutProvider } from '@app/feature-widgets/shortcuts';
 
@@ -405,20 +405,35 @@ describe('Decks dialogs waiting for a deck document', () => {
         create(ServerInfo_DeckStorage_TreeItemSchema, {
           id: 3, name: 'Burn', file: create(ServerInfo_DeckStorage_FileSchema, { creationTime: 1 }),
         }),
+        create(ServerInfo_DeckStorage_TreeItemSchema, { name: 'Cube', folder: create(ServerInfo_DeckStorage_FolderSchema, {}) }),
       ],
     }),
   });
   const deckXml = '<?xml version="1.0"?><cockatrice_deck version="1"><deckname>Burn</deckname></cockatrice_deck>';
 
+  function Arrivals() {
+    const navigate = useNavigate();
+    const { pathname } = useLocation();
+    const state: DecksLocationState = { open: 'import' };
+    return (
+      <>
+        <button type="button" onClick={() => navigate('/decks', { state })}>Ask for import</button>
+        <button type="button" onClick={() => navigate('/decks?prereleaseEvent=5&game=9')}>Follow event link</button>
+        <output data-testid="path">{pathname}</output>
+      </>
+    );
+  }
+
   async function renderStorage() {
     const user = userEvent.setup();
     const rendered = renderWithProviders(
-      <ShortcutProvider><Decks /></ShortcutProvider>,
+      <ShortcutProvider><Arrivals /><Decks /></ShortcutProvider>,
       { preloadedState: connectedState, route: '/decks' },
     );
-    act(() => {
+    const listDecks = () => act(() => {
       rendered.store.dispatch(server.Actions.backendDecks({ deckList: storage }));
     });
+    listDecks();
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
@@ -429,22 +444,71 @@ describe('Decks dialogs waiting for a deck document', () => {
     const loadDocument = () => act(() => {
       rendered.store.dispatch(server.Actions.deckDownloaded({ deckId: 3, deck: deckXml }));
     });
-    return { user, openFromMenu, loadDocument };
+    return { user, openFromMenu, loadDocument, listDecks };
   }
 
-  it.each([
-    ['{Control>}o{/Control}', 'ImportDeckDialog.title'],
-    ['{Control>}{Alt>}n{/Alt}{/Control}', 'CreateDeckDialog.title'],
-  ])('lets %s through while History has no document to show', async (keys, title) => {
+  it('disables History until the document has loaded, so it cannot pop up later', async () => {
     const { user, openFromMenu, loadDocument } = await renderStorage();
     await openFromMenu('DeckActionsMenu.history');
-    expect(screen.queryByRole('dialog')).toBeNull();
-
-    await user.keyboard(keys);
-    expect(screen.getByRole('dialog', { name: title })).toBeInTheDocument();
-
     loadDocument();
     expect(screen.queryByRole('dialog', { name: 'Version history', hidden: true })).toBeNull();
+
+    // The menu stayed open on the disabled item; now that the document is here it works.
+    await user.click(screen.getByRole('menuitem', { name: 'DeckActionsMenu.history' }));
+    expect(screen.getByRole('dialog', { name: 'Version history' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['DeckActionsMenu.history', 'Version history'],
+    ['DeckActionsMenu.rename', 'DeckStorageEditDialog.title.rename'],
+  ])('drops the waiting dialog from %s when the folder changes', async (entry, title) => {
+    const { user, openFromMenu, loadDocument, listDecks } = await renderStorage();
+    loadDocument();
+    await openFromMenu(entry);
+    fireEvent.click(screen.getByRole('button', { name: 'Decks.list.refreshLabel', hidden: true }));
+    listDecks();
+
+    await user.click(screen.getByRole('button', { name: /^Cube/ }));
+    loadDocument();
+
+    expect(screen.queryByRole('dialog', { name: title, hidden: true })).toBeNull();
+  });
+
+  it.each([
+    ['DeckActionsMenu.history', 'Version history'],
+    ['DeckActionsMenu.rename', 'DeckStorageEditDialog.title.rename'],
+  ])('keeps the dialog on screen from %s when a link or a navigation arrives', async (entry, title) => {
+    const { openFromMenu, loadDocument } = await renderStorage();
+    loadDocument();
+    await openFromMenu(entry);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ask for import', hidden: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Follow event link', hidden: true }));
+
+    expect(screen.getByRole('dialog', { name: title })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'ImportDeckDialog.title', hidden: true })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'PrereleaseDeckDialog.title', hidden: true })).toBeNull();
+  });
+
+  it('does not send decks back to the lobby of an event link whose kit was never shown', async () => {
+    const { user } = await renderStorage();
+    await user.keyboard('{Control>}{Alt>}n{/Alt}{/Control}');
+    fireEvent.click(screen.getByRole('button', { name: 'Follow event link', hidden: true }));
+    await user.keyboard('{Escape}');
+
+    await user.click(screen.getByRole('button', { name: 'DeckTile.open' }));
+
+    expect(screen.getByTestId('path')).toHaveTextContent('/deck/3');
+  });
+
+  it('sends decks back to the lobby once the event kit has been shown', async () => {
+    await renderStorage();
+    fireEvent.click(screen.getByRole('button', { name: 'Follow event link' }));
+    expect(screen.getByRole('dialog', { name: 'PrereleaseDeckDialog.title' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'DeckTile.open', hidden: true }));
+
+    expect(screen.getByTestId('path')).toHaveTextContent('/game/9');
   });
 
   it.each([

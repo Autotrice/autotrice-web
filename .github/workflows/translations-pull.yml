@@ -48,7 +48,7 @@ jobs:
             *After merging, all new languages and translations are available in the next build.*
 
             [1]: https://explore.transifex.com/cockatrice/cockatrice/
-            [2]: https://github.com/Autotrice/autotrice-web/actions/workflows/translations-pull.yml?query=branch%3Adevelop
+            [2]: https://github.com/Autotrice/autotrice-web/actions/workflows/translations-pull.yml
           labels: |
             CI
             Translation

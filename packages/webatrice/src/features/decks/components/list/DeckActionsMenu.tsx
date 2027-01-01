@@ -26,6 +26,7 @@ export interface DeckActions {
   onEdit?: (kind: DeckStorageEditKind) => void;
   editDisabledReason?: string;
   onHistory?: () => void;
+  historyDisabledReason?: string;
   onShare?: () => void;
   onTogglePublic?: () => void;
   onMove?: () => void;
@@ -93,7 +94,14 @@ export function DeckActionsMenu({ deck, actions, onOpenChange }: {
             </MenuItem>
           )}
           {actions.onHistory && (
-            <MenuItem icon={<History size={14} />} onSelect={actions.onHistory}>{t('DeckActionsMenu.history')}</MenuItem>
+            <MenuItem
+              icon={<History size={14} />}
+              onSelect={actions.onHistory}
+              disabled={actions.historyDisabledReason != null}
+              disabledReason={actions.historyDisabledReason}
+            >
+              {t('DeckActionsMenu.history')}
+            </MenuItem>
           )}
           {onEdit && (
             <>

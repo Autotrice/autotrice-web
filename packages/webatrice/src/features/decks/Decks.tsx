@@ -99,7 +99,6 @@ function Decks() {
     || (eventId == null && draftPoolId == null && inSealedCommanderEvent);
   const draftCommander = searchParams.get(DRAFT_COMMANDER_PARAM) === '1';
   const returnGameRef = useRef<string | null>(null);
-  returnGameRef.current = (eventId != null || draftPoolId != null) && returnGame && /^\d+$/.test(returnGame) ? returnGame : null;
   const eventPool = useMemo<PrereleaseEventPool | undefined>(() => (eventId == null ? undefined : {
     fetch: () => webClient.request.session.prereleasePoolGet(eventId),
     submit: (entries) => webClient.request.session.prereleasePoolSubmit(eventId, entries),
@@ -126,6 +125,15 @@ function Decks() {
 
   const [dialog, setDialog] = useState<DecksDialog | null>(null);
   const closeDialog = () => setDialog(null);
+  // A link sends created decks back to its lobby only once its kit has been on screen: a dropped open must not redirect.
+  const kitLink = eventId != null || draftPoolId != null ? `${eventId}:${draftPoolId}:${returnGame}` : null;
+  const openedKitLink = useRef<string | null>(null);
+  if (kitLink == null || dialog?.kind === 'prerelease') {
+    openedKitLink.current = kitLink;
+  }
+  returnGameRef.current = openedKitLink.current === kitLink && kitLink != null && returnGame && /^\d+$/.test(returnGame)
+    ? returnGame
+    : null;
   // History and the storage editors render only once their deck's document has loaded.
   const isShown = (open: DecksDialog) =>
     (open.kind !== 'history' && open.kind !== 'edit') || list.documents.has(open.deck.id);
@@ -164,6 +172,9 @@ function Decks() {
   const folderPath = list.folder.path;
   useEffect(() => {
     clearSelection();
+    // A dialog still waiting for its document must not pop up over another folder later.
+    setDialog((current) => (current && isShown(current) ? current : null));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per folder, not when a document changes
   }, [folderPath, clearSelection]);
 
   useEffect(() => {
@@ -326,13 +337,13 @@ function Decks() {
   const canMove = list.folderPaths.length > 1;
   const folderCount = currentFolder ? currentFolder.folderCount : list.folderPaths.length - 1;
 
+  const loadingReason = (deck: FlatDeck) => (list.documents.has(deck.id) ? undefined : t('Decks.grid.stillLoading'));
   const deckActions = ({ deck }: DeckTileView): DeckActions => ({
     onOpen: () => openDeckById(deck.id),
     onEdit: (edit) => setDialog({ kind: 'edit', edit, deck }),
     onHistory: list.isConnected && !guestDecks ? () => setDialog({ kind: 'history', deck }) : undefined,
-    editDisabledReason: !list.isConnected
-      ? t('Decks.grid.disconnected')
-      : list.documents.has(deck.id) ? undefined : t('Decks.grid.stillLoading'),
+    historyDisabledReason: loadingReason(deck),
+    editDisabledReason: list.isConnected ? loadingReason(deck) : t('Decks.grid.disconnected'),
     onShare: sharingSupported ? () => startShare({ deckIds: [deck.id] }) : undefined,
     onTogglePublic: sharingSupported ? () => visibility.toggle({ deckId: deck.id }, deck.visibility) : undefined,
     onMove: canMove ? () => setDialog({ kind: 'move', deck }) : undefined,
