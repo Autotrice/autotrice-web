@@ -76,6 +76,17 @@ describe('ProxyArt', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
+  it('explains how custom proxies work, unfolded for a player without uploads', async () => {
+    const { unmount } = setup(list([]));
+    await waitFor(() => expect(screen.getByTestId('proxy-art-help')).toHaveAttribute('open'));
+    unmount();
+
+    setup();
+    await screen.findByText('Sol Ring');
+    expect(screen.getByTestId('proxy-art-help')).not.toHaveAttribute('open');
+    expect(screen.getByText('ProxyArt.help.title')).toBeInTheDocument();
+  });
+
   it('lists the uploads with a delete button each', async () => {
     const { session } = setup();
     expect(await screen.findByText('Sol Ring')).toBeInTheDocument();
