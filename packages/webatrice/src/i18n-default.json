@@ -6157,6 +6157,37 @@
   "ProxyArt": {
     "title": "My proxy art",
     "subtitle": "Your own card images: PNG or JPEG, exactly {width}×{height} pixels, up to 2 MB. Other images can be adjusted here.",
+    "help": {
+      "title": "How custom proxies work",
+      "add": {
+        "title": "Add your images",
+        "text": "Choose files or a folder, or drop them on this page. An image of another size, or a WebP, can be fitted to the card with Adjust."
+      },
+      "name": {
+        "title": "Check the card names",
+        "text": "The name comes from the file name, so \"Sol Ring.png\" becomes Sol Ring. Correct it in the list before you upload if it's wrong. For a card with two names, the front name is enough."
+      },
+      "several": {
+        "title": "More than one picture for a card",
+        "text": "Upload them all under the same card name. Every picture is kept, and you choose between them later."
+      },
+      "deck": {
+        "title": "Use them in a deck",
+        "text": "Uploading doesn't change your decks. Open a deck, pick the card and choose \"Change printing\": your uploads are at the top. For different pictures on copies of the same card, add it once for each picture, each time with another printing, then change each one."
+      },
+      "game": {
+        "title": "Use them in a game",
+        "text": "Cards from your deck already show the picture you chose. To switch for the rest of a game, open your card's menu and choose \"Change art…\"."
+      },
+      "others": {
+        "title": "What other players see",
+        "text": "Players in your game who use this web client see your picture too. Only you can choose from your uploads."
+      },
+      "delete": {
+        "title": "If you delete an upload",
+        "text": "Decks that used it show the card's normal picture again."
+      }
+    },
     "refresh": "Refresh",
     "file": "Choose images",
     "folder": "Choose a folder",

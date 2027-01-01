@@ -10,6 +10,7 @@ import { dragHasFiles, fromDataTransfer, type SourceFile } from '@app/services';
 import { useAppSelector } from '@app/store';
 
 import { ProxyArtBatch } from './ProxyArtBatch';
+import { ProxyArtHelp } from './ProxyArtHelp';
 import { useProxyArt } from './useProxyArt';
 import { useProxyArtBatch } from './useProxyArtBatch';
 
@@ -66,6 +67,7 @@ export const ProxyArtContent = () => {
           </IconButton>
         )}
       />
+      <ProxyArtHelp startOpen={listState === 'ready' && items.length === 0} />
       <ProxyArtBatch
         batch={batch}
         items={items}
