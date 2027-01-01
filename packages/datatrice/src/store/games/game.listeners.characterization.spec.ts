@@ -959,7 +959,7 @@ describe('game listeners: branch recordings', () => {
             "games.1.players.2.arrows.2.targetZone: "table" → ∅",
             "games.1.players.2.arrows: ∅ → {}",
             "games.1.players.2.zones.table.byId.10: "#10 Grizzly Bears x=3 annotation=Owner: Alice" → ∅",
-            "games.1.players.2.zones.table.byId.70: ∅ → "#70 Grizzly Bears x=4 annotation=Owner: Alice"",
+            "games.1.players.2.zones.table.byId.70: ∅ → "#70 Grizzly Bears x=4 annotation=Owner: Alice foil=undefined"",
             "games.1.players.2.zones.table.cardOwners.70: ∅ → 1",
             "games.1.players.2.zones.table.order: [30,10] → [30,70]",
           ],

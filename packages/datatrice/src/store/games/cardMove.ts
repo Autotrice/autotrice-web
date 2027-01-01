@@ -94,7 +94,12 @@ export function planMovePlacement(
 
 export type OptimisticReconcile =
   | { kind: 'migrate'; card: ServerInfo_Card }
-  | { kind: 'patch'; fields: Pick<ServerInfo_Card, 'x' | 'y' | 'faceDown' | 'freeX' | 'freeY'> };
+  | { kind: 'patch'; fields: Pick<ServerInfo_Card, 'x' | 'y' | 'faceDown' | 'freeX' | 'freeY' | 'foil'> };
+
+/** DECK-FOIL: the finish after the server's move: the one it sent, or the known one if it did not name the card. */
+function reconciledFoil(known: ServerInfo_Card, moved: ServerInfo_Card): string {
+  return moved.faceDown || moved.name ? moved.foil : known.foil;
+}
 
 export function planOptimisticReconcile(
   targetZone: Enriched.ZoneEntry | undefined,
@@ -118,13 +123,22 @@ export function planOptimisticReconcile(
         freeY: movedCard.freeY,
         name: movedCard.name || optimisticCard.name,
         providerId: movedCard.providerId || optimisticCard.providerId,
+        foil: reconciledFoil(optimisticCard, movedCard),
       }),
     };
   }
-  if (targetZone.byId[serverId]) {
+  const serverCard = targetZone.byId[serverId];
+  if (serverCard) {
     return {
       kind: 'patch',
-      fields: { x: movedCard.x, y: movedCard.y, faceDown: movedCard.faceDown, freeX: movedCard.freeX, freeY: movedCard.freeY },
+      fields: {
+        x: movedCard.x,
+        y: movedCard.y,
+        faceDown: movedCard.faceDown,
+        freeX: movedCard.freeX,
+        freeY: movedCard.freeY,
+        foil: reconciledFoil(serverCard, movedCard),
+      },
     };
   }
   return null;
