@@ -1,5 +1,6 @@
 import { useCallback, type MutableRefObject } from 'react';
 
+import { decideCardTap } from '../../PlayerBoard/tapDecision';
 import type { RadialPoint } from '../radialGeometry';
 import { cardAt, cardSelector, noTapChoice, pointOf, RING_SELECTOR, type CardHit } from './radialGestureDom';
 import type { RadialActivationMode } from './radialModes';
@@ -45,9 +46,10 @@ export function useRadialTap({ registry, opener, active, live, leftPressRef, clo
   const startTapMenu = useCallback((hit: CardHit, pointer: RadialPoint, tapNow?: () => void): boolean => {
     // A card with a single option has nothing to choose: the pick acts on it and no menu opens.
     const resolved = registry.resolve(hit.card);
-    if (resolved && resolved.primaryCount === 1 && !resolved.source.confirmOption?.(resolved.options[0])) {
+    const decision = decideCardTap(hit.card, resolved, 'click');
+    if (resolved && (decision === 'commit' || decision === 'inert')) {
       const [only] = resolved.options;
-      if (!only.disabled) {
+      if (decision === 'commit') {
         openSourceRef.current = resolved.source;
         const next = resolved.source.onCommit(hit.card, only);
         if (next && next.options.length > 0) {
@@ -84,8 +86,7 @@ export function useRadialTap({ registry, opener, active, live, leftPressRef, clo
     }
     // Nothing that taps the card (abilities that do not, an Undo): nothing to choose, so the tap never waits.
     const resolved = registry.resolve(card);
-    if (resolved && noTapChoice(card, resolved)
-      && (resolved.deferred ? resolved.deferred.asksOnTap?.(card) === false : resolved.primaryCount > 0)) {
+    if (resolved && decideCardTap(card, resolved, 'request') === 'tap') {
       // Its own pop-out (opened by a click) goes: its Tap chip or its fallback would undo this tap.
       closeOwnMenu(card);
       return false;

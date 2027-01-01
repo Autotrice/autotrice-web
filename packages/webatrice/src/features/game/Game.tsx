@@ -194,16 +194,16 @@ export function GameBoard({ gameId: boardGameId, footer, onLeave }: GameBoardPro
   const keepGameChatFocus = usePreference('keepGameChatFocus');
   const [trayHost, setTrayHost] = useState<HTMLDivElement | null>(null);
 
-  useEffect(() => {
+  // Another game starts with its own seat and a closed drawer; a wide viewport has no drawer. Adjusted during render.
+  const [viewGameId, setViewGameId] = useState(gameId);
+  if (viewGameId !== gameId) {
+    setViewGameId(gameId);
     setDockDrawerOpen(false);
     setMobileSeatId(null);
-  }, [gameId]);
-
-  useEffect(() => {
-    if (!viewportInfo.isCompact && dockDrawerOpen) {
-      setDockDrawerOpen(false);
-    }
-  }, [viewportInfo.isCompact, dockDrawerOpen]);
+  }
+  if (!viewportInfo.isCompact && dockDrawerOpen) {
+    setDockDrawerOpen(false);
+  }
 
   useEffect(() => {
     if (!dockDrawerOpen) {

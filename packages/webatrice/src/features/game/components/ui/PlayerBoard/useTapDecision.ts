@@ -4,6 +4,7 @@ import { ZoneName } from '@autotrice/sockatrice';
 
 import type { BattlefieldCardViewModel } from './playerBoard.types';
 import { useRadialGestureContext } from '../RadialMenu/activation/RadialGestureContext';
+import { decideTapRoute } from './tapDecision';
 
 interface UseTapDecisionArgs {
   playerId: number;
@@ -34,13 +35,16 @@ export function useTapDecision({
 
   const onTapCards = useCallback(
     (tappedCards: readonly BattlefieldCardViewModel[]): readonly string[] => {
-      if (radialGestures?.isMenuTap()) {
-        // The menu's own Tap chip (or its fallback): the plain tap the player chose, asking nothing more.
+      const route = decideTapRoute({
+        menuTap: !!radialGestures?.isMenuTap(),
+        canAsk: !!radialGestures && canDecide,
+        cards: tappedCards,
+      });
+      if (route.kind === 'menuPick') {
         return onLandTapCards(tappedCards);
       }
-      const [only] = tappedCards;
-      const id = only ? Number(only.id) : NaN;
-      if (radialGestures && canDecide && tappedCards.length === 1 && Number.isFinite(id) && !only.tapped && !only.faceDown) {
+      if (radialGestures && route.kind === 'offer') {
+        const { card: only, cardId: id } = route;
         const tapNow = () => {
           const handled = new Set(onLandTapCards([only]));
           if (!handled.has(only.id)) {
