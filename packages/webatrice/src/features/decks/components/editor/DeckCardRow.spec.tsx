@@ -61,6 +61,50 @@ describe('DeckCardRow', () => {
     expect(props.onSelect).not.toHaveBeenCalled();
   });
 
+  it.each(['row', 'name'])('reports a finger tap on the %s after selecting', (part) => {
+    const props = renderRow({ onTouchTap: vi.fn() });
+    const target = part === 'row' ? screen.getByRole('row') : screen.getByRole('button', { name: 'Lightning Bolt' });
+    fireEvent.pointerDown(target, { pointerType: 'touch' });
+    fireEvent.click(target);
+    expect(props.onSelect).toHaveBeenCalledTimes(1);
+    expect(props.onTouchTap).toHaveBeenCalledTimes(1);
+  });
+
+  it('only selects on a mouse click, also after a touch', () => {
+    const props = renderRow({ onTouchTap: vi.fn() });
+    const row = screen.getByRole('row');
+    fireEvent.pointerDown(row, { pointerType: 'touch' });
+    fireEvent.pointerDown(row, { pointerType: 'mouse' });
+    fireEvent.click(row);
+    expect(props.onSelect).toHaveBeenCalledTimes(1);
+    expect(props.onTouchTap).not.toHaveBeenCalled();
+  });
+
+  it('does not count a scroll or a press-and-hold as a tap', () => {
+    const props = renderRow({ onTouchTap: vi.fn() });
+    const row = screen.getByRole('row');
+    fireEvent.pointerDown(row, { pointerType: 'touch' });
+    fireEvent.pointerCancel(row, { pointerType: 'touch' });
+    fireEvent.click(row);
+    fireEvent.pointerDown(row, { pointerType: 'touch' });
+    fireEvent.contextMenu(row, { clientX: 40, clientY: 50 });
+    fireEvent.click(row);
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    expect(props.onTouchTap).not.toHaveBeenCalled();
+  });
+
+  it('keeps finger taps on the menu button and the menu items to themselves', () => {
+    const props = renderRow({ onTouchTap: vi.fn() });
+    const tap = (element: HTMLElement) => {
+      fireEvent.pointerDown(element, { pointerType: 'touch' });
+      fireEvent.click(element);
+    };
+    tap(screen.getByRole('button', { name: 'DeckEditor.rowActions.trigger' }));
+    tap(screen.getByRole('menuitem', { name: /DeckEditor.rowActions.addOne/ }));
+    expect(props.onInc).toHaveBeenCalledWith(1);
+    expect(props.onTouchTap).not.toHaveBeenCalled();
+  });
+
   it('marks the selected row for assistive technology', () => {
     renderRow({ selected: true });
     expect(screen.getByRole('row')).toHaveAttribute('aria-selected', 'true');

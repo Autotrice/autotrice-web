@@ -16,6 +16,8 @@ export interface DeckCardRowProps {
   card: DeckCard;
   selected?: boolean;
   onSelect: () => void;
+  /** Runs after `onSelect` when a finger taps the row; a mouse click or a key press only selects. */
+  onTouchTap?: () => void;
   onPreview?: (active: boolean) => void;
   onInc: (delta: number) => void;
   onDelete: () => void;
@@ -36,6 +38,7 @@ export function DeckCardRow({
   card,
   selected = false,
   onSelect,
+  onTouchTap,
   onPreview,
   onInc,
   onDelete,
@@ -54,11 +57,21 @@ export function DeckCardRow({
   const { t } = useTranslation();
   const [menuAnchor, setMenuAnchor] = useState<MenuAnchor | null>(null);
   const menuTriggerRef = useRef<HTMLElement | null>(null);
+  const touched = useRef(false);
   const [quantityAtOpen, setQuantityAtOpen] = useState(card.quantity);
   const illegal = legality?.status === 'illegal' ? legality : undefined;
   const illegalText = illegal && t(`DeckLegality.reason.${illegal.reason}`, { max: illegal.max });
   const unknownText = !readOnly && card.lookupSource === 'unknown' ? t('DeckEditor.row.unknown') : '';
   const description = [card.foil && t(FOIL_FINISH_KEYS[card.foil]), unknownText, illegalText].filter(Boolean).join(' ');
+
+  const onPress = () => {
+    const tapped = touched.current;
+    touched.current = false;
+    onSelect();
+    if (tapped) {
+      onTouchTap?.();
+    }
+  };
 
   const openMenu = (trigger: HTMLElement, anchor: MenuAnchor) => {
     menuTriggerRef.current = trigger;
@@ -75,6 +88,8 @@ export function DeckCardRow({
       return;
     }
     event.preventDefault();
+    // A press-and-hold opened the menu; lifting the finger is not a tap.
+    touched.current = false;
     if (event.clientX === 0 && event.clientY === 0) {
       openBelow(event.currentTarget);
     } else {
@@ -104,7 +119,14 @@ export function DeckCardRow({
         'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent',
         selected ? 'bg-accent/15 text-accent' : illegal ? 'bg-danger/10 hover:bg-danger/15' : 'text-text-primary hover:bg-bg-elevated',
       ].join(' ')}
-      onClick={onSelect}
+      onPointerDown={(event) => {
+        // The row menu is a portal: its events bubble here through React, but are not on the row.
+        touched.current = event.pointerType === 'touch' && event.currentTarget.contains(event.target as Node);
+      }}
+      onPointerCancel={() => {
+        touched.current = false;
+      }}
+      onClick={onPress}
       onPointerEnter={onPreview && (() => onPreview(true))}
       onPointerLeave={onPreview && (() => onPreview(false))}
       onFocus={(event) => {
@@ -125,7 +147,7 @@ export function DeckCardRow({
           tabIndex={-1}
           onClick={(event) => {
             event.stopPropagation();
-            onSelect();
+            onPress();
           }}
           className={['min-w-0 flex-1 truncate text-left', illegal ? 'text-danger' : ''].join(' ')}
         >

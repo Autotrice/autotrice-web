@@ -31,6 +31,7 @@ export interface DeckCardGroupProps {
   deck: DeckCard[];
   selectedIndex: number;
   onSelect: (card: DeckCard) => void;
+  onTouchTap?: (card: DeckCard) => void;
   onPreview?: (card: DeckCard | null) => void;
   onInc: (index: number, delta: number) => void;
   onDelete: (index: number) => void;
@@ -70,6 +71,7 @@ export function DeckCardGroup({
   deck,
   selectedIndex,
   onSelect,
+  onTouchTap,
   onPreview,
   onInc,
   onDelete,
@@ -138,6 +140,7 @@ export function DeckCardGroup({
               card={deck[i]}
               selected={i === selectedIndex}
               onSelect={() => onSelect(deck[i])}
+              onTouchTap={onTouchTap && (() => onTouchTap(deck[i]))}
               onPreview={onPreview && ((active) => onPreview(active ? deck[i] : null))}
               rowProps={grid?.getDeckRowProps(i)}
               onInc={(delta) => (delta < 0 && grid ? grid.decrementRow(i) : onInc(i, delta))}

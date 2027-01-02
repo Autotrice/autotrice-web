@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { Route, Routes } from 'react-router-dom';
 
 import { connected31State, createMockWebClient, renderWithProviders } from '../../__test-utils__';
@@ -6,6 +6,7 @@ import DeckEditor from './DeckEditor';
 import { clearDeckEditorCache, setCachedDeck } from './deckEditorCache';
 import { DECK_LAYOUT_STORAGE_KEY } from './deckEditorLayout';
 import { deckSaveSignature } from './deckPersistence';
+import { PREVIEW_LEAVE_DELAY_MS } from './hooks/useInspectorPreview';
 import type { DeckCard, HydratedDeck } from './types';
 
 const card = (name: string, typeLine: string, category: DeckCard['category'] = 'main'): DeckCard =>
@@ -38,8 +39,19 @@ beforeEach(() => clearDeckEditorCache());
 afterEach(() => {
   clearDeckEditorCache();
   window.localStorage.clear();
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
+
+/** The events a finger tap sends, in browser order: the pointer leaves before the click. */
+function touchTap(element: HTMLElement) {
+  const touch = { pointerType: 'touch' };
+  fireEvent.pointerEnter(element, touch);
+  fireEvent.pointerDown(element, touch);
+  fireEvent.pointerUp(element, touch);
+  fireEvent.pointerLeave(element, touch);
+  fireEvent.click(element);
+}
 
 describe('DeckEditor layout', () => {
   it('docks the inspector with resize handles when the editor has room', async () => {
@@ -57,6 +69,37 @@ describe('DeckEditor layout', () => {
     expect(screen.queryByRole('complementary', { name: 'DeckEditor.inspector.label' })).toBeNull();
     expect(screen.getByRole('button', { name: 'DeckEditor.inspector.toggle' })).toBeInTheDocument();
     expect(screen.queryByRole('separator', { name: 'DeckEditor.layout.resizeInspector' })).toBeNull();
+  });
+
+  it.each([375, 768])('opens a card\'s details with a finger tap when no inspector is on screen (%ipx)', async (width) => {
+    mockWidth(width);
+    await renderEditor();
+    touchTap(screen.getByRole('button', { name: 'Opt' }));
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Opt');
+  });
+
+  it('only selects with a mouse click when no inspector is on screen', async () => {
+    mockWidth(768);
+    await renderEditor();
+    const name = screen.getByRole('button', { name: 'Opt' });
+    fireEvent.pointerDown(name, { pointerType: 'mouse' });
+    fireEvent.click(name);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it.each([1024, 768])('shows a tapped card in the inspector on screen and keeps it there (%ipx)', async (width) => {
+    mockWidth(width);
+    await renderEditor();
+    const toggle = screen.queryByRole('button', { name: 'DeckEditor.inspector.toggle' });
+    if (toggle) {
+      fireEvent.click(toggle);
+    }
+    const inspector = within(screen.getByRole('region', { name: 'DeckInspector.title' }));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    touchTap(screen.getByRole('button', { name: 'Opt' }));
+    act(() => vi.advanceTimersByTime(PREVIEW_LEAVE_DELAY_MS * 2));
+    expect(inspector.getByText('Opt')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('collapses and expands each side pane, moving focus to the control that brings it back', async () => {

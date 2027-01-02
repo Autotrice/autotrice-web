@@ -20,6 +20,8 @@ export interface DeckMainPaneProps {
   groups: DeckCardGroupData[];
   selectedIndex: number;
   onSelect: (card: DeckCard) => void;
+  /** A finger tapped a card row; `onSelect` has run already. */
+  onTouchTap?: (card: DeckCard) => void;
   onPreview?: (card: DeckCard | null) => void;
   onInc: (index: number, delta: number) => void;
   onDelete: (index: number) => void;
@@ -52,6 +54,7 @@ export const DeckMainPane = memo(function DeckMainPane({
   groups,
   selectedIndex,
   onSelect,
+  onTouchTap,
   onPreview,
   onInc,
   onDelete,
@@ -135,6 +138,7 @@ export const DeckMainPane = memo(function DeckMainPane({
               deck={deck.cards}
               selectedIndex={selectedIndex}
               onSelect={onSelect}
+              onTouchTap={onTouchTap}
               onPreview={onPreview}
               onInc={onInc}
               onDelete={onDelete}

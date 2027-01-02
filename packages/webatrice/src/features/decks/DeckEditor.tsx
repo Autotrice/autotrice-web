@@ -511,6 +511,8 @@ const DeckEditor = () => {
               filter={filter}
               selectedIndex={selectedIndex}
               onSelect={selectCard}
+              // With no inspector on screen, selecting shows nothing, and a finger cannot hover or right-click.
+              onTouchTap={isMtg && !frame.readOnly && !showInspector ? setDetailSnapshot : undefined}
               onPreview={isMtg ? hoverDeckCard : undefined}
               onInc={editor.incQuantity}
               onDelete={editor.deleteCard}
