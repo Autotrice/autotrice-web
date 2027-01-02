@@ -23,7 +23,7 @@ export type EffectKind =
 
 /** One lasting-effect line from the server, split into its source and what it does. */
 export interface EffectLine {
-  /** The card or emblem that caused the effect: `sourceCardName` when matched, or everything before the first ": ". */
+  /** The card or emblem the line starts with: a name from the details when matched, or everything before the first ": ". */
   source: string;
   /** The rest of the line after the source separator (or `cardText` when the line has none). */
   description: string;
@@ -94,15 +94,18 @@ function durationFromDetail(detail: EffectStaticInfo): EffectDuration | undefine
   }
 }
 
+/** Kinds whose line starts with the affected creature ("Grizzly Bears: goaded (...)"), not with the card that caused it. */
+const NAMES_SUBJECT: ReadonlySet<EffectStaticInfo_Kind> = new Set([EffectStaticInfo_Kind.GOAD, EffectStaticInfo_Kind.END_STEP_DUTY]);
+
 /**
- * Splits a server effect line ("Source: description") using `detail.sourceCardName` when it prefixes the line
+ * Splits a server effect line ("Source: description") using the card name in `detail` when it prefixes the line
  * (preserving colons inside card names like "Circle of Protection: Red"), or at its first ": " otherwise.
  * Never drops content, and falls back to `detail.cardText` only when the line itself has no description.
  */
 export function parseEffectLine(line: string, detail?: EffectStaticInfo): EffectLine {
-  const matchedPrefix = detail?.sourceCardName && line.startsWith(`${detail.sourceCardName}${SEPARATOR}`)
-    ? detail.sourceCardName
-    : undefined;
+  const namesSubject = !!detail && NAMES_SUBJECT.has(detail.kind);
+  const matchedPrefix = [namesSubject ? detail.subjectCardName : undefined, detail?.sourceCardName]
+    .find((name) => name && line.startsWith(`${name}${SEPARATOR}`));
   const separator = matchedPrefix ? matchedPrefix.length : line.indexOf(SEPARATOR);
   const source = matchedPrefix ?? (separator === -1 ? line : line.slice(0, separator));
   const rawDescription = separator === -1 ? '' : line.slice(separator + SEPARATOR.length);
@@ -113,7 +116,7 @@ export function parseEffectLine(line: string, detail?: EffectStaticInfo): Effect
   const effect: EffectLine = { source, description, emblem };
   if (detail) {
     effect.kind = EFFECT_KIND_NAMES[detail.kind];
-    if (!emblem && detail.sourceCardName && detail.sourceCardName !== source) {
+    if (!emblem && !namesSubject && detail.sourceCardName && detail.sourceCardName !== source) {
       effect.lookupName = detail.sourceCardName;
     }
   }
