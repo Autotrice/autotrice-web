@@ -8,6 +8,7 @@ import {
   Response_CardSupport_ext,
   Response_CardSupport_SupportStatus,
   Response_CardSupportSchema,
+  ServerInfo_CostPart_Kind,
 } from '../../generated';
 import { clearCardSupportCache, peekCardSupport, queryCardSupport, toCardSupport } from './queryCardSupport';
 
@@ -232,5 +233,88 @@ describe('queryCardSupport', () => {
     expect(send()).toHaveBeenCalledTimes(3);
     lastOptions().onSuccess(resp(Response_CardSupport_SupportStatus.NO_SCRIPT, [], 'base'));
     await expect(byName).resolves.toMatchObject({ status: 'no_script', summary: 'base' });
+  });
+
+  it('maps C2 costParts, hasSacrificeCost, hasXCost on abilities and costParts on altCosts', () => {
+    const r = create(Response_CardSupportSchema, {
+      status: Response_CardSupport_SupportStatus.PARTIAL,
+      abilities: [
+        {
+          abilityIndex: 0,
+          text: 'Draw a card.',
+          cost: 'X T Sac<1/Creature>',
+          isManaAbility: false,
+          automated: true,
+          hasSacrificeCost: true,
+          hasXCost: true,
+          costParts: [
+            { kind: ServerInfo_CostPart_Kind.MANA, amountIsX: true, manaShards: ['X'], raw: 'X', text: '{X}' },
+            { kind: ServerInfo_CostPart_Kind.TAP, text: '{T}' },
+            {
+              kind: ServerInfo_CostPart_Kind.SACRIFICE,
+              amount: 1,
+              selector: 'Creature',
+              raw: 'Sac<1/Creature>',
+              text: 'Sacrifice a creature',
+            },
+          ],
+        },
+        {
+          abilityIndex: 1,
+          text: 'Add {G}.',
+          cost: 'T',
+          isManaAbility: true,
+          automated: false,
+          hasSacrificeCost: false,
+          hasXCost: false,
+          costParts: [{ kind: ServerInfo_CostPart_Kind.TAP, text: '{T}' }],
+        },
+      ],
+      altCosts: [
+        {
+          index: 0,
+          text: 'Pay 1 life.',
+          cost: 'PayLife<1>',
+          automated: true,
+          costParts: [{ kind: ServerInfo_CostPart_Kind.PAY_LIFE, amount: 1, raw: 'PayLife<1>', text: 'Pay 1 life' }],
+        },
+      ],
+    });
+    const support = toCardSupport(r);
+    expect(support.abilities[0]).toMatchObject({
+      hasSacrificeCost: true,
+      hasXCost: true,
+      costParts: [
+        { kind: 'mana', amount: 0, amountIsX: true, manaShards: ['X'], selector: '', description: '', raw: 'X', text: '{X}' },
+        { kind: 'tap', amount: 0, amountIsX: false, manaShards: [], selector: '', description: '', raw: '', text: '{T}' },
+        {
+          kind: 'sacrifice',
+          amount: 1,
+          amountIsX: false,
+          manaShards: [],
+          selector: 'Creature',
+          description: '',
+          raw: 'Sac<1/Creature>',
+          text: 'Sacrifice a creature',
+        },
+      ],
+    });
+    expect(support.abilities[1]).toMatchObject({
+      hasSacrificeCost: false,
+      hasXCost: false,
+      costParts: [{ kind: 'tap', text: '{T}' }],
+    });
+    expect(support.altCosts[0].costParts).toEqual([
+      {
+        kind: 'payLife',
+        amount: 1,
+        amountIsX: false,
+        manaShards: [],
+        selector: '',
+        description: '',
+        raw: 'PayLife<1>',
+        text: 'Pay 1 life',
+      },
+    ]);
   });
 });

@@ -4,6 +4,7 @@ import type {
   Event_GameLogNotice_NoticeType,
   Event_DraftStarted,
   Event_DraftState,
+  EffectStaticInfo,
   ServerInfo_Arrow,
   ServerInfo_Card,
   ServerInfo_ChatMessage,
@@ -120,6 +121,9 @@ export interface GameEntry {
   // Automated card effects: the lasting effects in force (emblems, until-end-of-turn effects), one display line each.
   // Absent when there are none (cockatrice-commander#1225).
   effects?: string[];
+  // Typed entries matching `effects` index for index (Event_GameStateChanged.effect_static_details, web#856).
+  // Absent when empty, omitted by an older server, or after an Event_EffectsChanged that only sent strings.
+  effectStaticDetails?: EffectStaticInfo[];
   // Prerelease event lobby: the latest round's pairings and the standings, as the server last sent them.
   prereleasePairings?: Event_PrereleasePairings;
   prereleaseStandings?: Event_PrereleaseStandings;

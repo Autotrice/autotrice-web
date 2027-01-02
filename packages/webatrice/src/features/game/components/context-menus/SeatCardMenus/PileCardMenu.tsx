@@ -17,7 +17,7 @@ import { usePlayerSeatContext } from '../../ui/PlayerBoard/PlayerSeatContext';
 import { graveCastFaceNames, supportsActiveFace } from '../CardContextMenu/castFaces';
 import { ContextMenuPopup, type ContextMenuItem } from '../ContextMenu/ContextMenu';
 import { graveCastAbilities, type GraveCastAbility } from './graveCastEntries';
-import { costHasXMana } from './useActivateEntries';
+import { abilityHasXMana } from './useActivateEntries';
 import { abilitiesForZone, useCardSupportAbilities } from './useCardSupportAbilities';
 
 // Literal keys so the i18n checker sees each domain; the helper also reports the key.
@@ -121,7 +121,7 @@ export default function PileCardMenu() {
           ? (() => {
             const zone = pileZone;
             return abilitiesForZone(pileAbilities ?? [], zone)
-              .filter((ability) => ability.automated && !costHasXMana(ability.cost))
+              .filter((ability) => ability.automated && !abilityHasXMana(ability))
               .map((ability) => {
                 const unearth = /^unearth\b/i.test(ability.text.trim());
                 const lockProps = targetingLocked && !ability.isManaAbility

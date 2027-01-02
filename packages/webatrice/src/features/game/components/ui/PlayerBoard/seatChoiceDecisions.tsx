@@ -295,7 +295,7 @@ export function tapAbilityDecision(
   t: TFunction,
 ): SeatDecision {
   const options: RadialOption[] = choice.abilities.map((ability) => {
-    const cost = formatAbilityCost(ability.cost, t, choice.cardName);
+    const cost = formatAbilityCost(ability.cost, t, choice.cardName, ability.costParts);
     const effect = abilityEffectInWords(ability, t, choice.cardName);
     return {
       id: `${ABILITY}${ability.index}`,

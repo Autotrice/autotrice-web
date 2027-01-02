@@ -11,6 +11,7 @@ import {
   Response_TapForMana_OptionSchema,
   Response_TapForManaSchema,
   ResponseSchema,
+  ServerInfo_CostPart_Kind,
   ServerInfo_ManaPoolSchema,
 } from '../../generated';
 import { makeCallbackHelpers } from '../../testing/callback-helpers';
@@ -241,7 +242,48 @@ describe('tapForMana', () => {
 
     const fromZero = tapAndCapture({ cardId: 3 });
     getLastSendOpts().onSuccess({ needsChoice: true, options: [], detailedOptions: [{}] });
-    expect(fromZero[0]).toMatchObject({ detailedOptions: [expect.objectContaining({ abilityIndex: 0 })] });
+    expect(fromZero[0]).toMatchObject({
+      detailedOptions: [expect.objectContaining({ abilityIndex: 0 })],
+    });
+  });
+
+  it('maps C2 sacrificeCostParts on detailedOptions when provided', () => {
+    const results = tapAndCapture({ cardId: 7, abilityIndex: 1 });
+    getLastSendOpts().onSuccess(create(Response_TapForManaSchema, {
+      needsChoice: true,
+      amount: 2,
+      abilityIndex: 1,
+      options: ['B'],
+      sacrificeCandidates: [42],
+      detailedOptions: [create(Response_TapForMana_OptionSchema, {
+        abilityIndex: 1,
+        mana: 'B',
+        amount: 2,
+        sacrificeCost: 'Creature',
+        sacrificeCostParts: [{
+          kind: ServerInfo_CostPart_Kind.SACRIFICE,
+          amount: 1,
+          selector: 'Creature',
+          raw: 'Sac<1/Creature>',
+          text: 'Sacrifice a creature',
+        }],
+      })],
+    }));
+    expect(results[0]).toMatchObject({
+      detailedOptions: [{
+        sacrificeCost: 'Creature',
+        sacrificeCostParts: [{
+          kind: 'sacrifice',
+          amount: 1,
+          amountIsX: false,
+          manaShards: [],
+          selector: 'Creature',
+          description: '',
+          raw: 'Sac<1/Creature>',
+          text: 'Sacrifice a creature',
+        }],
+      }],
+    });
   });
 });
 

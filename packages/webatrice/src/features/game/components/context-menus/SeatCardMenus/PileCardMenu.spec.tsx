@@ -268,7 +268,24 @@ describe('PileCardMenu', () => {
       spec: { ...SPEC, automateCardEffects: true },
       setupGame: (g) => {
         vi.mocked(g.queryCardSupport).mockResolvedValue(
-          support([{ ...EMBALM, index: 4, text: 'Pump X', cost: 'X G', abilityKey: '' }]) as never,
+          support([{
+            ...EMBALM,
+            index: 4,
+            text: 'Pump X',
+            cost: 'X G',
+            hasXCost: true,
+            costParts: [{
+              kind: 'mana',
+              amount: 0,
+              amountIsX: true,
+              manaShards: ['X', 'G'],
+              selector: '',
+              description: '',
+              raw: 'X G',
+              text: '{X}{G}',
+            }],
+            abilityKey: '',
+          }]) as never,
         );
       },
     });

@@ -145,10 +145,23 @@ describe('BattlefieldCardMenu generic Activate entries', () => {
     status: 'automated', reasons: [], summary: '', faceNames: ['Bolt'], abilities,
   });
   const ABILITIES = [
-    { index: 0, text: 'Add G.', cost: 'T', isManaAbility: true, isCycling: false, zone: 'table', automated: true, reason: '' },
-    { index: 1, text: 'Draw a card.', cost: '2 T', isManaAbility: false, isCycling: false, zone: 'table', automated: true, reason: '' },
     {
-      index: 2, text: 'Destroy target land.', cost: 'T', isManaAbility: false, isCycling: false, zone: 'table',
+      index: 0, text: 'Add G.', cost: 'T',
+      costParts: [{ kind: 'tap', amount: 0, amountIsX: false, manaShards: [], selector: '', description: '', raw: 'T', text: '{T}' }],
+      isManaAbility: true, isCycling: false, zone: 'table', automated: true, reason: '',
+    },
+    {
+      index: 1, text: 'Draw a card.', cost: '2 T',
+      costParts: [
+        { kind: 'mana', amount: 0, amountIsX: false, manaShards: ['2'], selector: '', description: '', raw: '2', text: '{2}' },
+        { kind: 'tap', amount: 0, amountIsX: false, manaShards: [], selector: '', description: '', raw: 'T', text: '{T}' },
+      ],
+      isManaAbility: false, isCycling: false, zone: 'table', automated: true, reason: '',
+    },
+    {
+      index: 2, text: 'Destroy target land.', cost: 'T',
+      costParts: [{ kind: 'tap', amount: 0, amountIsX: false, manaShards: [], selector: '', description: '', raw: 'T', text: '{T}' }],
+      isManaAbility: false, isCycling: false, zone: 'table',
       automated: false, reason: 'not automated yet',
     },
   ];
@@ -180,7 +193,12 @@ describe('BattlefieldCardMenu generic Activate entries', () => {
 
   it('lists and activates an ability the permanent gained, sending its key (Urza\'s Saga chapter II)', async () => {
     const granted = {
-      index: 0, text: 'Create a Construct token.', cost: '2 T', isManaAbility: false, isCycling: false,
+      index: 0, text: 'Create a Construct token.', cost: '2 T',
+      costParts: [
+        { kind: 'mana', amount: 0, amountIsX: false, manaShards: ['2'], selector: '', description: '', raw: '2', text: '{2}' },
+        { kind: 'tap', amount: 0, amountIsX: false, manaShards: [], selector: '', description: '', raw: 'T', text: '{T}' },
+      ],
+      isManaAbility: false, isCycling: false,
       zone: 'table', abilityKey: 'G:7:0:AB', automated: true, reason: '',
     };
     // The server lists a granted ability only for a query that names the card.

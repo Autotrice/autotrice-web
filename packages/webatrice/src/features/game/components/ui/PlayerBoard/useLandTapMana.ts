@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { GameCommands } from '@autotrice/sockatrice';
+import type { CostPart, GameCommands } from '@autotrice/sockatrice';
 import { usePreference } from '@app/hooks';
 import { isOwnBoardCard } from '../../../utils/boardCardKey';
 import { cardMetaFor } from '../../battlefield/Battlefield/tokenScriptMeta';
@@ -44,6 +44,8 @@ export interface ManaChoiceOptionDetail {
   triggerDamage?: number;
   /** MANA-SAC: the option also sacrifices a permanent you pick (the cost's words, e.g. "Creature"). */
   sacrificeCost?: string;
+  /** Structured parts of `sacrificeCost` (`Response_TapForMana.Option.sacrifice_cost_parts`). */
+  sacrificeCostParts?: readonly CostPart[];
 }
 
 /** MANA-SAC: a permanent the server says a sacrifice cost may take. */
@@ -118,7 +120,12 @@ export interface ManaChoiceRequest {
    * MANA-SAC: instead of a colour, pick the permanent to sacrifice; it is sent back with `choice` (the colour, if
    * one was already picked).
    */
-  sacrifice?: { candidates: readonly SacrificeCandidate[]; choice?: readonly string[]; cost?: string };
+  sacrifice?: {
+    candidates: readonly SacrificeCandidate[];
+    choice?: readonly string[];
+    cost?: string;
+    costParts?: readonly CostPart[];
+  };
   /**
    * cockatrice-commander#1164: instead of a colour, pick the mana (letters, `'U'`) that pays the ability's own cost;
    * it is sent back with the colour and sacrifice already picked.
@@ -724,6 +731,7 @@ export function useLandTapMana({
                   }
                 }
                 const cost = result.detailedOptions?.find((opt) => opt.sacrificeCost)?.sacrificeCost;
+                const costParts = result.detailedOptions?.find((opt) => opt.sacrificeCostParts?.length)?.sacrificeCostParts;
                 setQueue((prev) => prev.concat({
                   cardId: card.id,
                   cardName: card.name,
@@ -737,6 +745,7 @@ export function useLandTapMana({
                     })),
                     ...(settled ? { choice: settled } : {}),
                     ...(cost ? { cost } : {}),
+                    ...(costParts ? { costParts } : {}),
                   },
                 }));
                 return;
@@ -784,6 +793,7 @@ export function useLandTapMana({
                     ...(opt.sacrificesSelf ? { sacrificesSelf: true } : {}),
                     ...(opt.triggerDamage > 0 ? { triggerDamage: opt.triggerDamage } : {}),
                     ...(opt.sacrificeCost ? { sacrificeCost: opt.sacrificeCost } : {}),
+                    ...(opt.sacrificeCostParts?.length ? { sacrificeCostParts: opt.sacrificeCostParts } : {}),
                     ...(opt.abilityKey ? { abilityKey: opt.abilityKey } : {}),
                   });
                 }

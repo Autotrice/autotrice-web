@@ -36,6 +36,13 @@ export interface PayCostOffer {
 
 /** Does this plan's cost contain X, or did the server say it cannot price one? */
 export function planHasX(plan: GameCommands.PayCostPlan): boolean {
+  if (plan.hasXCost !== undefined) {
+    return plan.hasXCost;
+  }
+  if (plan.costParts?.some((part) => part.amountIsX) || plan.baseCostParts?.some((part) => part.amountIsX)) {
+    return true;
+  }
+  // Fallback for pre-C2 servers / fixtures that omit hasXCost and costParts.
   return /\bX\b/i.test(plan.baseCost) || /\bX\b/i.test(plan.cost) || plan.reasons.includes('cost:X');
 }
 

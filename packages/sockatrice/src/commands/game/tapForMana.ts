@@ -11,6 +11,7 @@ import {
 } from '../../generated';
 import { WebClient } from '../../WebClient';
 import type { CommandFailure } from '../../types/CommandFailure';
+import { toCostParts, type CostPart } from './costInfo';
 
 export interface TapForManaOption {
   abilityIndex: number;
@@ -24,6 +25,8 @@ export interface TapForManaOption {
   abilityKey?: string;
   /** MANA-SAC: the option's cost also sacrifices another permanent (the cost's words, e.g. "Creature"). */
   sacrificeCost?: string;
+  /** Structured parts of `sacrificeCost` (Response_TapForMana.Option.sacrifice_cost_parts). */
+  sacrificeCostParts?: CostPart[];
 }
 
 /**
@@ -100,17 +103,21 @@ export function tapForMana(
         const card = isFieldSet(resp, Response_TapForManaSchema.field.cardId) ? { cardId: resp.cardId } : {};
         if (resp.needsChoice) {
           const detailedOptions: TapForManaOption[] | undefined = resp.detailedOptions?.length
-            ? resp.detailedOptions.map((opt) => ({
-              abilityIndex: opt.abilityIndex ?? resp.abilityIndex ?? params.abilityIndex ?? 0,
-              mana: opt.mana ?? '',
-              amount: opt.amount ?? 1,
-              selfDamage: opt.selfDamage ?? 0,
-              lifeCost: opt.lifeCost ?? 0,
-              sacrificesSelf: opt.sacrificesSelf ?? false,
-              triggerDamage: opt.triggerDamage ?? 0,
-              ...(opt.abilityKey ? { abilityKey: opt.abilityKey } : {}),
-              ...(opt.sacrificeCost ? { sacrificeCost: opt.sacrificeCost } : {}),
-            }))
+            ? resp.detailedOptions.map((opt) => {
+              const sacrificeCostParts = toCostParts(opt.sacrificeCostParts);
+              return {
+                abilityIndex: opt.abilityIndex ?? resp.abilityIndex ?? params.abilityIndex ?? 0,
+                mana: opt.mana ?? '',
+                amount: opt.amount ?? 1,
+                selfDamage: opt.selfDamage ?? 0,
+                lifeCost: opt.lifeCost ?? 0,
+                sacrificesSelf: opt.sacrificesSelf ?? false,
+                triggerDamage: opt.triggerDamage ?? 0,
+                ...(opt.abilityKey ? { abilityKey: opt.abilityKey } : {}),
+                ...(opt.sacrificeCost ? { sacrificeCost: opt.sacrificeCost } : {}),
+                ...(sacrificeCostParts ? { sacrificeCostParts } : {}),
+              };
+            })
             : undefined;
           const abilityKey = resp.abilityKey || params.abilityKey;
           onResult({

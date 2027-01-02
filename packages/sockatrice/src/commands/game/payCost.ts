@@ -10,6 +10,7 @@ import {
 } from '../../generated';
 import { WebClient } from '../../WebClient';
 import type { CommandFailure } from '../../types/CommandFailure';
+import { toCostParts, toServerProseList, type CostPart, type ServerProse } from './costInfo';
 
 /** Mana by colour (`c` is colourless). Absent colours read as 0. */
 export interface ManaAmounts {
@@ -102,6 +103,16 @@ export interface PayCostPlan {
   castOption?: string;
   /** Server-computed auto-tap plan when the floating pool alone is insufficient. */
   autoTap?: PayCostAutoTapPlan;
+  /** Whether the cost being paid has X (Response_PayCost.has_x_cost). Absent on an older server. */
+  hasXCost?: boolean;
+  /** Structured parts of `cost` (Response_PayCost.cost_parts). Absent on an older server or empty cost. */
+  costParts?: CostPart[];
+  /** Structured parts of `baseCost` (Response_PayCost.base_cost_parts). Absent when unmodified or on an older server. */
+  baseCostParts?: CostPart[];
+  /** Coded entries matching `issues` index for index (Response_PayCost.issue_details). */
+  issueDetails?: ServerProse[];
+  /** Coded entries matching `restrictionRefusals` index for index (Response_PayCost.restriction_refusal_details). */
+  restrictionRefusalDetails?: ServerProse[];
 }
 
 /**
@@ -185,6 +196,10 @@ function toAutoTapPlan(plan: NonNullable<Response_PayCost['autoTap']>): PayCostA
 }
 
 export function toPayCostPlan(resp: Response_PayCost): PayCostPlan {
+  const costParts = toCostParts(resp.costParts);
+  const baseCostParts = toCostParts(resp.baseCostParts);
+  const issueDetails = toServerProseList(resp.issueDetails);
+  const restrictionRefusalDetails = toServerProseList(resp.restrictionRefusalDetails);
   return {
     status: statusOf(resp.status),
     paid: resp.paid ?? false,
@@ -220,6 +235,11 @@ export function toPayCostPlan(resp: Response_PayCost): PayCostPlan {
     ...(isFieldSet(resp, Response_PayCostSchema.field.xPaid) ? { xPaid: resp.xPaid } : {}),
     ...(isFieldSet(resp, Response_PayCostSchema.field.castOption) ? { castOption: resp.castOption } : {}),
     ...(resp.autoTap ? { autoTap: toAutoTapPlan(resp.autoTap) } : {}),
+    ...(isFieldSet(resp, Response_PayCostSchema.field.hasXCost) ? { hasXCost: resp.hasXCost } : {}),
+    ...(costParts ? { costParts } : {}),
+    ...(baseCostParts ? { baseCostParts } : {}),
+    ...(issueDetails ? { issueDetails } : {}),
+    ...(restrictionRefusalDetails ? { restrictionRefusalDetails } : {}),
   };
 }
 

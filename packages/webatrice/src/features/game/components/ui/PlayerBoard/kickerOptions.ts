@@ -1,4 +1,5 @@
 import type { CardAltCost } from '@autotrice/sockatrice';
+import { formatCostParts } from '@app/utils';
 import type { QueryCardSupportFn } from '../GameBoardCell/useCardSupportCommands';
 
 /** Extra costs paid through `kicks` that are not called kicker. `extra`: rules text without a keyword (Taste of Paradise). */
@@ -82,7 +83,10 @@ export function withAdvertisedAltCost(
   if (usable.length === 0) {
     return options;
   }
-  const label = usable.map((a) => a.text).filter((text) => text !== '').join(' / ');
+  const label = usable
+    .map((a) => a.text || (a.costParts?.length ? formatCostParts(a.costParts) : ''))
+    .filter((text) => text !== '')
+    .join(' / ');
   return {
     ...(options ?? { kicker: false, multikicker: false, buyback: false }),
     altCost: true,
@@ -167,6 +171,12 @@ export function altCostManaFromAdvertised(altCosts: readonly CardAltCost[] | und
   const usable = (altCosts ?? []).filter((a) => a.automated);
   if (usable.length !== 1) {
     return undefined;
+  }
+  const parts = usable[0].costParts;
+  if (parts?.length) {
+    return parts.every((part) => part.kind === 'mana')
+      ? parts.map((part) => part.raw).join(' ').trim() || undefined
+      : undefined;
   }
   return parsePureManaCost(usable[0].cost) ?? undefined;
 }

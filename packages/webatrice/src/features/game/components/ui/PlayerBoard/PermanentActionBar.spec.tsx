@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { CardAbility } from '@autotrice/sockatrice';
+import type { CardAbility, CostPart } from '@autotrice/sockatrice';
 
 import { setTargetingMode } from '../../../hooks/boardInteractionMode';
 import { ESCAPE_SELECTION, registerEscape } from '../../../hooks/escapeStack';
@@ -77,11 +77,29 @@ function emptyCombat(): CombatStub {
   };
 }
 
-function ability(cost = '', over: Partial<CardAbility> = {}): CardAbility {
+const part = (overrides: Partial<CostPart>): CostPart => ({
+  kind: 'other',
+  amount: 0,
+  amountIsX: false,
+  manaShards: [],
+  selector: '',
+  description: '',
+  raw: '',
+  text: '',
+  ...overrides,
+});
+const G_MANA = part({ kind: 'mana', manaShards: ['G'], raw: 'G', text: '{G}' });
+const TWO_MANA = part({ kind: 'mana', manaShards: ['2'], raw: '2', text: '{2}' });
+const TAP = part({ kind: 'tap', raw: 'T', text: '{T}' });
+const X_MANA = part({ kind: 'mana', amountIsX: true, manaShards: ['X'], raw: 'X', text: '{X}' });
+const LOYALTY_MINUS_X = part({ kind: 'subCounter', amountIsX: true, selector: 'LOYALTY', text: '−X' });
+
+function ability(costParts: CostPart[] = [], over: Partial<CardAbility> = {}): CardAbility {
   return {
     index: 1,
     text: 'Activate me.',
-    cost,
+    cost: '',
+    costParts,
     isManaAbility: false,
     isCycling: false,
     zone: 'table',
@@ -210,7 +228,7 @@ describe('PermanentActionBar', () => {
   });
 
   it('activates the only automated ability directly, paying its cost when it has one', () => {
-    abilities = [ability('G')];
+    abilities = [ability([G_MANA])];
     renderBar();
 
     fireEvent.click(screen.getByRole('button', { name: 'PermanentActionBar.activate' }));
@@ -228,7 +246,7 @@ describe('PermanentActionBar', () => {
   });
 
   it('sends the ability key of a gained ability, such as Urza\'s Saga chapter II', () => {
-    abilities = [ability('2 T', { index: 0, text: 'Create a Construct token.', abilityKey: 'G:7:0:AB' })];
+    abilities = [ability([TWO_MANA, TAP], { index: 0, text: 'Create a Construct token.', abilityKey: 'G:7:0:AB' })];
     renderBar();
 
     fireEvent.click(screen.getByRole('button', { name: 'PermanentActionBar.activate' }));
@@ -239,8 +257,11 @@ describe('PermanentActionBar', () => {
     );
   });
 
-  it.each(['X T', 'SubCounter<X/LOYALTY>'])('opens the card menu, which asks for X, for the cost %j', (cost) => {
-    abilities = [ability(cost)];
+  it.each([
+    ['mana X', [X_MANA, TAP]],
+    ['loyalty -X', [LOYALTY_MINUS_X]],
+  ])('opens the card menu, which asks for X, for %s', (_label, parts) => {
+    abilities = [ability(parts)];
     renderBar();
 
     fireEvent.click(screen.getByRole('button', { name: 'PermanentActionBar.activate' }));
@@ -250,7 +271,7 @@ describe('PermanentActionBar', () => {
   });
 
   it('opens the card menu when several abilities are listed', () => {
-    abilities = [ability(''), ability('', { index: 2 })];
+    abilities = [ability([]), ability([], { index: 2 })];
     renderBar();
 
     fireEvent.click(screen.getByRole('button', { name: 'PermanentActionBar.activateCount' }));
@@ -317,7 +338,7 @@ describe('PermanentActionBar', () => {
 
   it('disables Activate while keeping Tap unlocked during arrow targeting', () => {
     setTargetingMode(1, 'arrow');
-    abilities = [ability('G')];
+    abilities = [ability([G_MANA])];
     renderBar();
 
     const activateBtn = screen.getByRole('button', { name: 'PermanentActionBar.activate' });

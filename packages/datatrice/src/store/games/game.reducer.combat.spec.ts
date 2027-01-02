@@ -1,5 +1,7 @@
 import { create } from '@bufbuild/protobuf';
 import {
+  EffectStaticInfo_Kind,
+  EffectStaticInfoSchema,
   Event_GameStateChangedSchema,
   ServerInfo_CombatSchema,
   ServerInfo_PlayerSchema,
@@ -131,6 +133,31 @@ describe('effects reducers', () => {
   it('applies the snapshot list through gameInfoUpdated', () => {
     const state = gamesReducer(stateWith(), Actions.gameInfoUpdated({ gameId: 1, effects: ['B: two.'] }));
     expect(readEffects(state)).toEqual(['B: two.']);
+  });
+
+  it('stores effect_static_details from snapshots and clears stale details on effectsChanged', () => {
+    const detail = create(EffectStaticInfoSchema, {
+      kind: EffectStaticInfo_Kind.EMBLEM,
+      sourceCardName: 'Elspeth',
+      cardText: 'Creatures you control get +2/+2.',
+    });
+    const withDetails = create(Event_GameStateChangedSchema, {
+      isFullState: true,
+      effectStatics: ['Emblem — Elspeth: Creatures you control get +2/+2.'],
+      effectStaticDetails: [detail],
+    });
+    const update = gameInfoUpdateFrom(withDetails);
+    expect(update?.effectStaticDetails).toEqual([detail]);
+
+    let state = gamesReducer(stateWith(), Actions.gameInfoUpdated({ gameId: 1, ...update }));
+    expect(Selectors.getEffectStaticDetails({ games: state }, 1)).toEqual([detail]);
+
+    state = gamesReducer(state, Actions.effectsChanged({ gameId: 1, effects: ['B: two.'] }));
+    expect(Selectors.getEffectStaticDetails({ games: state }, 1)).toEqual([]);
+    expect(state.games[1].effectStaticDetails).toBeUndefined();
+
+    const empty = create(Event_GameStateChangedSchema, { isFullState: true });
+    expect(gameInfoUpdateFrom(empty)?.effectStaticDetails).toEqual([]);
   });
 });
 

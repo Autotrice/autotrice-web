@@ -26,63 +26,47 @@ export interface ActivateTarget {
 
 type CardCounters = readonly { value: number; counterType?: string }[];
 
-/** A cost that is only one loyalty token (`AddCounter<1/LOYALTY>`, `SubCounter<X/LOYALTY>`): the server always pays it. */
-export const LOYALTY_ONLY_COST = /^(?:AddCounter|SubCounter)<[^<>]*\/LOYALTY>$/;
-
-/**
- * True when a Forge `Cost$` string charges the mana X (`X T`, `2 X`, `X X`), which
- * `Command_ActivateAbility.x` sets. X inside a cost part (`Sac<X/Creature>`, `PayLife<X>`) is
- * that part's amount, not the mana X, so only standalone tokens outside `<...>` count.
- */
-export function costHasXMana(cost: string): boolean {
-  const tokens: string[] = [];
-  let token = '';
-  let depth = 0;
-  for (const ch of cost) {
-    if (depth > 0) {
-      if (ch === '>') {
-        depth--;
-      }
-      continue;
-    }
-    if (ch === '<') {
-      depth++;
-      if (token !== '') {
-        tokens.push(token);
-        token = '';
-      }
-      continue;
-    }
-    if (/\s/.test(ch)) {
-      if (token !== '') {
-        tokens.push(token);
-        token = '';
-      }
-      continue;
-    }
-    token += ch;
-  }
-  if (token !== '') {
-    tokens.push(token);
-  }
-  return tokens.includes('X');
+/** A cost made only of one loyalty counter change (`+N`, `-N`, `0`, `-X`): the server always pays it. */
+export function isLoyaltyOnlyCost(ability: Pick<CardAbility, 'costParts'>): boolean {
+  const parts = ability.costParts;
+  return parts?.length === 1
+    && (parts[0].kind === 'addCounter' || parts[0].kind === 'subCounter')
+    && parts[0].selector === 'LOYALTY';
 }
 
-/** A loyalty cost of X counters (`SubCounter<X/LOYALTY>`, "-X"). */
-const LOYALTY_X_COST = /^SubCounter<X\/LOYALTY>$/;
+/**
+ * True when the server's structured cost parts charge the mana X (`X T`, `2 X`, `X X`), which
+ * `Command_ActivateAbility.x` sets. X inside another cost part (`Sac<X/Creature>`, `PayLife<X>`) is
+ * that part's amount, not the mana X.
+ */
+export function abilityHasXMana(ability: Pick<CardAbility, 'costParts'>): boolean {
+  return ability.costParts?.some((part) => part.kind === 'mana' && part.amountIsX) ?? false;
+}
+
+/** A loyalty cost of X counters (`-X`). */
+function isLoyaltyXCost(ability: Pick<CardAbility, 'costParts'>): boolean {
+  const parts = ability.costParts;
+  return parts?.length === 1
+    && parts[0].kind === 'subCounter'
+    && parts[0].amountIsX
+    && parts[0].selector === 'LOYALTY';
+}
 
 /**
  * True when the player announces X for this cost (`Command_ActivateAbility.x`): the mana X, or a
  * loyalty ability's -X. Every place that activates an ability asks for X on it before sending;
  * without x the server leaves the cost unpaid and can't resolve the ability.
  */
-export function costAsksForX(cost: string): boolean {
-  return costHasXMana(cost) || LOYALTY_X_COST.test(cost.trim());
+export function abilityAsksForX(ability: Pick<CardAbility, 'costParts'>): boolean {
+  return abilityHasXMana(ability) || isLoyaltyXCost(ability);
 }
 
 /** The most X can be for this cost: the card's loyalty for a -X ability; undefined when nothing here limits it. */
-export function maxXForCost(cost: string, counters: CardCounters | undefined): number | undefined {
-  return LOYALTY_X_COST.test(cost.trim()) ? counters?.find((c) => c.counterType === 'loyalty')?.value : undefined;
+export function maxXForAbility(
+  ability: Pick<CardAbility, 'costParts'>,
+  counters: CardCounters | undefined,
+): number | undefined {
+  return isLoyaltyXCost(ability) ? counters?.find((c) => c.counterType === 'loyalty')?.value : undefined;
 }
 
 /** An ability the server can run as an ability token on the battlefield: not mana or cycling, and activated from the table. */
@@ -160,7 +144,7 @@ export function useActivateEntries({
       openPrompt(xCostPrompt(t, {
         cardName: name,
         abilityText: abilityTextInWords(ability, t, name) || String(ability.index),
-        max: maxXForCost(ability.cost, counters),
+        max: maxXForAbility(ability, counters),
         onSubmit: (x) => activate(cardId, ability, payCost, x),
       }));
     },
@@ -177,17 +161,17 @@ export function useActivateEntries({
     return activatableAbilities(abilities).flatMap((ability) => {
       const text = abilityTextInWords(ability, t, name) || String(ability.index);
       // A cost beyond tapping is charged by the server only when asked (payCost), as for hand and cycle entries.
-      if (!abilityHasNonTapCost(ability.cost) || LOYALTY_ONLY_COST.test(ability.cost.trim())) {
+      if (!abilityHasNonTapCost(ability) || isLoyaltyOnlyCost(ability)) {
         return [{
           label: t('CardMenu.activateAbility', { text }),
           ...lockProps,
-          onClick: () => (costAsksForX(ability.cost)
+          onClick: () => (abilityAsksForX(ability)
             ? askXThenActivate(target, ability, false)
             : activate(target.cardId, ability, false)),
         }];
       }
       // With X in the mana cost the server needs the value: ask for it before sending (Command_ActivateAbility.x).
-      const payCost = costAsksForX(ability.cost)
+      const payCost = abilityAsksForX(ability)
         ? () => askXThenActivate(target, ability, true)
         : () => activate(target.cardId, ability, true);
       return [

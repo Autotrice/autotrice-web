@@ -46,6 +46,8 @@ export const combatReducers = {
     } else {
       game.effects = [...action.payload.effects];
     }
+    // Event_EffectsChanged only carries strings; drop stale typed details until the next snapshot.
+    delete game.effectStaticDetails;
   }) as CaseReducer<GamesState, PayloadAction<{ gameId: number; effects: string[] }>>,
 
   // Each listed card carries its whole new values. A card that isn't on that battlefield is skipped.

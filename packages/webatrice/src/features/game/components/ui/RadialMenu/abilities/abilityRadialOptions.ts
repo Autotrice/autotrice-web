@@ -7,7 +7,7 @@ import { ManaSymbols, SymbolText } from '@app/components';
 import { abilityEffectInWords, costTextInWords, formatAbilityCost } from '@app/utils';
 
 import { abilitiesForZone } from '../../../context-menus/SeatCardMenus/useCardSupportAbilities';
-import { abilityCostRequiresTap, abilityHasNonTapCost } from '../../PlayerBoard/useTapActivatedAbility';
+import { abilityCostRequiresTap } from '../../PlayerBoard/useTapActivatedAbility';
 import type { RadialOption } from '../radialMenu.types';
 
 /** A chip for one activated ability, carrying the server's entry so a commit sends the same command as the context menu. */
@@ -16,20 +16,22 @@ export interface AbilityRadialOption extends RadialOption {
 }
 
 /**
- * A mana ability whose cost sacrifices something (`Sac<1/Creature>`, Ashnod's Altar, Treasure). The mana arc only offers
+ * A mana ability whose cost sacrifices something (Ashnod's Altar, Treasure). The mana arc only offers
  * a tap for mana and declines these, so they are listed as ability chips instead of being left with nothing.
  */
 export function isSacrificeManaAbility(a: CardAbility): boolean {
-  return a.isManaAbility && abilityHasNonTapCost(a.cost) && a.cost.split(/\s+/).some((tok) => tok.startsWith('Sac<'));
+  return a.isManaAbility && (a.hasSacrificeCost === true || Boolean(a.costParts?.some((part) => part.kind === 'sacrifice')));
 }
 
 /**
- * A mana ability that costs mana and nothing else but the tap (`RW T`, a filter land; `1 T`). An {X} cost is left out:
+ * A mana ability that costs mana and nothing else but the tap (a filter land, `1 T`). An {X} cost is left out:
  * a tap for mana has no X.
  */
 export function isPaidManaAbility(a: CardAbility): boolean {
-  const cost = a.cost.split(/\s+/).filter((tok) => tok !== '' && tok !== 'T');
-  return a.isManaAbility && cost.length > 0 && cost.every((tok) => tok !== 'X' && tok !== 'Q' && !tok.includes('<'));
+  const parts = a.costParts ?? [];
+  return a.isManaAbility
+    && parts.some((part) => part.kind !== 'tap')
+    && parts.every((part) => part.kind === 'tap' || (part.kind === 'mana' && !part.amountIsX));
 }
 
 /** Which mana abilities are listed as chips, because the mana arc does not offer them. */
@@ -61,7 +63,7 @@ export function abilityRadialOptions(
   cardName?: string,
 ): AbilityRadialOption[] {
   return listedAbilities(abilities, mana).map((ability) => {
-    const cost = formatAbilityCost(ability.cost, t, cardName);
+    const cost = formatAbilityCost(ability.cost, t, cardName, ability.costParts);
     const text = abilityEffectInWords(ability, t, cardName) || cost || String(ability.index);
     const label = cost && ability.text ? t('AbilityRadial.chip', { cost, text }) : text;
     const symbolCost = !!ability.text && SYMBOLS_ONLY.test(cost);
@@ -75,7 +77,7 @@ export function abilityRadialOptions(
       // The server refuses a mana ability on activateAbility ("tap it for mana instead"), but the ones listed here
       // commit through tapForMana, which it does run: those chips stay enabled.
       // A sacrifice cost alone is payable on a tapped card; with a {T} in the cost it is not, as on the mana arc.
-      ...(ability.automated || (ability.isManaAbility && !(cardTapped && abilityCostRequiresTap(ability.cost)))
+      ...(ability.automated || (ability.isManaAbility && !(cardTapped && abilityCostRequiresTap(ability)))
         ? {}
         : { disabled: true, ...(ability.reason ? { disabledReason: costTextInWords(ability.reason, t, cardName) } : {}) }),
     };

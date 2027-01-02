@@ -12,7 +12,7 @@ import { isTargetingStackLocked, useIsTargetingStackLocked } from '../../../hook
 import { useCombat } from '../../../hooks/useCombat';
 import { useCombatPick } from '../../../hooks/useCombatPick';
 import { isOwnBoardCard } from '../../../utils/boardCardKey';
-import { activatableAbilities, costAsksForX } from '../../context-menus/SeatCardMenus/useActivateEntries';
+import { activatableAbilities, abilityAsksForX } from '../../context-menus/SeatCardMenus/useActivateEntries';
 import { useAbilityBoardRevision } from '../../context-menus/SeatCardMenus/useAbilityBoardRevision';
 import { useCardSupportAbilities } from '../../context-menus/SeatCardMenus/useCardSupportAbilities';
 import { useActivateAbilityCommands } from '../GameBoardCell/useActivateAbilityCommands';
@@ -226,7 +226,7 @@ function PermanentActionBarForCard({ card }: { card: BattlefieldCardViewModel })
     }
     const ability = activatable.length === 1 ? activatable[0] : undefined;
     // An X in the cost is asked for by the menu's entry.
-    if (!ability || !activateAbilityCommands || costAsksForX(ability.cost)) {
+    if (!ability || !activateAbilityCommands || abilityAsksForX(ability)) {
       openCardMenu();
       return;
     }
@@ -236,7 +236,7 @@ function PermanentActionBarForCard({ card }: { card: BattlefieldCardViewModel })
       zone: 'table',
       // A granted ability is known to the server only by its key.
       ...(ability.abilityKey !== '' ? { abilityKey: ability.abilityKey } : {}),
-      ...(abilityHasNonTapCost(ability.cost) ? { payCost: true } : {}),
+      ...(abilityHasNonTapCost(ability) ? { payCost: true } : {}),
     }, (result) => {
       if (result.status === 'activated') {
         return;

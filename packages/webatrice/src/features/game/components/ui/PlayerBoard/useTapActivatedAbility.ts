@@ -14,19 +14,19 @@ export interface TapAbilityChoiceRequest {
   abilities: readonly CardAbility[];
 }
 
-/** True when a Forge Cost$ string includes the standalone tap cost token (`T`). */
-export function abilityCostRequiresTap(cost: string): boolean {
-  return cost.split(/\s+/).some((tok) => tok === 'T');
+/** True when the server's structured cost parts include `{T}`. */
+export function abilityCostRequiresTap(ability: Pick<CardAbility, 'costParts'>): boolean {
+  return ability.costParts?.some((part) => part.kind === 'tap') ?? false;
 }
 
-/** True when a Forge Cost$ string includes anything beyond tapping (`T`), such as mana. */
-export function abilityHasNonTapCost(cost: string): boolean {
-  return cost.split(/\s+/).some((tok) => tok !== '' && tok !== 'T');
+/** True when the server's structured cost parts include anything beyond tapping (`{T}`). */
+export function abilityHasNonTapCost(ability: Pick<CardAbility, 'costParts'>): boolean {
+  return ability.costParts?.some((part) => part.kind !== 'tap') ?? false;
 }
 
 /** Automated non-mana, non-cycling activated abilities whose cost includes `{T}`. */
 export function tapActivatedAbilities(abilities: readonly CardAbility[]): CardAbility[] {
-  return activatableAbilities(abilities).filter((ability) => abilityCostRequiresTap(ability.cost));
+  return activatableAbilities(abilities).filter((ability) => abilityCostRequiresTap(ability));
 }
 
 export interface UseTapActivatedAbilityArgs {
@@ -110,7 +110,7 @@ export function useTapActivatedAbility({
       }
       const ability = activeChoice.abilities.find((a) => a.index === abilityIndex);
       if (ability && activateAbilityCommands) {
-        const payCost = abilityHasNonTapCost(ability.cost);
+        const payCost = abilityHasNonTapCost(ability);
         activateAbilityCommands.activateAbility(
           {
             cardId: activeChoice.cardId,

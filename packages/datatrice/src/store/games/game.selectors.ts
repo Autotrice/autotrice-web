@@ -5,6 +5,7 @@ import { dequal } from 'dequal';
 import { shallowArrayEqual } from '../shallowArrayEqual';
 import { Enriched } from '../../types';
 import {
+  type EffectStaticInfo,
   ServerInfo_Card,
   ServerInfo_Combat,
   ServerInfo_Combat_Attack,
@@ -27,6 +28,7 @@ const EMPTY_SAGA_SACRIFICES: Enriched.SagaSacrificeOffer[] = [];
 const EMPTY_PLAYER_IDS: readonly number[] = [];
 const EMPTY_PHASE_TRAIL: readonly { seq: number; phase: number }[] = [];
 const EMPTY_EFFECTS: readonly string[] = [];
+const EMPTY_EFFECT_STATIC_DETAILS: readonly EffectStaticInfo[] = [];
 const EMPTY_RESOLVE_HISTORY: readonly Enriched.ResolveHistoryEntry[] = [];
 const EMPTY_REFUSALS: readonly Enriched.RefusalEntry[] = [];
 const EMPTY_STACK_ORDER: readonly Enriched.StackOrderRef[] = [];
@@ -594,6 +596,10 @@ export const Selectors = {
   /** cockatrice-commander#1225: the lasting effects in force (emblems, until-end-of-turn effects), one line each. */
   getEffects: ({ games }: State, gameId: number): readonly string[] =>
     games.games[gameId]?.effects ?? EMPTY_EFFECTS,
+
+  /** Typed entries matching `getEffects` index for index (Event_GameStateChanged.effect_static_details, web#856). */
+  getEffectStaticDetails: ({ games }: State, gameId: number): readonly EffectStaticInfo[] =>
+    games.games[gameId]?.effectStaticDetails ?? EMPTY_EFFECT_STATIC_DETAILS,
 
   getTurnNumber: ({ games }: State, gameId: number): number | undefined => games.games[gameId]?.turnNumber || undefined,
 

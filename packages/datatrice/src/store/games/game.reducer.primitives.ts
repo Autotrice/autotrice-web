@@ -4,6 +4,7 @@ import { CaseReducer, PayloadAction } from '@reduxjs/toolkit';
 import { clone, isFieldSet } from '@bufbuild/protobuf';
 import { Enriched } from '../../types';
 import {
+  type EffectStaticInfo,
   ServerInfo_Card,
   ServerInfo_CardSchema,
   ServerInfo_PlayerProperties,
@@ -171,7 +172,7 @@ export const primitiveReducers = {
   gameInfoUpdated: withEventTime(((state, action) => {
     const {
       gameId, gameStarted, activePlayerId, activePhase, secondsElapsed, reversed, turnNumber, lastResolve, combat, pendingPrompt,
-      phaseStops, effects,
+      phaseStops, effects, effectStaticDetails,
       extraTurnPlayers, skipTurnPlayers, extraPhases, commanderParty, stackOrder, resolveHistory,
     } = action.payload;
     const game = state.games[gameId];
@@ -190,6 +191,7 @@ export const primitiveReducers = {
         delete game.partialReminder;
         delete game.combat;
         delete game.effects;
+        delete game.effectStaticDetails;
         delete game.resolveHistory;
         delete game.serverPrompt;
         delete game.rewindRequest;
@@ -237,6 +239,13 @@ export const primitiveReducers = {
         delete game.effects;
       } else {
         game.effects = effects;
+      }
+    }
+    if (effectStaticDetails !== undefined) {
+      if (effectStaticDetails.length === 0) {
+        delete game.effectStaticDetails;
+      } else {
+        game.effectStaticDetails = effectStaticDetails;
       }
     }
     if (resolveHistory !== undefined) {
@@ -304,6 +313,7 @@ export const primitiveReducers = {
     lastResolve?: Enriched.LastResolvedSpell | null;
     combat?: ServerInfo_Combat | null;
     effects?: string[];
+    effectStaticDetails?: EffectStaticInfo[];
     pendingPrompt?: ServerInfo_Prompt | null;
     phaseStops?: number;
     extraTurnPlayers?: number[];

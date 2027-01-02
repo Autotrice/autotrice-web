@@ -11,6 +11,7 @@ export type { CardLocation, BulkMoveDestination, JudgeTarget } from './commands/
 export type {
   CardSupport, CardAbility, CardAltCost, CardSupportToken, CardSupportStatus, QueryCardSupportArgs,
 } from './commands/game/queryCardSupport';
+export type { CostPart, CostPartKind, ServerProse } from './commands/game/costInfo';
 export { peekCardSupport } from './commands/game/queryCardSupport';
 export type { SubmitPriorityDeckArgs, SubmitPriorityDeckResult } from './commands/session/submitPriorityDeck';
 export type { SubmitIssueReportArgs, SubmitIssueReportResult } from './commands/session/submitIssueReport';

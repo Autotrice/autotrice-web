@@ -1,5 +1,5 @@
 import { renderHook } from '@testing-library/react';
-import type { CardAbility } from '@autotrice/sockatrice';
+import type { CardAbility, CostPart } from '@autotrice/sockatrice';
 import { ZoneName } from '@autotrice/sockatrice';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -56,9 +56,31 @@ vi.mock('../../../../hooks/dialogs/seatPrompts', () => ({ xCostPrompt: (_t: unkn
 import { abilityRadialOptions } from './abilityRadialOptions';
 import { TAP_TOGGLE_OPTION_ID, useAbilityRadialSource } from './useAbilityRadialSource';
 
+const part = (overrides: Partial<CostPart>): CostPart => ({
+  kind: 'other',
+  amount: 0,
+  amountIsX: false,
+  manaShards: [],
+  selector: '',
+  description: '',
+  raw: '',
+  text: '',
+  ...overrides,
+});
+const TAP = part({ kind: 'tap', raw: 'T', text: '{T}' });
+const TWO_MANA = part({ kind: 'mana', manaShards: ['2'], raw: '2', text: '{2}' });
+const ONE_MANA = part({ kind: 'mana', manaShards: ['1'], raw: '1', text: '{1}' });
+const TWO_G_MANA = part({ kind: 'mana', manaShards: ['2', 'G'], raw: '2 G', text: '{2}{G}' });
+const RW_MANA = part({ kind: 'mana', manaShards: ['RW'], raw: 'RW', text: '{R/W}' });
+const X_MANA = part({ kind: 'mana', amountIsX: true, manaShards: ['X'], raw: 'X', text: '{X}' });
+const SAC_CREATURE = part({ kind: 'sacrifice', amount: 1, selector: 'Creature', text: 'Sacrifice a creature' });
+const LOYALTY_PLUS_2 = part({ kind: 'addCounter', amount: 2, selector: 'LOYALTY', text: '+2' });
+const LOYALTY_MINUS_X = part({ kind: 'subCounter', amountIsX: true, selector: 'LOYALTY', text: '−X' });
+const STORAGE_MINUS_X = part({ kind: 'subCounter', amountIsX: true, selector: 'STORAGE', text: 'Remove X storage counters' });
+
 const ability = (over: Partial<CardAbility>): CardAbility => ({
-  index: 0, text: 'Draw a card.', cost: '2 T', isManaAbility: false, isCycling: false, zone: 'table', abilityKey: '',
-  automated: true, reason: '', ...over,
+  index: 0, text: 'Draw a card.', cost: '2 T', costParts: [TWO_MANA, TAP], isManaAbility: false, isCycling: false,
+  zone: 'table', abilityKey: '', automated: true, reason: '', ...over,
 });
 const card = (id: string, extra: Partial<BattlefieldCardViewModel> = {}): BattlefieldCardViewModel =>
   ({ id, name: `Card ${id}`, scryfallId: '', slot: { row: 0, col: 0 }, subSlot: 0, tapped: false, ...extra });
@@ -159,8 +181,15 @@ describe('useAbilityRadialSource', () => {
 
   // What the server sends for Ashnod's Altar (server_rules_capabilities.cpp listAbilities): a mana ability is never automated.
   const altar = (over: Partial<CardAbility> = {}) => ability({
-    index: 0, cost: 'Sac<1/Creature>', text: 'Add {C}{C}.', isManaAbility: true, automated: false,
-    reason: 'a mana ability: tap it for mana instead', ...over,
+    index: 0,
+    cost: 'Sac<1/Creature>',
+    costParts: [SAC_CREATURE],
+    hasSacrificeCost: true,
+    text: 'Add {C}{C}.',
+    isManaAbility: true,
+    automated: false,
+    reason: 'a mana ability: tap it for mana instead',
+    ...over,
   });
 
   it('lists a sacrifice-cost mana ability as an enabled chip and taps it for mana, not activates it', async () => {
@@ -188,7 +217,7 @@ describe('useAbilityRadialSource', () => {
 
   it('addresses the sacrifice ability of a card that also has a plain tap ability by its own index', async () => {
     h.query.mockResolvedValue({ abilities: [
-      ability({ index: 0, cost: 'T', text: 'Add {C}.', isManaAbility: true }),
+      ability({ index: 0, cost: 'T', costParts: [TAP], text: 'Add {C}.', isManaAbility: true }),
       altar({ index: 1 }),
     ], faceNames: [] });
     const deferred = setup()!.deferred!;
@@ -200,7 +229,7 @@ describe('useAbilityRadialSource', () => {
 
   it('disables a sacrifice mana chip whose cost also taps when the card is tapped, not one that only sacrifices', async () => {
     h.query.mockResolvedValue({ abilities: [
-      altar({ index: 0, cost: 'T Sac<1/Creature>' }),
+      altar({ index: 0, cost: 'T Sac<1/Creature>', costParts: [TAP, SAC_CREATURE] }),
       altar({ index: 1 }),
     ], faceNames: [] });
     const deferred = setup()!.deferred!;
@@ -217,8 +246,8 @@ describe('useAbilityRadialSource', () => {
 
   it('leaves a plain tap mana ability to the arc', async () => {
     h.query.mockResolvedValue({ abilities: [
-      ability({ index: 0, cost: 'T', text: 'Add {G}.', isManaAbility: true }),
-      ability({ index: 1, cost: '1 T', text: 'Add {G}{G}.', isManaAbility: true }),
+      ability({ index: 0, cost: 'T', costParts: [TAP], text: 'Add {G}.', isManaAbility: true }),
+      ability({ index: 1, cost: '1 T', costParts: [ONE_MANA, TAP], text: 'Add {G}{G}.', isManaAbility: true }),
     ], faceNames: [] });
     expect(await setup()!.deferred!.load(ref(5))).toBeNull();
   });
@@ -226,9 +255,12 @@ describe('useAbilityRadialSource', () => {
   describe('a land whose other mana ability costs mana (#872)', () => {
     // The server's list for Rugged Prairie.
     const prairie = [
-      ability({ index: 0, cost: 'T', text: 'Add {C}.', isManaAbility: true, automated: false, reason: 'a mana ability' }),
       ability({
-        index: 1, cost: 'RW T', text: 'Add {R}{R}, {R}{W}, or {W}{W}.', isManaAbility: true, automated: false, reason: 'a mana ability',
+        index: 0, cost: 'T', costParts: [TAP], text: 'Add {C}.', isManaAbility: true, automated: false, reason: 'a mana ability',
+      }),
+      ability({
+        index: 1, cost: 'RW T', costParts: [RW_MANA, TAP], text: 'Add {R}{R}, {R}{W}, or {W}{W}.',
+        isManaAbility: true, automated: false, reason: 'a mana ability',
       }),
     ];
     beforeEach(() => {
@@ -252,8 +284,8 @@ describe('useAbilityRadialSource', () => {
 
     it('leaves out an {X} cost and a storage counter cost, which the tap or the arc asks for', async () => {
       h.query.mockResolvedValue({ abilities: [
-        ability({ index: 0, cost: 'X T', isManaAbility: true }),
-        ability({ index: 1, cost: '1 SubCounter<X/STORAGE>', isManaAbility: true }),
+        ability({ index: 0, cost: 'X T', costParts: [X_MANA, TAP], hasXCost: true, isManaAbility: true }),
+        ability({ index: 1, cost: '1 SubCounter<X/STORAGE>', costParts: [ONE_MANA, STORAGE_MINUS_X], hasXCost: true, isManaAbility: true }),
       ], faceNames: [] });
       expect(await setup()!.deferred!.load(ref(8))).toBeNull();
     });
@@ -272,8 +304,11 @@ describe('useAbilityRadialSource', () => {
   it('draws a symbols-only cost as an icon and keeps any other cost in the label', () => {
     const [sym, word] = abilityRadialOptions(
       [
-        ability({ index: 0, cost: '2 G', text: 'Add one mana.' }),
-        ability({ index: 1, cost: 'Sacrifice a creature', text: 'Draw a card.' }),
+        ability({ index: 0, cost: '2 G', costParts: [TWO_G_MANA], text: 'Add one mana.' }),
+        ability({
+          index: 1, cost: 'Sacrifice a creature', costParts: [part({ kind: 'sacrifice', text: 'Sacrifice a creature' })],
+          text: 'Draw a card.',
+        }),
       ],
       ((k: string, v?: Record<string, string>) => (v ? `${v.cost} ${v.text}` : k)) as never,
     );
@@ -331,9 +366,9 @@ describe('useAbilityRadialSource', () => {
 
   it('commits with the same activateAbility command as the context menu', async () => {
     h.query.mockResolvedValue({ abilities: [
-      ability({ index: 0, cost: 'T' }),
-      ability({ index: 1, cost: '2 G', abilityKey: 'k' }),
-      ability({ index: 2, cost: 'X T' }),
+      ability({ index: 0, cost: 'T', costParts: [TAP] }),
+      ability({ index: 1, cost: '2 G', costParts: [TWO_G_MANA], abilityKey: 'k' }),
+      ability({ index: 2, cost: 'X T', costParts: [X_MANA, TAP], hasXCost: true }),
     ], faceNames: [] });
     const deferred = setup()!.deferred!;
     const [tap, paid, withX] = (await deferred.load(ref(5))) as AbilityRadialOption[];
@@ -351,8 +386,8 @@ describe('useAbilityRadialSource', () => {
 
   it('asks for X on a -X loyalty ability, then sends it without payCost', async () => {
     h.query.mockResolvedValue({ abilities: [
-      ability({ index: 0, cost: 'AddCounter<2/LOYALTY>' }),
-      ability({ index: 1, cost: 'SubCounter<X/LOYALTY>' }),
+      ability({ index: 0, cost: 'AddCounter<2/LOYALTY>', costParts: [LOYALTY_PLUS_2] }),
+      ability({ index: 1, cost: 'SubCounter<X/LOYALTY>', costParts: [LOYALTY_MINUS_X], hasXCost: true }),
     ], faceNames: [] });
     const walker = card('12', { name: 'Card 5', counters: [{ id: 3, value: 6, counterType: 'loyalty' }] });
     const deferred = setup(true, [walker])!.deferred!;
@@ -382,7 +417,13 @@ describe('useAbilityRadialSource', () => {
     });
 
     it('sends nothing for an ability picked from a pop-out that opened before the pick began', async () => {
-      h.query.mockResolvedValue({ abilities: [ability({ index: 0, cost: 'T' }), ability({ index: 1, cost: '2 G' })], faceNames: [] });
+      h.query.mockResolvedValue({
+        abilities: [
+          ability({ index: 0, cost: 'T', costParts: [TAP] }),
+          ability({ index: 1, cost: '2 G', costParts: [TWO_G_MANA] }),
+        ],
+        faceNames: [],
+      });
       const deferred = setup()!.deferred!;
       const [tapCost, paid] = (await deferred.load(ref(5))) as AbilityRadialOption[];
       h.locked = true;
@@ -397,7 +438,10 @@ describe('useAbilityRadialSource', () => {
     });
 
     it('sends nothing when the X prompt is answered after a pick began', async () => {
-      h.query.mockResolvedValue({ abilities: [ability({ index: 2, cost: 'X T' })], faceNames: [] });
+      h.query.mockResolvedValue({
+        abilities: [ability({ index: 2, cost: 'X T', costParts: [X_MANA, TAP], hasXCost: true })],
+        faceNames: [],
+      });
       const deferred = setup()!.deferred!;
       const [withX] = (await deferred.load(ref(5))) as AbilityRadialOption[];
       deferred.onCommit(ref(5), withX);
