@@ -175,6 +175,9 @@ export interface GameEntry {
   // Game-end advisories: a LosesGame/WinsGame effect named a player. Nothing ends; the player is offered a
   // concede they may decline. Cleared like lethal alerts (concede/leave, game end, player replacement).
   gameEndEffects?: GameEndEffect[];
+  // Locally dismissed notice ids so subsequent full-state snapshots (undo, rewind, resync) do not resurrect them.
+  // Entries clear when raised again, when absent from a full snapshot, or when the game resets.
+  dismissedNotices?: DismissedNotices;
   // Active end-step hand-size cleanup reminder (discard down to 7). Auto-cleared when hand <= 7 or turn ends.
   handSizeAlert?: HandSizeAlert;
   // The latest reveal-until effect (Discover, Cascade, Dig Until): the cards it revealed, for the client to show
@@ -228,6 +231,14 @@ export interface GameEndEffect {
   cardName: string;
   outcome: GameEndEffectOutcome;
   timeReceived: number;
+}
+
+export interface DismissedNotices {
+  lethalAlerts?: string[];
+  gameEndEffects?: string[];
+  partialReminder?: string;
+  commanderReturns?: string[];
+  sagaSacrifices?: string[];
 }
 
 export interface DigReveal {

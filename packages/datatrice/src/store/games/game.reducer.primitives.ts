@@ -131,6 +131,7 @@ export const primitiveReducers = {
       delete game.sagaSacrifices;
       delete game.lethalAlerts;
       delete game.gameEndEffects;
+      delete game.dismissedNotices;
     }
     // Seat order from the server's ordered player list when provided; otherwise
     // fall back to the map's key order (numeric). Keep only ids that are present.
@@ -201,6 +202,7 @@ export const primitiveReducers = {
         delete game.extraPhases;
         delete game.lethalAlerts;
         delete game.gameEndEffects;
+        delete game.dismissedNotices;
         delete game.handSizeAlert;
         delete game.turnNumber;
       }

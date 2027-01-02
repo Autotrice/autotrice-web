@@ -1,5 +1,9 @@
-import { create, type MessageInitShape } from '@bufbuild/protobuf';
-import { Event_MoveCardSchema } from '@autotrice/sockatrice/generated';
+import { create, isFieldSet, type MessageInitShape } from '@bufbuild/protobuf';
+import {
+  Event_MoveCardSchema,
+  ServerInfo_CardSchema,
+  ServerInfo_EotSummarySchema,
+} from '@autotrice/sockatrice/generated';
 import {
   arrowsTouchingCard,
   buildMovedCard,
@@ -153,6 +157,31 @@ describe('buildMovedCard', () => {
     expect(buildMovedCard(resolveMoveIdentity(table, data), data)).toMatchObject({
       tapped: false, attacking: false, pt: '', color: '', annotation, counterList: [],
     });
+  });
+
+  it('clears annotationText, ownerPlayerId, and eotSummary when moving from table to graveyard', () => {
+    const annotated = makeCard({
+      id: 12,
+      name: 'Bears',
+      annotation: 'Owner: Bob\n\ncustom note',
+      annotationText: 'custom note',
+      ownerPlayerId: 2,
+      eotSummary: create(ServerInfo_EotSummarySchema, { power: 3, toughness: 3 }),
+    });
+    const source = makeZoneEntry({ name: 'table', cards: [annotated], cardCount: 1 });
+    const toGrave = move({ cardId: 12, startZone: 'table', targetZone: 'grave' });
+    const graveCard = buildMovedCard(resolveMoveIdentity(source, toGrave), toGrave);
+    expect(graveCard.annotation).toBe('');
+    expect(isFieldSet(graveCard, ServerInfo_CardSchema.field.annotationText)).toBe(false);
+    expect(isFieldSet(graveCard, ServerInfo_CardSchema.field.ownerPlayerId)).toBe(false);
+    expect(graveCard.eotSummary).toBeUndefined();
+
+    const toStack = move({ cardId: 12, startZone: 'table', targetZone: 'stack' });
+    const stackCard = buildMovedCard(resolveMoveIdentity(source, toStack), toStack);
+    expect(stackCard.annotation).toBe('Owner: Bob\n\ncustom note');
+    expect(stackCard.annotationText).toBe('custom note');
+    expect(stackCard.ownerPlayerId).toBe(2);
+    expect(stackCard.eotSummary).toBeUndefined();
   });
 });
 

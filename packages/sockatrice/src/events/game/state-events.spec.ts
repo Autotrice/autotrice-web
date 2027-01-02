@@ -253,7 +253,7 @@ describe('cardEffectsChanged event', () => {
       cards: [
         {
           playerId: 0, cardId: 0, eotBuffs: '+2/+2', grantedKeywords: ['Flying', 'Trample'],
-          goadedBy: ['Alice'], mustAttack: true,
+          goadedBy: ['Alice'], goadedByPlayerIds: [1], mustAttack: true,
         },
         { playerId: 2, cardId: 9 },
       ],
@@ -262,9 +262,9 @@ describe('cardEffectsChanged event', () => {
     expect(WebClient.instance.response.game.cardEffectsChanged).toHaveBeenCalledWith(5, [
       {
         playerId: 0, cardId: 0, eotBuffs: '+2/+2', grantedKeywords: ['Flying', 'Trample'],
-        goadedBy: ['Alice'], mustAttack: true,
+        goadedBy: ['Alice'], goadedByPlayerIds: [1], mustAttack: true,
       },
-      { playerId: 2, cardId: 9, eotBuffs: '', grantedKeywords: [], goadedBy: [], mustAttack: false },
+      { playerId: 2, cardId: 9, eotBuffs: '', grantedKeywords: [], goadedBy: [], goadedByPlayerIds: [], mustAttack: false },
     ]);
   });
 

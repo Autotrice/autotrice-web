@@ -59,9 +59,10 @@ describe('server prompt reducers', () => {
     expect(pending(state, 1)).toBeUndefined();
   });
 
-  it('a delta update without is_full_state leaves a pending prompt alone', () => {
+  it('a delta update with explicit is_full_state = false leaves a pending prompt alone', () => {
     const state = gamesReducer(stateWith(), Actions.serverPromptReceived({ gameId: 1, prompt: prompt(4) }));
     const update = gameInfoUpdateFrom(create(Event_GameStateChangedSchema, {
+      isFullState: false,
       playerList: [create(ServerInfo_PlayerSchema, {})],
       activePhase: 2,
     }));

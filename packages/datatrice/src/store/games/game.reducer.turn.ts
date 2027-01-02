@@ -7,6 +7,7 @@ import { chatReducers } from './game.reducer.chat';
 import {
   carryForwardResyncState,
   gameInfoUpdateFrom,
+  hasNoticeStateSnapshot,
   isFullStateEvent,
   normalizePlayers,
   noticeStateSnapshotFrom,
@@ -48,6 +49,7 @@ export const turnReducers = {
     const update = gameInfoUpdateFrom(data);
     const nextStarted = update?.gameStarted ?? wasStarted;
     const isFullState = isFullStateEvent(data);
+    const hasNoticeState = hasNoticeStateSnapshot(data);
 
     if (data.playerList?.length > 0) {
       const players = normalizePlayers(data.playerList);
@@ -55,14 +57,14 @@ export const turnReducers = {
       carryForwardResyncState(original(game)?.players ?? game.players, players);
       const order = data.playerList.map((p) => p.properties.playerId);
       // A snapshot inside one running game (a rewind, unconcede, party or turn-control resync) keeps legacy notices
-      // only when is_full_state is absent; when is_full_state is true, fields 44-49 replace all six notice fields below.
+      // only when is_full_state is not true; when is_full_state is true, fields 44-49 replace all six notice fields below.
       run(primitiveReducers.gamePlayersReplaced, {
-        gameId, players, order, resync: !isFullState && wasStarted && nextStarted,
+        gameId, players, order, resync: !hasNoticeState && wasStarted && nextStarted,
       });
     }
 
-    // A hold in the event sets it. A missing hold clears it only on a full snapshot (`is_full_state = true`).
-    // The hold ends on its own through the kept notice, the turn passing, or the hand fitting the limit.
+    // A hold in the event sets it. A missing hold clears it only on a full snapshot (`is_full_state = true` or
+    // legacy player_list). The hold ends on its own through the kept notice, the turn passing, or the hand fitting the limit.
     if (data.handSizeHold || (isFullState && hadHandSizeAlert)) {
       run(chatReducers.handSizeHoldSnapshot, {
         gameId,
@@ -82,7 +84,7 @@ export const turnReducers = {
       run(primitiveReducers.gameInfoUpdated.reducer, { gameId, ...update, timeReceived });
     }
 
-    if (isFullState) {
+    if (hasNoticeState) {
       run(chatReducers.noticeStateSnapshot, {
         gameId,
         snapshot: nextStarted ? noticeStateSnapshotFrom(data, timeReceived) : {},

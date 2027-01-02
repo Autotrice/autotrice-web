@@ -4135,6 +4135,7 @@
       "blessing": "Clear city's blessing"
     },
     "return": "Return {card} to command zone",
+    "returnUnknownPosition": "Cannot return {card} automatically after library shuffle — search your library to move it",
     "dismiss": "Leave {card} where it is"
   },
   "EffectsStatus": {

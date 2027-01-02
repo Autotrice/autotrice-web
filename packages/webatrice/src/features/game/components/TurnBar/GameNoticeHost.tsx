@@ -62,7 +62,7 @@ export default function GameNoticeHost(): null {
 
     switch (noticeType) {
       case Event_GameLogNotice_NoticeType.RESOLVE_REFUSED:
-        if (details?.moveNotice) {
+        if (details?.moveNotice ?? games.isMoveNoticeReason(details?.reason ?? '')) {
           pushToast(
             cardName
               ? t('GameNoticeHost.moveNotice', { card: cardName, reason })
