@@ -67,7 +67,7 @@ export interface LogParamsByKind {
   resolveRefused: CardParams & { reason: string; moveNotice?: boolean };
   triggerOffered: CardParams;
   /** `cardName` is the source permanent's name; the ability itself sits on the stack as an ability token. */
-  abilityActivated: CardParams;
+  abilityActivated: CardParams & { reason: string };
   resolveUndone: CardParams;
   lethalDamage: CardParams;
   loyaltyZero: CardParams;

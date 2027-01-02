@@ -111,7 +111,10 @@
       "message": "{actor} resolved {card}"
     },
     "abilityActivated": {
-      "message": "{actor} activates an ability of {card}."
+      "message": "{actor} activates an ability of {card}.",
+      "reason": "{actor} activates an ability of {card} — {reason}",
+      "costNotPaid": "cost not paid; pay it by hand or with \"Pay cost...\"",
+      "costNotChecked": "cost not checked or paid; pay it by hand"
     },
     "triggerOffered": {
       "message": "{actor}'s {card} triggers. Resolve it to run, or move it off the stack to decline."

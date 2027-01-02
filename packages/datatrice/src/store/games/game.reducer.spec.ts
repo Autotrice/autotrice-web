@@ -2804,6 +2804,26 @@ describe('2K: Log-only actions', () => {
     expect(lineText(result.games[1].messages[0])).toMatch(/ activates an ability of Llanowar Elves\.$/);
   });
 
+  it.each([
+    ['says the cost is not paid, without the command name',
+      'cost not paid; pay it by hand or with Command_PayCost; the pool is 2 mana short',
+      ' — cost not paid; pay it by hand or with "Pay cost..."; the pool is 2 mana short'],
+    ['says an unearth cost is not paid, without the field name',
+      'unearth; cost not checked or paid; pay it by hand or send pay_cost',
+      ' — unearth; cost not checked or paid; pay it by hand'],
+    ['shows any other reason as sent', 'normally only in the turn\'s first combat', ' — normally only in the turn\'s first combat'],
+    ['leaves out a payment choice: its prompt is open, so nothing is wrong', 'choose what pays the cost', '.'],
+    ['keeps the advice beside a payment choice',
+      'sorcery speed: normally only in your main phase; choose what pays the cost',
+      ' — sorcery speed: normally only in your main phase'],
+  ])('GAME_LOG_NOTICE ABILITY_ACTIVATED with a reason → %s', (_name, reason, ending) => {
+    const result = gamesReducer(makeState(), Actions.gameLogNotice({
+      gameId: 1, playerId: 1, noticeType: Event_GameLogNotice_NoticeType.ABILITY_ACTIVATED,
+      details: { cardId: 9, cardName: 'Llanowar Elves', zoneName: 'stack', value: 0, reason, sourceCardId: 4 },
+    }));
+    expect(lineText(result.games[1].messages[0]).split(' activates an ability of Llanowar Elves')[1]).toBe(ending);
+  });
+
   it('GAME_LOG_NOTICE TRIGGER_OFFERED (14) → tells the player to resolve or decline', () => {
     const result = gamesReducer(makeState(), Actions.gameLogNotice({
       gameId: 1, playerId: 1, noticeType: 14 as Event_GameLogNotice_NoticeType,

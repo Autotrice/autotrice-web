@@ -94,7 +94,12 @@ export const LOG_CASES: { [K in LogKind]: LogParamsByKind[K][] } = {
   resolveRefused: [...named('not a legal target'), ...named(cost), ...named('spell exiled'),
     ...named('permanent entered the battlefield'), ...named('left the stack')],
   triggerOffered: [card],
-  abilityActivated: [card],
+  abilityActivated: [
+    { ...card, reason: '' }, { ...card, reason: 'sorcery speed: normally only in your main phase with an empty stack' },
+    { ...card, reason: 'cost not paid; pay it by hand or with Command_PayCost; the pool is 2 mana short' },
+    { ...card, reason: 'unearth; cost not checked or paid; pay it by hand or send pay_cost' },
+    { ...card, reason: 'choose what pays the cost' },
+  ],
   resolveUndone: [card],
   lethalDamage: [card],
   loyaltyZero: [card],

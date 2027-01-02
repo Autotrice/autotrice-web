@@ -296,7 +296,9 @@ export const chatReducers = {
         pushEventMessage(game, playerId, formatTriggerOffered(game, playerId, details?.cardName ?? ''), time);
         break;
       case Event_GameLogNotice_NoticeType.ABILITY_ACTIVATED:
-        pushEventMessage(game, playerId, formatAbilityActivated(game, playerId, details?.cardName ?? ''), time);
+        pushEventMessage(
+          game, playerId, formatAbilityActivated(game, playerId, details?.cardName ?? '', details?.reason ?? ''), time,
+        );
         break;
       case Event_GameLogNotice_NoticeType.RESOLVE_UNDONE: {
         const undoneName = details?.cardName ?? '';
