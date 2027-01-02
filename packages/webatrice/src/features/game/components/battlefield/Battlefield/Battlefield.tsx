@@ -9,7 +9,11 @@ import { useAnimationPreference, usePreference, useSnapGridVisible } from '@app/
 
 import ContextMenu from '../../context-menus/ContextMenu/ContextMenu';
 import { PlaymatArt, usePlayerPlaymat } from '../../PlayerPlaymat';
-import { useBattlefieldSeatContext, usePlayerSeatContext } from '../../ui/PlayerBoard/PlayerSeatContext';
+import {
+  useBattlefieldSeatContext,
+  useSeatMenusContext,
+  useSeatZonesContext,
+} from '../../ui/PlayerBoard/PlayerSeatContext';
 import type { BattlefieldCardViewModel } from '../../ui/PlayerBoard/playerBoard.types';
 import { useSeatCardFocus } from '../../ui/PlayerBoard/useSeatCardFocus';
 import { cardLabel } from '../../ui/SeatCard/cardLabel';
@@ -81,7 +85,8 @@ function BattlefieldContextMenu({
   wrapperStyle?: CSSProperties;
   children: ReactNode;
 }) {
-  const { isSelf, battlefieldMenuItems, opponentBattlefieldMenuItems } = usePlayerSeatContext();
+  const { isSelf } = useSeatZonesContext();
+  const { battlefieldMenuItems, opponentBattlefieldMenuItems } = useSeatMenusContext();
   return (
     <ContextMenu
       items={isSelf ? battlefieldMenuItems : opponentBattlefieldMenuItems}

@@ -15,7 +15,11 @@ import { useGameActionsLocked } from '../../ui/GameReadOnlyContext';
 import { useActivateAbilityCommands } from '../../ui/GameBoardCell/useActivateAbilityCommands';
 import { COMMAND_ZONE } from '../../ui/GameBoardCell/useCommanderCommands';
 import type { BattlefieldCardOps } from '../../ui/PlayerBoard/useBattlefieldCardOps';
-import { usePlayerSeatContext } from '../../ui/PlayerBoard/PlayerSeatContext';
+import {
+  useSeatCommandsContext,
+  useSeatInteractionContext,
+  useSeatZonesContext,
+} from '../../ui/PlayerBoard/PlayerSeatContext';
 import {
   describeLandSearchTarget,
   resolveFetchlandSpec,
@@ -36,20 +40,24 @@ export default function BattlefieldCardMenu() {
   const { t } = useTranslation();
   const {
     battlefieldDisplayList,
-    cardCommands,
-    cardContextMenu,
     cardMetaByName,
-    cardOps,
-    closeSeatCardMenu,
     isSelf,
-    landSearch,
-    relatedViewItemsFor,
-    seat,
-    menuShortcut,
     playerId,
-    tapsForManaOnServer,
+    seat,
     tokenMetaByName,
-  } = usePlayerSeatContext();
+  } = useSeatZonesContext();
+  const {
+    cardCommands,
+    closeSeatCardMenu,
+    menuShortcut,
+    relatedViewItemsFor,
+    tapsForManaOnServer,
+  } = useSeatCommandsContext();
+  const {
+    cardContextMenu,
+    cardOps,
+    landSearch,
+  } = useSeatInteractionContext();
   const annotateTokens = usePreference('annotateTokens');
   const combat = useCombat();
   const { openBugReport } = useReportIssue();

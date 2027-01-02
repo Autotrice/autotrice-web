@@ -10,7 +10,7 @@ import { useArtPacks } from '@app/hooks';
 import { anchorOf, useCardPreviewActions } from '../CardPreviewContext';
 import { useGameId } from '../GameIdContext';
 import { useOptionalPendingTargetContext } from '../PendingTargetContext';
-import { usePlayerSeatContext } from '../PlayerBoard/PlayerSeatContext';
+import { useSeatZonesContext } from '../PlayerBoard/PlayerSeatContext';
 import { useSeatPiles } from './useSeatPiles';
 import CommandZonePile from './CommandZonePile';
 import { INFO_GAP_EM } from '../seatFit';
@@ -443,7 +443,7 @@ const HAND_TILE_STYLE = { height: '2.2em' };
 
 function HandTile() {
   const { t } = useTranslation();
-  const { handCount, playerId } = usePlayerSeatContext();
+  const { handCount, playerId } = useSeatZonesContext();
   const label = t('ZoneStack.hand', { count: handCount });
   const backs = HAND_FAN.slice(0, Math.min(HAND_FAN.length, handCount));
   return (
@@ -484,7 +484,7 @@ function HandTile() {
 }
 
 export default function ZoneStack() {
-  const { playerId, handPlacement } = usePlayerSeatContext();
+  const { playerId, handPlacement } = useSeatZonesContext();
   const { library, graveyard, exile } = useSeatPiles();
 
   return (

@@ -77,7 +77,7 @@ export function useSeatPrompts({
   // counter hasn't landed in Redux yet).
   const [localLife, setLocalLifeState] = useState(40);
   const life = lifeControl ? lifeControl.value : localLife;
-  const setLife = (next: number | ((prev: number) => number)) => {
+  const setLifeImpl = (next: number | ((prev: number) => number)) => {
     if (lifeControl) {
       // Controlled: compute the target value + delta and dispatch.
       // Callers that pass a plain number → `onSet`; callers that pass
@@ -98,8 +98,17 @@ export function useSeatPrompts({
       return Math.min(LIFE_MAX, Math.trunc(raw));
     });
   };
-  const openLifePrompt = () => openPrompt(expressionPrompt(t, { current: life, onSubmit: (value) => setLife(value) }));
-  const openCounterPrompt = ({ counterId, label, currentValue }: {
+  const setLifeRef = useRef(setLifeImpl);
+  setLifeRef.current = setLifeImpl;
+  const setLife = useCallback(
+    (next: number | ((prev: number) => number)) => setLifeRef.current(next),
+    [],
+  );
+  const openLifePromptImpl = () => openPrompt(expressionPrompt(t, { current: life, onSubmit: (value) => setLife(value) }));
+  const openLifePromptRef = useRef(openLifePromptImpl);
+  openLifePromptRef.current = openLifePromptImpl;
+  const openLifePrompt = useCallback(() => openLifePromptRef.current(), []);
+  const openCounterPrompt = useCallback(({ counterId, label, currentValue }: {
     counterId: number;
     label: string;
     currentValue: number;
@@ -109,7 +118,7 @@ export function useSeatPrompts({
     label,
     description: t('GamePrompt.playerCounter.current', { count: currentValue }),
     onSubmit: (value) => counterCommands.set(counterId, Math.max(0, value)),
-  }));
+  })), [openPrompt, counterCommands, t]);
   const ptBaseRef = useRef({ battlefieldDisplayList, cardMetaByName });
   ptBaseRef.current = { battlefieldDisplayList, cardMetaByName };
   const openAnnotationPrompt = useCallback(({ targetIds, cardName, current }: PromptTargets) =>
@@ -157,14 +166,14 @@ export function useSeatPrompts({
     deckSize: number;
     onSubmit: (n: number) => void;
   }) => openPrompt(libraryCountPrompt(t, { title, submitLabel, deckSize, initial: countDefault(deckSize), onSubmit }));
-  const openDrawCardsPrompt = ({ deckSize }: { deckSize: number }) =>
+  const openDrawCardsPrompt = useCallback(({ deckSize }: { deckSize: number }) =>
     openPrompt(libraryCountPrompt(t, {
       title: t('GamePrompt.draw.cardsTitle'),
       submitLabel: t('ZoneMenu.actionDraw'),
       deckSize,
       initial: 1,
       onSubmit: (n) => draw(n),
-    }));
+    })), [openPrompt, draw, t]);
   const openViewLibraryCountPrompt = ({ isReversed, deckSize }: { isReversed: boolean; deckSize: number }) =>
     openCountPrompt({
       title: isReversed ? t('GamePrompt.view.bottomLibrary') : t('GamePrompt.view.topLibrary'),
@@ -227,7 +236,7 @@ export function useSeatPrompts({
         }
       },
     })), [openPrompt, cardCommands, t]);
-  const openCreateTokenDialog = () => openCreateToken({
+  const openCreateTokenDialogImpl = () => openCreateToken({
     initial: lastToken,
     onSubmit: ({ count, ...token }) => {
       setLastToken(token);
@@ -237,6 +246,9 @@ export function useSeatPrompts({
       }
     },
   });
+  const openCreateTokenDialogRef = useRef(openCreateTokenDialogImpl);
+  openCreateTokenDialogRef.current = openCreateTokenDialogImpl;
+  const openCreateTokenDialog = useCallback(() => openCreateTokenDialogRef.current(), []);
 
   return {
     life,

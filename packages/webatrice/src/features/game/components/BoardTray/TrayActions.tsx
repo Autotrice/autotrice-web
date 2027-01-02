@@ -3,7 +3,7 @@ import { ArrowDownToLine, CopyPlus, Dices, Layers, Plus, RotateCcw, Shuffle, typ
 
 import { cx } from '@app/utils';
 
-import { usePlayerSeatContext } from '../ui/PlayerBoard/PlayerSeatContext';
+import { useSeatCommandsContext, useSeatZonesContext } from '../ui/PlayerBoard/PlayerSeatContext';
 import { useGameDialogActions } from '../ui/GameDialogActionsContext';
 import { useGameActionsLocked } from '../ui/GameReadOnlyContext';
 import { useGameAffordances } from '../../hooks/useGameAffordances';
@@ -43,7 +43,6 @@ export default function TrayActions() {
   const { onRequestRollDie } = useGameDialogActions();
   const {
     cardCommands,
-    deckCount,
     draw,
     lastToken,
     menuShortcut,
@@ -51,7 +50,8 @@ export default function TrayActions() {
     openDrawCardsPrompt,
     openTokenCountPrompt,
     zoneCommands,
-  } = usePlayerSeatContext();
+  } = useSeatCommandsContext();
+  const { deckCount } = useSeatZonesContext();
 
   const run: Record<TrayActionId, () => void> = {
     untapAll: () => cardCommands.untapAll(),

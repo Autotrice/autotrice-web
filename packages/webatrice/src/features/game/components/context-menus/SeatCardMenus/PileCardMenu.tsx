@@ -13,7 +13,11 @@ import { useActivateAbilityCommands } from '../../ui/GameBoardCell/useActivateAb
 import { useGameId } from '../../ui/GameIdContext';
 import { useGameActionsLocked } from '../../ui/GameReadOnlyContext';
 import { faceDownCloneSource, printedCopySource } from '../../ui/PlayerBoard/battlefieldSelectionOps';
-import { usePlayerSeatContext } from '../../ui/PlayerBoard/PlayerSeatContext';
+import {
+  useSeatCommandsContext,
+  useSeatInteractionContext,
+  useSeatZonesContext,
+} from '../../ui/PlayerBoard/PlayerSeatContext';
 import { graveCastFaceNames, supportsActiveFace } from '../CardContextMenu/castFaces';
 import { ContextMenuPopup, type ContextMenuItem } from '../ContextMenu/ContextMenu';
 import { graveCastAbilities, type GraveCastAbility } from './graveCastEntries';
@@ -31,21 +35,25 @@ const GRAVE_CAST_LABEL_KEYS: Record<GraveCastAbility['kind'], GraveCastAbility['
 export default function PileCardMenu() {
   const { t } = useTranslation();
   const {
-    cardCommands,
     cardMetaByName,
-    closeSeatCardMenu,
     exileDisplayList,
-    gameSelection,
     graveDisplayList,
     isSelf,
     menuOwnerId,
-    pileCardMenu,
+    zones,
+  } = useSeatZonesContext();
+  const {
+    cardCommands,
+    closeSeatCardMenu,
+    menuShortcut,
     relatedViewItemsFor,
     startDrawArrow,
-    menuShortcut,
     zoneCommands,
-    zones,
-  } = usePlayerSeatContext();
+  } = useSeatCommandsContext();
+  const {
+    gameSelection,
+    pileCardMenu,
+  } = useSeatInteractionContext();
   const gameId = useGameId();
   const readOnly = useGameActionsLocked();
   const targetingLocked = useIsTargetingStackLocked(gameId);

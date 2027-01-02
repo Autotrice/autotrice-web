@@ -8,7 +8,12 @@ import { isContextMenuKey, type MenuAnchor } from '@app/components';
 import { cx } from '@app/utils';
 
 import { ContextMenuPopup, type ContextMenuItem } from '../context-menus/ContextMenu/ContextMenu';
-import { usePlayerSeatContext } from '../ui/PlayerBoard/PlayerSeatContext';
+import {
+  useSeatCommandsContext,
+  useSeatInteractionContext,
+  useSeatMenusContext,
+  useSeatZonesContext,
+} from '../ui/PlayerBoard/PlayerSeatContext';
 import { useSeatCardFocus } from '../ui/PlayerBoard/useSeatCardFocus';
 import { useGameId } from '../ui/GameIdContext';
 import { useGameViewportContext } from '../ui/GameViewportContext';
@@ -124,23 +129,29 @@ export default function HandTray() {
   const {
     cardMetaByName,
     handDisplayList,
-    handMenuItems,
     handRef,
     handSize,
     handZoneRef,
-    isDragging,
     landManaContext,
     menuOwnerId,
     name,
-    onCardDoubleClick,
-    onPointerDownBox,
-    openSeatCardMenu,
     playerId,
-    revealHandItems,
-    selection,
-    sortHandItems,
+  } = useSeatZonesContext();
+  const {
+    onCardDoubleClick,
+    openSeatCardMenu,
     startSeatCardDrag,
-  } = usePlayerSeatContext();
+  } = useSeatCommandsContext();
+  const {
+    isDragging,
+    onPointerDownBox,
+    selection,
+  } = useSeatInteractionContext();
+  const {
+    handMenuItems,
+    revealHandItems,
+    sortHandItems,
+  } = useSeatMenusContext();
   const keysHintId = useId();
   useHorizontalWheelScroll(handRef);
   const { cardProps } = useSeatCardFocus('hand', {

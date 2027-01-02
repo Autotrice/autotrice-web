@@ -5,7 +5,12 @@ import { isContextMenuKey, type MenuAnchor } from '@app/components';
 
 import { ContextMenuPopup, contextMenuAnchor, type ContextMenuItem } from '../../context-menus/ContextMenu/ContextMenu';
 import type { PlayerCardViewModel } from '../PlayerBoard/playerBoard.types';
-import { usePlayerSeatContext } from '../PlayerBoard/PlayerSeatContext';
+import {
+  useSeatCommandsContext,
+  useSeatInteractionContext,
+  useSeatMenusContext,
+  useSeatZonesContext,
+} from '../PlayerBoard/PlayerSeatContext';
 import { useGameActionsLocked } from '../GameReadOnlyContext';
 import { useGameDialogsContext } from '../GameDialogsContext';
 import { useGameId } from '../GameIdContext';
@@ -82,25 +87,27 @@ export function useSeatPiles(): Record<PileName, SeatPile> {
   const readOnly = useGameActionsLocked();
   const { openZoneView } = useGameDialogsContext();
   const {
-    seatDrag,
     deckTopCard,
     displayedDeckCount,
     displayedExileCount,
     displayedGraveyardCount,
     exileDisplayList,
-    exileMenuItemsOpponent,
-    exileMenuItemsSelf,
     exileZoneRef,
     graveDisplayList,
-    graveMenuItemsOpponent,
-    graveMenuItemsSelf,
     graveyardZoneRef,
     isSelf,
-    libraryMenuItems,
     libraryZoneRef,
     playerId,
-    startPileDrag,
-  } = usePlayerSeatContext();
+  } = useSeatZonesContext();
+  const { startPileDrag } = useSeatCommandsContext();
+  const { seatDrag } = useSeatInteractionContext();
+  const {
+    exileMenuItemsOpponent,
+    exileMenuItemsSelf,
+    graveMenuItemsOpponent,
+    graveMenuItemsSelf,
+    libraryMenuItems,
+  } = useSeatMenusContext();
   const gameId = useGameId();
   const isReplay = useIsReplay(gameId);
   const playableExile = useLocalPlayableIds(gameId, playerId, ZoneName.EXILE);
