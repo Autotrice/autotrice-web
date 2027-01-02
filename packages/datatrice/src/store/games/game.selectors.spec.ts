@@ -1119,6 +1119,54 @@ describe('Selectors: reference stability on unrelated updates (web#852)', () => 
     const next = rootState({ ...state, games: { ...state.games, 2: state.games[2] } });
     expect(Selectors.getActiveGames(next)).toBe(before);
   });
+
+  it('keeps getSeatedPlayers cached across alternating multi-game tabs', () => {
+    const games: GamesState['games'] = {};
+    for (let id = 1; id <= 8; id++) {
+      games[id] = makeGameEntry({
+        seatOrder: [id],
+        players: { [id]: makePlayerEntry({ properties: makePlayerProperties({ playerId: id }) }) },
+      });
+    }
+    const state = makeState({ games });
+    const firstRefs = new Map<number, ReturnType<typeof Selectors.getSeatedPlayers>>();
+    for (let id = 1; id <= 8; id++) {
+      firstRefs.set(id, Selectors.getSeatedPlayers(rootState(state), id));
+    }
+    for (let id = 1; id <= 8; id++) {
+      const bumped = rootState({ ...state, games: { ...games, [id]: { ...games[id], activePhase: id } } });
+      expect(Selectors.getSeatedPlayers(bumped, id)).toBe(firstRefs.get(id));
+    }
+  });
+
+  it('keeps getCastableZoneCards cached across alternating multi-game tabs', () => {
+    const games: GamesState['games'] = {};
+    for (let id = 1; id <= 8; id++) {
+      const playState = create(ServerInfo_PlayStateSchema, {
+        permissions: [{ cardPlayerId: id, zone: ZoneName.EXILE, cardId: 100 + id, sourcePlayerId: -1, sourceCardId: -1 }] as never,
+      });
+      games[id] = makeGameEntry({
+        localPlayerId: id,
+        players: {
+          [id]: makePlayerEntry({
+            properties: makePlayerProperties({ playerId: id, playState }),
+            zones: {
+              [ZoneName.EXILE]: exile([makeCard({ id: 100 + id, name: `Spell ${id}` })]),
+            },
+          }),
+        },
+      });
+    }
+    const state = makeState({ games });
+    const firstRefs = new Map<number, ReturnType<typeof Selectors.getCastableZoneCards>>();
+    for (let id = 1; id <= 8; id++) {
+      firstRefs.set(id, Selectors.getCastableZoneCards(rootState(state), id));
+    }
+    for (let id = 1; id <= 8; id++) {
+      const bumped = rootState({ ...state, games: { ...games, [id]: { ...games[id], activePhase: id } } });
+      expect(Selectors.getCastableZoneCards(bumped, id)).toBe(firstRefs.get(id));
+    }
+  });
 });
 
 describe('refusal selectors', () => {

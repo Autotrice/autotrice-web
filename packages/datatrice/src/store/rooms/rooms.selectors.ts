@@ -95,7 +95,9 @@ export const Selectors = {
         return EMPTY_GAMES;
       }
       return Object.values(games).filter(game => joined[game.info.gameId]);
-    }
+    },
+    // A change in a game the user has not joined rebuilds `games`; keep the same list then.
+    { memoizeOptions: { resultEqualityCheck: shallowArrayEqual } },
   ),
 
   getRoomMessages: (state: State, roomId: number) => state.rooms.messages[roomId],

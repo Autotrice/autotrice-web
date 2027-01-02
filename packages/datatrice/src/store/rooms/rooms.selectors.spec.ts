@@ -97,6 +97,31 @@ describe('Selectors', () => {
     expect(Selectors.getJoinedGames(rootState(state), 1)).toHaveLength(0);
   });
 
+  it('getJoinedGames → keeps the same array reference when an unjoined game changes', () => {
+    const joined = makeGame({ gameId: 1 });
+    const unjoined = makeGame({ gameId: 2, playerCount: 1 });
+    const firstState = makeRoomsState({
+      rooms: { 1: makeRoom({ roomId: 1, games: { 1: joined, 2: unjoined } }) },
+      joinedGameIds: { 1: { 1: true } },
+    });
+    const first = Selectors.getJoinedGames(rootState(firstState), 1);
+
+    const updatedUnjoinedState = makeRoomsState({
+      rooms: { 1: makeRoom({ roomId: 1, games: { 1: joined, 2: makeGame({ gameId: 2, playerCount: 2 }) } }) },
+      joinedGameIds: { 1: { 1: true } },
+    });
+    expect(Selectors.getJoinedGames(rootState(updatedUnjoinedState), 1)).toBe(first);
+
+    const updatedJoined = makeGame({ gameId: 1, playerCount: 3 });
+    const updatedJoinedState = makeRoomsState({
+      rooms: { 1: makeRoom({ roomId: 1, games: { 1: updatedJoined, 2: unjoined } }) },
+      joinedGameIds: { 1: { 1: true } },
+    });
+    const next = Selectors.getJoinedGames(rootState(updatedJoinedState), 1);
+    expect(next).not.toBe(first);
+    expect(next).toEqual([updatedJoined]);
+  });
+
   it('getRoomMessages → returns messages array for roomId', () => {
     const messages = [makeMessage()];
     const state = makeRoomsState({ messages: { 1: messages } });

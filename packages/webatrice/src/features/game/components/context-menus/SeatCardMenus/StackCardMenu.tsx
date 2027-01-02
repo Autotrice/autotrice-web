@@ -78,14 +78,18 @@ export default function StackCardMenu() {
   const supportTokens = useCardSupportTokens(stackCardName);
   // An ability token carries its card's name but is never a spell: no client land-ramp rule applies.
   const ownRampSpec = stackCardMenu != null && isSelf && automateCardEffects && stackCard && !isServerAbilityToken(stackCard)
-    ? resolveLandRampSpellSpec(stackCard.name, metaForFace(cardMetaByName.get(stackCard.name), stackCard.activeFace, stackCard.name))
+    ? resolveLandRampSpellSpec(
+      stackCard.name,
+      metaForFace(cardMetaByName.get(stackCard.name), stackCard.activeFace, stackCard.name),
+      gameId,
+    )
     : null;
   const rampCardName = ownRampSpec && stackCard ? stackCard.name : null;
   useEffect(() => {
     if (rampCardName) {
-      queryClientRuleSupport(rampCardName);
+      queryClientRuleSupport(rampCardName, gameId);
     }
-  }, [rampCardName]);
+  }, [rampCardName, gameId]);
 
   return (
     <>
