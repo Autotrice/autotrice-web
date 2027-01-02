@@ -8,6 +8,7 @@ const catalog = vi.hoisted(() => ({
   lookupCard: vi.fn(),
   lookupCards: vi.fn(),
   lookupCardsByIds: vi.fn(),
+  resolveTokenArt: vi.fn(),
   preferences: { cardOverrides: {} as Record<string, string> },
 }));
 
@@ -64,6 +65,8 @@ beforeEach(() => {
   catalog.lookupCard.mockImplementation(async (name: string) => RECORDS[name] ?? record(name));
   catalog.lookupCards.mockImplementation(async (names: string[]) =>
     new Map(names.filter((n) => n !== 'Unknown token').map((n) => [n, record(n)])));
+  catalog.resolveTokenArt.mockImplementation(async ({ name }: { name: string }) =>
+    (name.startsWith('Shapeshifter') ? 'shifter-art' : null));
   catalog.lookupCardsByIds.mockImplementation(async () => new Map());
 });
 
@@ -294,5 +297,24 @@ describe('useSeatCardMetadata', () => {
     expect(result.current.resolveFaceImageUri('Nameless Back')).toBe('nameless-back.jpg');
     expect(result.current.resolveFaceImageUri('Insectile Aberration')).toBe('back.jpg');
     expect(result.current.resolveFaceImageUri('Bear')).toBeUndefined();
+  });
+
+  it('draws tokens and copies of tokens by token art, and copies of real cards as those cards', async () => {
+    const shifter = { ...battlefieldCard(1, 'Shapeshifter Token'), destroyOnZoneChange: true, types: 'Creature Shapeshifter' };
+    const copyOfToken = { ...battlefieldCard(2, 'Shapeshifter Token'), destroyOnZoneChange: true, copyOf: 'Shapeshifter Token' };
+    const persistent = battlefieldCard(3, 'Shapeshifter Token');
+    const unknownToken = { ...battlefieldCard(4, 'Oddity Token'), destroyOnZoneChange: true };
+    const copyOfCard = { ...battlefieldCard(5, 'Bear'), destroyOnZoneChange: true, copyOf: 'Bear' };
+    const cloneOfCard = { ...battlefieldCard(6, 'Bear'), destroyOnZoneChange: true };
+    const { result } = renderMetadata({
+      battlefieldCards: [shifter, copyOfToken, persistent, unknownToken, copyOfCard, cloneOfCard],
+    });
+    await waitFor(() => expect(result.current.tokenArtFor(shifter)?.scryfallId).toBe('shifter-art'));
+    expect(catalog.resolveTokenArt).toHaveBeenCalledWith(expect.objectContaining({ types: 'Creature Shapeshifter' }));
+    expect(result.current.tokenArtFor(copyOfToken)?.scryfallId).toBe('shifter-art');
+    expect(result.current.tokenArtFor(persistent)?.scryfallId).toBe('shifter-art');
+    expect(result.current.tokenArtFor(unknownToken)).toEqual({ scryfallId: undefined, basePT: undefined });
+    expect(result.current.tokenArtFor(copyOfCard)).toBeUndefined();
+    expect(result.current.tokenArtFor(cloneOfCard)).toBeUndefined();
   });
 });

@@ -4,6 +4,8 @@ import {
   fetchCollection,
   fetchNamedCard,
   fetchPrintings,
+  isTokenName,
+  resetTokenPrintingsForTests,
   postCollection,
   SCRYFALL_COLLECTION_LIMIT,
   SCRYFALL_NAME_BATCH_WINDOW_MS,
@@ -45,6 +47,8 @@ describe('URL builders', () => {
     expect(cleanScryfallName('Soldier Token')).toBe('Soldier');
     expect(cleanScryfallName('Soldier (Token)')).toBe('Soldier');
     expect(cleanScryfallName('Tokens of Value')).toBe('Tokens of Value');
+    expect(['Soldier Token', 'Soldier (Token)', 'Soldier', 'Token', 'Tokens of Value'].map(isTokenName))
+      .toEqual([true, true, false, false, false]);
   });
 });
 
@@ -174,17 +178,34 @@ describe('fetchNamedCard', () => {
 
   it('asks for the cleaned NFC name in a collection call and returns the card', async () => {
     startClock();
-    fetchMock.mockImplementation(() => respond({ data: [{ id: 'g', name: 'Goblin' }] }));
+    fetchMock.mockImplementation(() => respond({ data: [{ id: 'g', name: 'Goblin', type_line: 'Token Creature — Goblin' }] }));
 
     const card = fetchNamedCard('Goblin Token');
     await vi.advanceTimersByTimeAsync(SETTLE_MS);
 
-    await expect(card).resolves.toEqual({ id: 'g', name: 'Goblin' });
+    await expect(card).resolves.toMatchObject({ id: 'g', name: 'Goblin' });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledWith(
       'https://api.scryfall.com/cards/collection',
       expect.objectContaining({ method: 'POST', body: '{"identifiers":[{"name":"Goblin"}]}' }),
     );
+  });
+
+  it('finds the token, not the real card of the same name, and searches for it once', async () => {
+    resetTokenPrintingsForTests();
+    startClock();
+    const real = { id: 'real', name: 'Shapeshifter', layout: 'normal', type_line: 'Artifact Creature — Shapeshifter' };
+    const token = { id: 'token', name: 'Shapeshifter', layout: 'token', type_line: 'Token Creature — Shapeshifter' };
+    fetchMock.mockImplementation((url: string) => respond({ data: [url.includes('/cards/search') ? token : real] }));
+
+    const both = Promise.all([fetchNamedCard('Shapeshifter Token'), fetchNamedCard('Shapeshifter')]);
+    await vi.advanceTimersByTimeAsync(SETTLE_MS * 2);
+    expect((await both).map((card) => card?.id)).toEqual(['token', 'real']);
+
+    const again = fetchNamedCard('Shapeshifter (Token)');
+    await vi.advanceTimersByTimeAsync(SETTLE_MS * 2);
+    expect((await again)?.id).toBe('token');
+    expect(fetchMock.mock.calls.filter(([url]) => url.includes('/cards/search'))).toHaveLength(1);
   });
 
   it('sends names asked for within the window as one collection call, each resolving to its own card', async () => {

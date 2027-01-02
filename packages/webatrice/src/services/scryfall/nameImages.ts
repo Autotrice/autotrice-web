@@ -1,4 +1,4 @@
-import { cleanScryfallName, isScryfallId } from './client';
+import { cardNameKey, fetchTokenByName, isScryfallId, isTokenName } from './client';
 
 /**
  * Card pictures for cards with no known Scryfall id. Scryfall limits `/cards/named` to two requests a second and
@@ -18,18 +18,13 @@ const listeners = new Set<() => void>();
 let version = 0;
 let timer: ReturnType<typeof setTimeout> | undefined;
 
-function nameKey(name: string): string {
-  // A card named just "Token" cleans to nothing: keep the name as it is.
-  return (cleanScryfallName(name).trim() || name.trim()).toLowerCase();
-}
-
 export function peekNameImageId(name: string): string | undefined {
-  return idsByName.get(nameKey(name));
+  return idsByName.get(cardNameKey(name));
 }
 
 /** Remember a name's Scryfall id without notifying (a lookup already made for another reason). */
 export function rememberNameImage(name: string, scryfallId: string | undefined): void {
-  const key = nameKey(name);
+  const key = cardNameKey(name);
   if (key && isScryfallId(scryfallId)) {
     idsByName.set(key, scryfallId.toLowerCase());
     failedAt.delete(key);
@@ -75,15 +70,18 @@ async function flush(): Promise<void> {
     // Imported on demand: the card lookup depends on this module's siblings, so a static import would be a cycle.
     const { lookupCards } = await import('../cards/catalog/lookup');
     const results = await lookupCards(batch.map(([, name]) => name));
-    for (const [key, name] of batch) {
+    await Promise.all(batch.map(async ([key, name]) => {
       const result = results.get(name);
       if (result) {
         rememberNameImageFromLookup(name, result);
       }
+      if (!idsByName.has(key) && isTokenName(name)) {
+        rememberNameImage(name, (await fetchTokenByName(name).catch(() => null))?.id);
+      }
       if (!idsByName.has(key)) {
         failedAt.set(key, Date.now());
       }
-    }
+    }));
   } catch {
     for (const [key] of batch) {
       if (!idsByName.has(key)) {
@@ -99,7 +97,7 @@ async function flush(): Promise<void> {
 
 /** Ask for a name's Scryfall id; subscribers are told once the batch it joined has been resolved. */
 export function requestNameImage(name: string): void {
-  const key = nameKey(name);
+  const key = cardNameKey(name);
   if (!key || idsByName.has(key) || pending.has(key)) {
     return;
   }
@@ -108,7 +106,7 @@ export function requestNameImage(name: string): void {
     return;
   }
   pending.add(key);
-  queued.set(key, cleanScryfallName(name).trim() || name.trim());
+  queued.set(key, name.trim());
   timer ??= setTimeout(() => void flush(), FLUSH_DELAY_MS);
 }
 

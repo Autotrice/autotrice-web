@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   cardOverride,
+  isTokenName,
   lookupCard,
   lookupCards,
   lookupCardsByIds,
@@ -93,9 +94,19 @@ export interface TokenArt {
 /**
  * A battlefield token with no provider id (the server's Token effect
  * sends none): its art must match its characteristics, not its name.
+ * A copy is drawn as the card it copies, by name, unless that is itself
+ * a token ("Shapeshifter Token"), which a real card can share a name with.
  */
 export function isUnprintedToken(c: BattlefieldCardViewModel): boolean {
-  return !!c.destroyOnZoneChange && !c.scryfallId && !c.faceDown && !c.copyOf && !c.abilityToken && !!c.name;
+  if (c.scryfallId || c.faceDown || c.abilityToken || !c.name) {
+    return false;
+  }
+  return isTokenName(c.name) || (!!c.destroyOnZoneChange && !c.copyOf);
+}
+
+/** How a card component draws a token's art: the matching printing, or a plain generated token. */
+export function tokenArtProps(art: TokenArt): { scryfallId?: string; generated?: boolean } {
+  return art.scryfallId ? { scryfallId: art.scryfallId } : { generated: true };
 }
 
 const NO_OTHER_CARDS: readonly (readonly { name: string }[])[] = [];
@@ -405,9 +416,10 @@ export function useSeatCardMetadata({
 
   // Tokens the server made from a script carry no provider id. Their
   // art comes from a Scryfall token printing whose name, P/T, colours
-  // and rules text match what the server sent (first seen per card,
-  // so later counters or notes don't swap the art); with no match the
-  // card is drawn as a generated token, never another token's art.
+  // and rules text are most like what the server sent (first seen per
+  // card, so later counters or notes don't swap the art); when no token
+  // has the name the card is drawn as a generated token, never as a
+  // real card of that name.
   const tokenIdentities = useRef(new Map<string, TokenIdentity>());
   const [tokenArtByKey, setTokenArtByKey] = useState<Map<string, string | null>>(() => new Map());
   const identityOf = useCallback((c: BattlefieldCardViewModel): TokenIdentity | undefined => {
@@ -420,7 +432,8 @@ export function useSeatCardMetadata({
     if (known && known.name === c.name) {
       return known;
     }
-    const identity: TokenIdentity = { name: c.name, pt: c.pt ?? '', color: c.color ?? '', annotation: c.annotation ?? '' };
+    const identity: TokenIdentity = { name: c.name, pt: c.pt ?? '', color: c.color ?? '', annotation: c.annotation ?? '',
+      ...(c.types ? { types: c.types } : {}) };
     tokenIdentities.current.set(cardKey, identity);
     return identity;
   }, []);
@@ -461,7 +474,11 @@ export function useSeatCardMetadata({
     if (!identity) {
       return undefined;
     }
-    return { scryfallId: tokenArtByKey.get(tokenIdentityKey(identity)) ?? undefined, basePT: identity.pt || undefined };
+    const id = tokenArtByKey.get(tokenIdentityKey(identity));
+    if (id === null && !c.tokenScript && !isTokenName(c.name)) {
+      return undefined; // no token has this name: a token made as a copy of a real card, which draws as that card
+    }
+    return { scryfallId: id ?? undefined, basePT: identity.pt || undefined };
   }, [identityOf, tokenArtByKey]);
 
   const describeCard = useCallback((cardName: string): FilterableCard => {

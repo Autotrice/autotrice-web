@@ -3,6 +3,7 @@ import { CARD_BACK_URL, CARD_CORNER_RADIUS, CARD_HEIGHT, CARD_WIDTH } from '../S
 import Card from '../SeatCard/SeatCard';
 import type { BattlefieldCardViewModel, PlayerCardViewModel } from './playerBoard.types';
 import { useSeatZonesContext } from './PlayerSeatContext';
+import { tokenArtProps } from './useSeatCardMetadata';
 
 export interface SeatDragGhostCardsProps {
   cards: readonly PlayerCardViewModel[];
@@ -12,7 +13,7 @@ export interface SeatDragGhostCardsProps {
 }
 
 export default function SeatDragGhostCards({ cards, zone, lent, origin }: SeatDragGhostCardsProps) {
-  const { cardMetaByName, resolveFaceImageUri } = useSeatZonesContext();
+  const { cardMetaByName, resolveFaceImageUri, tokenArtFor } = useSeatZonesContext();
   return (
     <>
       {cards.map((c, i) => {
@@ -28,6 +29,8 @@ export default function SeatDragGhostCards({ cards, zone, lent, origin }: SeatDr
         // fields undefined, and Card handles that gracefully.
         const bc = c as BattlefieldCardViewModel;
         const baseMeta = cardMetaByName.get(c.name);
+        const tokenArt = zone === 'battlefield' ? tokenArtFor(bc) : undefined;
+        const basePT = tokenArt ? tokenArt.basePT : baseMeta?.pt;
         const isLibraryBack = zone === 'library' && !lent;
         return (
           <div
@@ -62,15 +65,16 @@ export default function SeatDragGhostCards({ cards, zone, lent, origin }: SeatDr
               <Card
                 id={c.id}
                 name={c.name}
-                scryfallId={c.scryfallId || baseMeta?.scryfallId}
-                pt={bc.pt || (bc.faceDown ? undefined : baseMeta?.pt)}
-                basePT={baseMeta?.pt}
+                {...(tokenArt
+                  ? tokenArtProps(tokenArt)
+                  : { scryfallId: c.scryfallId || baseMeta?.scryfallId, imageUri: resolveFaceImageUri(c.name) })}
+                pt={bc.pt || (bc.faceDown ? undefined : basePT)}
+                basePT={basePT}
                 annotation={bc.annotation}
                 originalOwnerName={bc.originalOwnerName}
                 damage={bc.damage}
                 counters={bc.counters}
                 faceDown={bc.faceDown}
-                imageUri={resolveFaceImageUri(c.name)}
               />
             )}
           </div>

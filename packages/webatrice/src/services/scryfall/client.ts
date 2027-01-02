@@ -11,9 +11,49 @@ export const SCRYFALL_NAME_BATCH_WINDOW_MS = 25;
 const TOKEN_SUFFIX_RE = /\s*\(?\bToken\b\)?\s*$/i;
 const shareCard = createSharedRequestPool<ScryfallCard | null>();
 const sharePrintings = createSharedRequestPool<ScryfallCard[]>();
+const tokenPrintings = new Map<string, ScryfallCard[]>();
+
+/** Test seam: forget the token searches already answered. */
+export function resetTokenPrintingsForTests(): void {
+  tokenPrintings.clear();
+}
 
 export function cleanScryfallName(name: string): string {
   return name.replace(TOKEN_SUFFIX_RE, '');
+}
+
+/**
+ * A name in the server's and Cockatrice's token form ("Shapeshifter Token", "Soldier (Token)"). Scryfall prints
+ * tokens without the suffix, so it is what tells the token from a real card of the same name: resolve such a name
+ * to a token only, and never key a cache by the cleaned name alone.
+ */
+export function isTokenName(name: string): boolean {
+  return TOKEN_SUFFIX_RE.test(name) && cleanScryfallName(name).trim() !== '';
+}
+
+/** A lookup key that keeps "Shapeshifter Token" apart from the card "Shapeshifter". */
+export function cardNameKey(name: string): string {
+  const clean = (cleanScryfallName(name).trim() || name.trim()).toLowerCase();
+  return isTokenName(name) ? `${clean} token` : clean;
+}
+
+/** A single-faced token printed as `name` (an emblem is a different object). */
+function isTokenPrintingNamed(card: ScryfallCard, name: string): boolean {
+  return !card.card_faces?.length
+    && (!card.layout || card.layout === 'token')
+    && (card.type_line ?? '').includes('Token')
+    && card.name.normalize('NFC').trim().toLowerCase() === normalizedName(name).toLowerCase();
+}
+
+/**
+ * The printings that show a token called `name`: single-faced ones, or when there are none (Incubator) double-faced
+ * ones with it on the front. A back face never counts: the picture of "Dinosaur // Treasure" is the Dinosaur.
+ */
+export function tokenPrintingsNamed(cards: readonly ScryfallCard[], name: string): ScryfallCard[] {
+  const single = cards.filter((card) => isTokenPrintingNamed(card, name));
+  const wanted = normalizedName(name).toLowerCase();
+  return single.length ? single : cards.filter((card) => card.layout === 'double_faced_token'
+    && card.card_faces?.[0]?.name?.normalize('NFC').trim().toLowerCase() === wanted);
 }
 
 function normalizedName(name: string): string {
@@ -24,7 +64,7 @@ function cardKey(hint: ScryfallCardHint): string {
   if (hint.scryfallId) {
     return JSON.stringify(['id', hint.scryfallId]);
   }
-  return JSON.stringify([normalizedName(hint.name).toLowerCase(), hint.set?.toLowerCase() ?? '', hint.collectorNumber ?? '']);
+  return JSON.stringify([cardNameKey(hint.name.normalize('NFC')), hint.set?.toLowerCase() ?? '', hint.collectorNumber ?? '']);
 }
 
 export function chunkForCollection<T>(items: readonly T[]): T[][] {
@@ -79,11 +119,17 @@ function sendQueuedNames(): void {
  * milliseconds of each other (a hand, a stack, a board drawing for the first time) go out as one
  * `/cards/collection` call of up to 75 names instead of one `/cards/named` call each.
  */
-export function fetchNamedCard(name: string, signal?: AbortSignal): Promise<ScryfallCard | null> {
-  return shareCard(cardKey({ name }), (sharedSignal) => new Promise((resolve, reject) => {
+export async function fetchNamedCard(name: string, signal?: AbortSignal): Promise<ScryfallCard | null> {
+  const card = await shareCard(cardKey({ name }), (sharedSignal) => new Promise((resolve, reject) => {
     queuedNames.push({ hint: { name }, signal: sharedSignal, resolve, reject });
     nameBatchTimer ??= setTimeout(sendQueuedNames, SCRYFALL_NAME_BATCH_WINDOW_MS);
   }), signal);
+  return card ?? (isTokenName(name) ? fetchTokenByName(name, signal) : null);
+}
+
+/** The newest token printed as `name`, for a token whose name alone finds a real card. */
+export async function fetchTokenByName(name: string, signal?: AbortSignal): Promise<ScryfallCard | null> {
+  return tokenPrintingsNamed(await fetchTokenPrintings(name, signal), name)[0] ?? null;
 }
 
 export function fetchCardById(id: string, signal?: AbortSignal): Promise<ScryfallCard | null> {
@@ -145,7 +191,8 @@ async function fetchChunk(chunk: PendingCard[]): Promise<void> {
           && matchesName(card)) : undefined;
       // The whole name before one face of a split or double-faced card, so "Ice" never takes "Fire // Ice" over a card named Ice.
       const byName = hint.scryfallId || hint.set ? undefined
-        : cards.find((card) => nameOf(card) === wanted) ?? cards.find(matchesName);
+        : isTokenName(hint.name) ? cards.find((card) => isTokenPrintingNamed(card, hint.name))
+          : cards.find((card) => nameOf(card) === wanted) ?? cards.find(matchesName);
       resolve(exact ?? byName ?? null);
     }
   } catch (error) {
@@ -205,20 +252,30 @@ export async function fetchCollectionByIds(ids: readonly string[], signal?: Abor
 /**
  * Every Scryfall token printing named exactly `name` (" Token" suffix
  * stripped), newest first. Tokens are "extras" to Scryfall's search, so
- * the plain `fetchPrintings` query never sees them.
+ * the plain `fetchPrintings` query never sees them. An answer is kept
+ * for the session: every token of that name is matched against it.
  */
 export function fetchTokenPrintings(name: string, signal?: AbortSignal): Promise<ScryfallCard[]> {
   const exact = normalizedName(name);
+  const known = tokenPrintings.get(exact.toLowerCase());
+  if (known) {
+    return Promise.resolve(known);
+  }
   const q = `!"${exact.replace(/"/g, '\\"')}" t:token include:extras`;
   const url = scryfallSearchUrl(q, 'unique=prints&order=released&dir=desc');
   return sharePrintings(`token:${exact.toLowerCase()}`, async (sharedSignal) => {
     try {
       const response = await scheduleScryfallRequest(url, { signal: sharedSignal });
       if (!response.ok) {
+        if (response.status === 404) {
+          tokenPrintings.set(exact.toLowerCase(), []);
+        }
         return [];
       }
       const body = await response.json() as { data?: ScryfallCard[] };
-      return body.data ?? [];
+      const printings = body.data ?? [];
+      tokenPrintings.set(exact.toLowerCase(), printings);
+      return printings;
     } catch (error) {
       rethrowCancellationOrRateLimit(error);
       return [];

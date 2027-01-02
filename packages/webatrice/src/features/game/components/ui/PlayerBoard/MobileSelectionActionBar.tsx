@@ -19,6 +19,7 @@ import {
   useSeatInteractionContext,
   useSeatZonesContext,
 } from './PlayerSeatContext';
+import { tokenArtProps } from './useSeatCardMetadata';
 
 /**
  * Touch-friendly action bar shown on mobile/tablet or coarse-pointer devices whenever
@@ -36,6 +37,7 @@ export default function MobileSelectionActionBar() {
     isSelf,
     menuOwnerId,
     stackDisplayList,
+    tokenArtFor,
   } = useSeatZonesContext();
   const { openSeatCardMenu } = useSeatCommandsContext();
   const {
@@ -108,9 +110,12 @@ export default function MobileSelectionActionBar() {
   };
 
   const inspectCard = () => {
+    const tokenArt = primaryBf && tokenArtFor(primaryBf);
     const preview = {
       name: primary.name,
-      scryfallId: primary.scryfallId || cardMetaByName.get(primary.name)?.scryfallId,
+      ...(tokenArt
+        ? tokenArtProps(tokenArt)
+        : { scryfallId: primary.scryfallId || cardMetaByName.get(primary.name)?.scryfallId }),
       ...(primaryBf?.pt ? { pt: primaryBf.pt } : {}),
       ...(primary.annotation ? { annotation: primary.annotation } : {}),
       ...(primary.counters ? { counters: primary.counters } : {}),

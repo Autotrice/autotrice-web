@@ -1,5 +1,6 @@
 import { act, render, renderHook, screen } from '@testing-library/react';
 
+import { rememberNameImage, resetNameImagesForTests } from '@app/services';
 import { CardPreviewProvider, createCardPreviewStore, type HoverZoom } from '../CardPreviewContext';
 import { HoverCardZoom } from './HoverCardZoom';
 import { CARD_ASPECT, SELECTION_BAR_CLEARANCE_PX, VIEWPORT_MARGIN } from './previewLayout';
@@ -91,6 +92,22 @@ describe('HoverCardZoom', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.useRealTimers();
+  });
+
+  it('draws a token with no printing as a plain card, never a real card by name', () => {
+    resetNameImagesForTests();
+    rememberNameImage('Shapeshifter', 'f15f2638-3895-459a-84af-fb91de06c395');
+    rememberNameImage('Shapeshifter Token', 'f15f2638-3895-459a-84af-fb91de06c395');
+    const store = createCardPreviewStore();
+    render(
+      <CardPreviewProvider store={store}>
+        <HoverCardZoom />
+      </CardPreviewProvider>,
+    );
+    act(() => store.setHoveredCard({ name: 'Shapeshifter Token', generated: true }, anchor));
+    act(() => vi.advanceTimersByTime(HOVER_ZOOM_DELAY_MS));
+    expect(screen.getByTestId('hover-card-zoom').innerHTML).not.toContain('cards.scryfall.io');
+    resetNameImagesForTests();
   });
 
   it('shows the hovered card large beside it and hides when the pointer leaves', () => {
