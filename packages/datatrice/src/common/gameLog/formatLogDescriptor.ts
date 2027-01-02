@@ -299,9 +299,23 @@ function renderCardResolved(params: LogParamsByKind['cardResolved'], context: Lo
   return line('GameLog.cardResolved.message', { actor: p(playerName(params.actor)), card: c(params.cardName) });
 }
 
+/** ABILITY_ACTIVATED's reason in a player's words. The server joins its parts with '; ', and a part may hold one too. */
+function activationReason(reason: string, label: LogContext['label']): string {
+  return reason
+    // Its prompt is open and nothing went wrong; in the log it would read like a problem.
+    .replace(/(?:^|; )choose what pays the cost(?=; |$)/, '')
+    .replace('cost not paid; pay it by hand or with Command_PayCost', () => label('abilityActivated.costNotPaid'))
+    .replace('cost not checked or paid; pay it by hand or send pay_cost', () => label('abilityActivated.costNotChecked'))
+    .replace(/^; /, '');
+}
+
 function renderAbilityActivated(params: LogParamsByKind['abilityActivated'], context: LogContext): FormattedLog | null {
-  const { playerName, line, c } = context;
-  return line('GameLog.abilityActivated.message', { actor: p(playerName(params.actor)), card: c(params.cardName) });
+  const { playerName, line, label, c } = context;
+  const values = { actor: p(playerName(params.actor)), card: c(params.cardName) };
+  const reason = activationReason(params.reason, label);
+  return reason
+    ? line('GameLog.abilityActivated.reason', { ...values, reason })
+    : line('GameLog.abilityActivated.message', values);
 }
 
 function renderTriggerOffered(params: LogParamsByKind['triggerOffered'], context: LogContext): FormattedLog | null {

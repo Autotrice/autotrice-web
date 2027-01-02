@@ -228,8 +228,10 @@ export function formatTriggerOffered(game: Enriched.GameEntry, playerId: number,
   return entry('triggerOffered', { actor: logPlayer(game, playerId), cardName });
 }
 
-export function formatAbilityActivated(game: Enriched.GameEntry, playerId: number, cardName: string): LogDescriptor {
-  return entry('abilityActivated', { actor: logPlayer(game, playerId), cardName });
+export function formatAbilityActivated(
+  game: Enriched.GameEntry, playerId: number, cardName: string, reason: string,
+): LogDescriptor {
+  return entry('abilityActivated', { actor: logPlayer(game, playerId), cardName, reason });
 }
 
 export function formatCardPartiallyResolved(
