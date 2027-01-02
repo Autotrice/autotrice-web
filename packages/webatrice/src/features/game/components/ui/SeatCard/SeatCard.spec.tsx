@@ -349,9 +349,10 @@ describe('SeatCard image', () => {
     expect(imgSrc(container)).toBe(`https://cards.scryfall.io/large/front/${ID[0]}/${ID[1]}/${ID}.jpg`);
   });
 
-  it('loads a name-only card by its exact name without the Token suffix', () => {
+  it('loads a name-only token by its token picture, not that of a real card with the name', () => {
     resetNameImagesForTests();
-    rememberNameImage('Rhino, Warrior', ID);
+    rememberNameImage('Rhino, Warrior', '1f1a2b3c-4d5e-4f60-8a7b-9c0d1e2f3a4b');
+    rememberNameImage('Rhino, Warrior Token', ID);
     const { container } = render(<Card name="Rhino, Warrior Token" />);
     expect(imgSrc(container)).toBe(`https://cards.scryfall.io/large/front/${ID[0]}/${ID[1]}/${ID}.jpg`);
     resetNameImagesForTests();

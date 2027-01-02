@@ -14,6 +14,7 @@ import {
   useSeatMenusContext,
   useSeatZonesContext,
 } from '../../ui/PlayerBoard/PlayerSeatContext';
+import { tokenArtProps } from '../../ui/PlayerBoard/useSeatCardMetadata';
 import type { BattlefieldCardViewModel } from '../../ui/PlayerBoard/playerBoard.types';
 import { useSeatCardFocus } from '../../ui/PlayerBoard/useSeatCardFocus';
 import { cardLabel } from '../../ui/SeatCard/cardLabel';
@@ -367,7 +368,7 @@ const BattlefieldContent = memo(function BattlefieldContent() {
   const battlefieldArt = (c: BattlefieldCardViewModel) => {
     const tokenArt = tokenArtFor(c);
     if (tokenArt) {
-      return tokenArt.scryfallId ? { scryfallId: tokenArt.scryfallId } : { generated: true };
+      return tokenArtProps(tokenArt);
     }
     return {
       scryfallId: c.scryfallId || cardMetaFor(c, cardMetaByName)?.scryfallId,

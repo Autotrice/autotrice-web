@@ -7,7 +7,10 @@ import type { ScryfallCard } from '../../scryfall/types';
 import { pickTokenPrinting, resetTokenArtCache, resolveTokenArt, tokenPrintingMatches, type TokenIdentity } from './tokenIdentity';
 
 const fetchTokenPrintings = vi.hoisted(() => vi.fn());
-vi.mock('../../scryfall/client', () => ({ fetchTokenPrintings }));
+vi.mock('../../scryfall/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../scryfall/client')>()),
+  fetchTokenPrintings,
+}));
 
 // Forge token scripts are read at runtime from a Forge checkout (never copied into the repo):
 // FORGE_TOKENSCRIPTS, or the tokenscripts folder beside FORGE_CARDSFOLDER. Skipped when neither is set.
@@ -71,11 +74,11 @@ describe.skipIf(!haveScripts)('token identity from real Forge token scripts', ()
     expect(pickTokenPrinting(tithe, [dinosaurTreasure])).toBeUndefined();
   });
 
-  it('a plain Human (w_1_1_human, Adeline) takes a plain white 1/1 Human, never a lifelink or ward one', () => {
+  it('a plain Human (w_1_1_human, Adeline) takes a plain white 1/1 Human before a lifelink or ward one', () => {
     const human = serverTokenFromScript('w_1_1_human');
     expect(human).toMatchObject({ name: 'Human Token', pt: '1/1', color: 'w', annotation: '' });
     expect(pickTokenPrinting(human, [lifelinkHuman, wardHuman, redHuman, plainHuman])?.id).toBe('tinr-human');
-    expect(pickTokenPrinting(human, [lifelinkHuman, wardHuman, redHuman, humanCleric])).toBeUndefined();
+    expect(pickTokenPrinting(human, [wardHuman, lifelinkHuman, humanCleric])?.id).toBe('twho-ward-human');
   });
 
   it('a lifelink Human Cleric (Outlaws\' Merriment) stays distinct from the plain Human', () => {
@@ -89,6 +92,46 @@ describe.skipIf(!haveScripts)('token identity from real Forge token scripts', ()
   it('a ward Human (w_1_1_human_ward) takes the ward printing, not the plain one', () => {
     const ward = serverTokenFromScript('w_1_1_human_ward');
     expect(pickTokenPrinting(ward, [plainHuman, lifelinkHuman, wardHuman])?.id).toBe('twho-ward-human');
+  });
+});
+
+describe('pickTokenPrinting', () => {
+  // The Shapeshifter tokens Scryfall lists, and the real card of that name.
+  const shifter = (id: string, pt: string, colors: string[], oracle_text = 'Changeling') => token(id, {
+    name: 'Shapeshifter', type_line: 'Token Creature — Shapeshifter', colors, oracle_text,
+    power: pt.split('/')[0], toughness: pt.split('/')[1],
+  });
+  const realCard: ScryfallCard = {
+    id: 'real', name: 'Shapeshifter', layout: 'normal', type_line: 'Artifact Creature — Shapeshifter', colors: [],
+  };
+  const printings = [
+    realCard, shifter('big', '3/2', []), shifter('deathtouch', '*/*', [], 'Changeling\nDeathtouch'),
+    shifter('blue', '2/2', ['U']), shifter('small', '1/1', []),
+  ];
+  const sent: TokenIdentity = {
+    name: 'Shapeshifter Token', pt: '1/1', color: '', types: 'Creature Shapeshifter',
+    annotation: 'Changeling (This token is every creature type.)',
+  };
+
+  it('takes the token with the P/T and colour the server sent, never the real card', () => {
+    expect(pickTokenPrinting(sent, printings)?.id).toBe('small');
+    expect(pickTokenPrinting({ ...sent, pt: '2/2', color: 'u' }, printings)?.id).toBe('blue');
+    expect(pickTokenPrinting(sent, [realCard])).toBeUndefined();
+  });
+
+  it('still shows the token of its colour when counters or effects changed its P/T', () => {
+    expect(pickTokenPrinting({ ...sent, pt: '4/4', color: 'u' }, printings)?.id).toBe('blue');
+  });
+
+  it('prefers the printing with the types the server sent', () => {
+    const artifactHuman = token('artifact', { type_line: 'Token Artifact Creature — Human', power: '2', toughness: '2', colors: ['W'] });
+    const human: TokenIdentity = { name: 'Human Token', pt: '2/2', color: 'w', types: 'Creature Human' };
+    expect(pickTokenPrinting(human, [artifactHuman, plainHuman])?.id).toBe('tinr-human');
+  });
+
+  it('takes a double-faced token only by its front face', () => {
+    expect(pickTokenPrinting({ name: 'Dinosaur Token' }, [dinosaurTreasure])?.id).toBe('f17-dino-treasure');
+    expect(pickTokenPrinting({ name: 'Treasure Token' }, [dinosaurTreasure])).toBeUndefined();
   });
 });
 

@@ -4,7 +4,7 @@ import { useArtPacks, usePreference } from '@app/hooks';
 import { ScryfallImageSize } from '@autotrice/data';
 import { CardImage, FoilLayer } from '@app/components';
 import type { FoilFinish } from '@app/types';
-import { cardImageUrlByIdOrExactName, cleanScryfallName } from '@app/services';
+import { cardImageUrlByIdOrExactName } from '@app/services';
 import { CARD_BACK_URL, CARD_CORNER_RADIUS, CARD_HEIGHT, CARD_WIDTH } from './cardSize';
 import { anchorOf, useCardPreviewActions, type PreviewCard } from '../CardPreviewContext';
 import { onTouchTap } from '../../../hooks/touchGesture';
@@ -153,20 +153,15 @@ function Card({
   // `png` (lossless 745×1040, ~200KB) and looks basically identical
   // at our display size. Faster load matters more here than the
   // slight quality bump.
-  // Scryfall names tokens without the "Token" suffix — a card the
-  // server calls "Rhino Warrior Token" resolves as "Rhino Warrior"
-  // on `/cards/named?exact=`. Strip the suffix (with or without
-  // parens) before hitting the endpoint so tokens spawned via
-  // Command_CreateToken with the Cockatrice-style " Token" naming
-  // still get art.
-  const scryfallLookupName = cleanScryfallName(name) || name;
+  // The name goes through as it is: its " Token" suffix is what keeps a token from
+  // taking the picture of a real card with the same name.
   const imageUrl = faceDown
     ? CARD_BACK_URL
     : generated
       ? undefined
       : imageUri
         ? imageUri
-        : cardImageUrlByIdOrExactName({ scryfallId, name: scryfallLookupName }, ScryfallImageSize.Large, artPacks);
+        : cardImageUrlByIdOrExactName({ scryfallId, name }, ScryfallImageSize.Large, artPacks);
 
   // Cockatrice paints a face-down card's label as `"# {id}"` (see
   // `AbstractCardItem::paintPicture`). We use the same "# " prefix so

@@ -12,6 +12,7 @@ vi.mock('../SeatCard/SeatCard', () => ({
 const seat = {
   cardMetaByName: new Map([['Bear', { typeLine: 'Creature', pt: '2/2' }]]),
   resolveFaceImageUri: () => undefined,
+  tokenArtFor: () => undefined,
 } as unknown as PlayerSeat;
 
 function renderGhost(props: Partial<SeatDragGhostCardsProps>) {

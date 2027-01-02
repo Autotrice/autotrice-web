@@ -3,7 +3,7 @@ import type { ServerInfo_Prompt } from '@autotrice/sockatrice/generated';
 
 import { CardImage } from '@app/components';
 import { useArtPacks } from '@app/hooks';
-import { cardImageUrlByIdOrExactName, cleanScryfallName } from '@app/services';
+import { cardImageUrlByIdOrExactName } from '@app/services';
 import { useAppSelector } from '@app/store';
 
 import { useGameId } from '../../components/ui/GameIdContext';
@@ -70,7 +70,7 @@ export default function PromptCardArt({ prompt }: { prompt: ServerInfo_Prompt })
   const discovered = prompt.sourceCardName !== name;
   const card = findCard(players, discovered ? -1 : prompt.sourceCardId, name, prompt.casterPlayerId);
   const src = cardImageUrlByIdOrExactName(
-    { scryfallId: card?.providerId, name: cleanScryfallName(name) || name },
+    { scryfallId: card?.providerId, name },
     ScryfallImageSize.Normal,
     artPacks,
   );

@@ -84,10 +84,11 @@ describe('Scryfall image URLs', () => {
       expect(getScryfallUrlByName('Jace, the Mind Sculptor')).not.toContain('api.scryfall.com');
     });
 
-    it('strips a trailing Token suffix, with or without parens, before resolving', () => {
-      rememberNameImage('Soldier', ID);
+    it('reads a Token suffix with or without parens, and keeps it apart from a real card of the name', () => {
+      rememberNameImage('Soldier Token', ID);
       expect(getScryfallUrlByName('Soldier (Token)')).toBe(cdn('small'));
       expect(getScryfallUrlByName('soldier token')).toBe(cdn('small'));
+      expect(getScryfallUrlByName('Soldier')).toBe(PENDING_CARD_IMAGE_URL);
     });
 
     it('does not strip "Token" from the middle of a name or a fused word', () => {

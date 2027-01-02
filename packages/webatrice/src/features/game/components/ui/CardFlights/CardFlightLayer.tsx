@@ -4,7 +4,7 @@ import { ScryfallImageSize } from '@autotrice/data';
 import { ZoneName } from '@autotrice/sockatrice';
 
 import { useAnimationPreference, useArtPacks } from '@app/hooks';
-import { cardImageUrlByIdOrExactName, cleanScryfallName } from '@app/services';
+import { cardImageUrlByIdOrExactName } from '@app/services';
 
 import { useGameId } from '../GameIdContext';
 import { useJustRewound } from '../ReplayRewindContext';
@@ -182,9 +182,8 @@ function useFlightImage() {
     if (request.faceDown || !request.name) {
       return CARD_BACK_URL;
     }
-    const name = cleanScryfallName(request.name) || request.name;
     return cardImageUrlByIdOrExactName(
-      { scryfallId: request.providerId, name }, ScryfallImageSize.Large, artPacks,
+      { scryfallId: request.providerId, name: request.name }, ScryfallImageSize.Large, artPacks,
     ) ?? null;
   };
 }

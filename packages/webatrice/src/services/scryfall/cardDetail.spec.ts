@@ -28,7 +28,9 @@ function collectionAnswer(missing: () => string[] = () => []) {
       return { ok: true, json: async () => ({ id: 'x', name: 'X' }) };
     }
     const names = (JSON.parse(String(init?.body)) as { identifiers: { name: string }[] }).identifiers.map(({ name }) => name);
-    return { ok: true, json: async () => ({ data: names.filter((name) => !missing().includes(name)).map((name) => ({ id: 'x', name })) }) };
+    const data = names.filter((name) => !missing().includes(name))
+      .map((name) => ({ id: 'x', name, ...(name === 'Soldier' ? { type_line: 'Token Creature — Soldier' } : {}) }));
+    return { ok: true, json: async () => ({ data }) };
   };
 }
 

@@ -36,9 +36,9 @@ describe('BigCardPreview image', () => {
       .toBe(`https://cards.scryfall.io/large/front/${ID[0]}/${ID[1]}/${ID}.jpg`);
   });
 
-  it('zooms a name-only card by its name without the Token suffix', () => {
+  it('zooms a name-only token by its token picture', () => {
     resetNameImagesForTests();
-    rememberNameImage('Rhino, Warrior', NAME_ID);
+    rememberNameImage('Rhino, Warrior Token', NAME_ID);
     expect(renderOpenOn({ name: 'Rhino, Warrior Token' }))
       .toBe(`https://cards.scryfall.io/large/front/7/a/${NAME_ID}.jpg`);
     resetNameImagesForTests();

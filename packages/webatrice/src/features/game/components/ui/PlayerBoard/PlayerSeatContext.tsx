@@ -101,6 +101,7 @@ export type SeatZonesSlice = Pick<
   | 'namedCounters'
   | 'playerId'
   | 'resolveFaceImageUri'
+  | 'tokenArtFor'
   | 'revealTargets'
   | 'seat'
   | 'seatGrid'
@@ -325,6 +326,7 @@ export function PlayerSeatProvider({ value, children }: { value: PlayerSeat; chi
     namedCounters: value.namedCounters,
     playerId: value.playerId,
     resolveFaceImageUri: value.resolveFaceImageUri,
+    tokenArtFor: value.tokenArtFor,
     revealTargets: value.revealTargets,
     seat: value.seat,
     seatGrid: value.seatGrid,
@@ -374,6 +376,7 @@ export function PlayerSeatProvider({ value, children }: { value: PlayerSeat; chi
     value.namedCounters,
     value.playerId,
     value.resolveFaceImageUri,
+    value.tokenArtFor,
     value.revealTargets,
     value.seat,
     value.seatGrid,
