@@ -108,7 +108,7 @@ export const primitiveReducers = {
   }>>,
 
   gamePlayersReplaced: ((state, action) => {
-    const { gameId, players, order, resync } = action.payload;
+    const { gameId, players, order, resync, keepDismissedNotices } = action.payload;
     const game = state.games[gameId];
     if (!game) {
       return;
@@ -127,12 +127,16 @@ export const primitiveReducers = {
       // the ones the new board still supports.
       keepResyncNotices(game);
     } else {
-      // A start or restart: the last game's offers and alerts are over.
+      // A start or restart (or a full-state snapshot whose fields 44-49 replace the open notices right after):
+      // drop the previous notice fields. Keep dismissedNotices inside one running game so noticeStateSnapshot
+      // filters the incoming fields instead of resurrecting dismissed notices.
       delete game.commanderReturns;
       delete game.sagaSacrifices;
       delete game.lethalAlerts;
       delete game.gameEndEffects;
-      delete game.dismissedNotices;
+      if (!keepDismissedNotices) {
+        delete game.dismissedNotices;
+      }
     }
     // Seat order from the server's ordered player list when provided; otherwise
     // fall back to the map's key order (numeric). Keep only ids that are present.
@@ -150,6 +154,8 @@ export const primitiveReducers = {
     order?: number[];
     /** The snapshot is a resync inside the game that is running, not a start or an end. */
     resync?: boolean;
+    /** Keeps locally dismissed notice ids when a running game receives a full-state snapshot whose NoticeState follows. */
+    keepDismissedNotices?: boolean;
   }>>,
 
   // Event_StackChanged carries the server's complete game-wide stack order (bottom to top) after
