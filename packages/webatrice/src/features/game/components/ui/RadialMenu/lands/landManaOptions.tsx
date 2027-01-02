@@ -7,6 +7,7 @@ import { isSameBoardCard } from '../../../../utils/boardCardKey';
 import { cardMetaFor } from '../../../battlefield/Battlefield/tokenScriptMeta';
 import type { BattlefieldCardViewModel } from '../../PlayerBoard/playerBoard.types';
 import type { LandManaPick } from '../../PlayerBoard/useLandTapMana';
+import type { LandManaContext, ManaColorCode } from '../../SeatCard/manaIndicators';
 import {
   grantInDoubt,
   hasSacrificeManaAbility,
@@ -18,10 +19,8 @@ import {
   metaWithoutPaidMana,
   resolveLandTapSideEffect,
   resolveTapManaEntries,
-  type LandManaContext,
   type ManaPickCost,
-  type ManaColorCode,
-} from '../../SeatCard/manaIndicators';
+} from '../../SeatCard/legacyManaFallback';
 import { serverManaIsAuthoritative, serverTapOptions, type ServerTapOption } from '../../SeatCard/serverMana';
 import { shownFaceName } from '../../../context-menus/CardContextMenu/castFaces';
 import type { RadialOption, RadialStep } from '../radialMenu.types';
