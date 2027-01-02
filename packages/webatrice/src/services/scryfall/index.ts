@@ -11,7 +11,7 @@ export {
   type ScryfallDetailFace,
   type ScryfallImageUris,
 } from './cardDetail';
-export { cleanScryfallName, isScryfallId } from './client';
+export { cleanScryfallName, isScryfallId, isTokenName } from './client';
 export {
   getNameImagesVersion,
   peekNameImageId,

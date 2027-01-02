@@ -10,7 +10,12 @@ import { usePreference } from '@app/hooks';
 import { useIsTargetingStackLocked } from '../../../hooks/boardInteractionMode';
 import { useGameId } from '../GameIdContext';
 import ContextMenuEntries from '../../context-menus/ContextMenu/ContextMenuEntries';
-import { usePlayerSeatContext } from '../PlayerBoard/PlayerSeatContext';
+import {
+  useSeatCommandsContext,
+  useSeatInteractionContext,
+  useSeatMenusContext,
+  useSeatZonesContext,
+} from '../PlayerBoard/PlayerSeatContext';
 import { useHorizontalWheelScroll } from '../../../hooks/useHorizontalWheelScroll';
 import { useSeatCardFocus } from '../PlayerBoard/useSeatCardFocus';
 import { cardLabel } from '../SeatCard/cardLabel';
@@ -31,25 +36,29 @@ export default function HandZone() {
     flipHandCardBacks,
     handCount,
     handDisplayList,
-    handMenuItems,
     handOnTop,
     handPileOptions,
     handRef,
     handSize,
     handZoneRef,
     horizontalHand,
-    isDragging,
     isSelf,
     landManaContext,
     menuOwnerId,
     name,
-    onCardDoubleClick,
-    openSeatCardMenu,
     playerId,
     seatGrid,
-    selection,
+  } = useSeatZonesContext();
+  const {
+    onCardDoubleClick,
+    openSeatCardMenu,
     startSeatCardDrag,
-  } = usePlayerSeatContext();
+  } = useSeatCommandsContext();
+  const {
+    isDragging,
+    selection,
+  } = useSeatInteractionContext();
+  const { handMenuItems } = useSeatMenusContext();
   const keysHintId = useId();
   useHorizontalWheelScroll(handRef);
   const { t } = useTranslation();

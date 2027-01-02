@@ -26,7 +26,8 @@ function useLandscapeCard(name: string | undefined): boolean {
 }
 
 interface PreviewCardImageProps {
-  src: string;
+  /** Null draws the plain card with its name. */
+  src: string | null;
   name?: string;
   className?: string;
   style?: CSSProperties;

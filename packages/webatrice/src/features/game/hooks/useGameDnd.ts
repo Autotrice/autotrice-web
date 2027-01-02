@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStore } from 'react-redux';
 import { pointerWithin } from '@dnd-kit/core';
@@ -401,5 +401,8 @@ export function useGameDnd({
     [handleSeatDragEnd, endDragEscape],
   );
 
-  return { handleDragStart, handleDragEnd, handleDragCancel, collisionDetection, activeSeatDrag, moveSeatCards, faceChooser };
+  return useMemo(
+    () => ({ handleDragStart, handleDragEnd, handleDragCancel, collisionDetection, activeSeatDrag, moveSeatCards, faceChooser }),
+    [handleDragStart, handleDragEnd, handleDragCancel, activeSeatDrag, moveSeatCards, faceChooser],
+  );
 }

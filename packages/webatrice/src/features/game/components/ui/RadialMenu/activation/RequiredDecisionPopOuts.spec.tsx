@@ -663,4 +663,51 @@ describe('board pick keyboard and contextmenu', () => {
     expect(event.defaultPrevented).toBe(false);
     expect(cardListenerFired).toBe(true);
   });
+
+  it('scopes the board-pick observer to game-container, skips unrelated mutations, and cleans up', async () => {
+    const container = document.createElement('div');
+    container.setAttribute('data-testid', 'game-container');
+    document.body.appendChild(container);
+    added.push(container);
+
+    const card = document.createElement('div');
+    card.setAttribute('data-card-id', '60');
+    card.setAttribute('data-card-owner', '1');
+    card.setAttribute('data-card-zone', 'table');
+    card.getBoundingClientRect = () => ({
+      left: 300, top: 300, width: 100, height: 140, right: 400, bottom: 440, x: 300, y: 300, toJSON: () => ({}),
+    });
+    container.appendChild(card);
+
+    const observeSpy = vi.spyOn(MutationObserver.prototype, 'observe');
+    const disconnectSpy = vi.spyOn(MutationObserver.prototype, 'disconnect');
+    const rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(91);
+    const cancelSpy = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
+
+    try {
+      setupBoardPick(makeBoardPickDecision(60, 'opt-scope'));
+      expect(observeSpy).toHaveBeenCalledWith(container, { childList: true, subtree: true });
+
+      const noise = document.createElement('span');
+      noise.textContent = 'chat line';
+      container.appendChild(noise);
+      await Promise.resolve();
+      expect(rafSpy).not.toHaveBeenCalled();
+
+      const otherCard = document.createElement('div');
+      otherCard.setAttribute('data-card-id', '61');
+      container.appendChild(otherCard);
+      await Promise.resolve();
+      expect(rafSpy).toHaveBeenCalledTimes(1);
+
+      cleanup();
+      expect(disconnectSpy).toHaveBeenCalled();
+      expect(cancelSpy).toHaveBeenCalledWith(91);
+    } finally {
+      observeSpy.mockRestore();
+      disconnectSpy.mockRestore();
+      rafSpy.mockRestore();
+      cancelSpy.mockRestore();
+    }
+  });
 });

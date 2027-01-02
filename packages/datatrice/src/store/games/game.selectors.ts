@@ -37,6 +37,8 @@ const EMPTY_ATTACHMENTS: ReadonlyMap<number, AttachedChild[]> = new Map();
 const EMPTY_TUCKED: ReadonlyMap<number, ExiledTuck[]> = new Map();
 const EMPTY_PLAYERS: Enriched.PlayerEntry[] = [];
 
+const MAX_CACHED_GAMES = 8;
+
 // Seated, in-play players in seat (join) order: a port of Cockatrice's
 // collectActivePlayers (keep !spectator && !conceded) applied over the stored
 // `seatOrder` so callers get a deterministic, server-authoritative ordering
@@ -58,8 +60,8 @@ export function seatedPlayersOf(game: Enriched.GameEntry): Enriched.PlayerEntry[
 // `PlayerEntry` refs, so a shallow per-element ref check is both correct — Immer
 // reassigns any entry that actually changed, flipping its ref — and far cheaper
 // than deep-walking every zone on each dispatch (the hot path this is meant to
-// relieve). maxSize 1 fits the single on-screen game.
-const selectSeatedPlayers = lruMemoize(seatedPlayersOf, { resultEqualityCheck: shallowArrayEqual });
+// relieve). maxSize MAX_CACHED_GAMES keeps open multi-game tabs from thrashing.
+const selectSeatedPlayers = lruMemoize(seatedPlayersOf, { maxSize: MAX_CACHED_GAMES, resultEqualityCheck: shallowArrayEqual });
 
 export interface AttachedChild {
   card: ServerInfo_Card;
@@ -177,8 +179,6 @@ function reconcileByHost<E>(
   return unchanged ? previous : next;
 }
 
-const MAX_CACHED_GAMES = 8;
-
 // One cached result per game id, keyed on that game's `players` ref. Bounded so a long session
 // that joins many games does not keep every old board alive.
 function perGameCache<E>(
@@ -292,7 +292,7 @@ const castableEqual = (a: readonly CastableZoneCard[], b: readonly CastableZoneC
   a.length === b.length &&
   a.every((c, i) => c.zoneName === b[i].zoneName && c.cardId === b[i].cardId && c.reason === b[i].reason && c.card === b[i].card);
 
-const selectCastableZoneCards = lruMemoize(buildCastableZoneCards, { resultEqualityCheck: castableEqual });
+const selectCastableZoneCards = lruMemoize(buildCastableZoneCards, { maxSize: MAX_CACHED_GAMES, resultEqualityCheck: castableEqual });
 
 const selectPlaymat = lruMemoize(playmatFromParams, { maxSize: 32, resultEqualityCheck: dequal });
 

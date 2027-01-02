@@ -286,14 +286,58 @@ export function useValidTargets(
   return usePrefetched ? prefetched : result;
 }
 
+function nodeHasTarget(node: Node, selector: string): boolean {
+  return node instanceof Element && (node.matches(selector) || node.querySelector(selector) !== null);
+}
+
+function hasTargetMutation(records: readonly MutationRecord[], selector: string): boolean {
+  for (const record of records) {
+    for (const node of record.addedNodes) {
+      if (nodeHasTarget(node, selector)) {
+        return true;
+      }
+    }
+    for (const node of record.removedNodes) {
+      if (nodeHasTarget(node, selector)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function targetWatchSelector(targets: ValidTargets | null, pickedKeys?: ReadonlySet<string>): string | null {
+  let needsCards = Boolean(targets && (targets.cardKeys.size > 0 || targets.unknownCardKeys.size > 0));
+  let needsPlayers = Boolean(targets && targets.playerKeys.size > 0);
+  if (pickedKeys && (!needsCards || !needsPlayers)) {
+    for (const key of pickedKeys) {
+      if (key.startsWith('player:')) {
+        needsPlayers = true;
+      } else {
+        needsCards = true;
+      }
+      if (needsCards && needsPlayers) {
+        break;
+      }
+    }
+  }
+  if (needsCards && needsPlayers) {
+    return '[data-card-id],[data-arrow-target-player-id]';
+  }
+  if (needsCards) {
+    return '[data-card-id]';
+  }
+  return needsPlayers ? '[data-arrow-target-player-id]' : null;
+}
+
 /** Marks legal, unknown, warded, and currently selected targets in the DOM and stays synced as nodes mount. */
 export function useValidTargetOutline(
   targets: ValidTargets | null,
   pickedKeys?: ReadonlySet<string>,
 ): void {
-  const hasPicked = (pickedKeys?.size ?? 0) > 0;
   useEffect(() => {
-    if (!targets && !hasPicked) {
+    const watchSelector = targetWatchSelector(targets, pickedKeys);
+    if (!watchSelector) {
       return undefined;
     }
     const marked = new Set<Element>();
@@ -355,7 +399,13 @@ export function useValidTargetOutline(
     };
 
     apply();
-    const observer = new MutationObserver(scheduleApply);
+    // Observe document.body so portal-rendered dialogs (e.g. ZoneViewDialog) are marked too,
+    // but only schedule a frame when added/removed nodes actually touch card or player markers.
+    const observer = new MutationObserver((records) => {
+      if (hasTargetMutation(records, watchSelector)) {
+        scheduleApply();
+      }
+    });
     observer.observe(document.body, { childList: true, subtree: true });
 
     return () => {
@@ -367,5 +417,5 @@ export function useValidTargetOutline(
       marked.forEach(clearTargetAttrs);
       marked.clear();
     };
-  }, [targets, pickedKeys, hasPicked]);
+  }, [targets, pickedKeys]);
 }

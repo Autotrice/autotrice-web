@@ -14,7 +14,12 @@ import {
 } from '../BigCardPreview/previewLayout';
 import { useGameViewportContext } from '../GameViewportContext';
 import { GAME_FOCUS_RING } from '../focusRing';
-import { usePlayerSeatContext } from './PlayerSeatContext';
+import {
+  useSeatCommandsContext,
+  useSeatInteractionContext,
+  useSeatZonesContext,
+} from './PlayerSeatContext';
+import { tokenArtProps } from './useSeatCardMetadata';
 
 /**
  * Touch-friendly action bar shown on mobile/tablet or coarse-pointer devices whenever
@@ -28,16 +33,19 @@ export default function MobileSelectionActionBar() {
   const {
     battlefieldDisplayList,
     cardMetaByName,
-    cardOps,
     handDisplayList,
-    handOps,
     isSelf,
     menuOwnerId,
-    openSeatCardMenu,
+    stackDisplayList,
+    tokenArtFor,
+  } = useSeatZonesContext();
+  const { openSeatCardMenu } = useSeatCommandsContext();
+  const {
+    cardOps,
+    handOps,
     selection,
     setSelection,
-    stackDisplayList,
-  } = usePlayerSeatContext();
+  } = useSeatInteractionContext();
   const barRef = useRef<HTMLDivElement>(null);
 
   const eligible = (isCompact || isCoarsePointer) && !!selection && selection.ids.size > 0;
@@ -102,9 +110,12 @@ export default function MobileSelectionActionBar() {
   };
 
   const inspectCard = () => {
+    const tokenArt = primaryBf && tokenArtFor(primaryBf);
     const preview = {
       name: primary.name,
-      scryfallId: primary.scryfallId || cardMetaByName.get(primary.name)?.scryfallId,
+      ...(tokenArt
+        ? tokenArtProps(tokenArt)
+        : { scryfallId: primary.scryfallId || cardMetaByName.get(primary.name)?.scryfallId }),
       ...(primaryBf?.pt ? { pt: primaryBf.pt } : {}),
       ...(primary.annotation ? { annotation: primary.annotation } : {}),
       ...(primary.counters ? { counters: primary.counters } : {}),

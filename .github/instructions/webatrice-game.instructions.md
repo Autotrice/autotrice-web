@@ -26,6 +26,7 @@ Constants in [gridMath.ts](../../packages/webatrice/src/features/game/components
 
 **Drop-point math** (ports of `table_zone.cpp`):
 
+- The drop slot is the one under the **pointer**, not under the dragged card's top-left corner, so where the card was grabbed doesn't matter. Only a freeform position uses the corner.
 - `mapToGridX` adds `paddingX/2` to the pointer x before walking the stack columns — that's how desktop snaps a pointer near a stack boundary to the **nearer** stack rather than the leftmost.
 - `closestGridPoint` returns `null` when all `MAX_SUBPOS` slots in the target stack are occupied. Desktop drops the card from the drag list at `card_drag_item.cpp:115` (silent reject). Callers must skip dispatching `moveCard` on `null`, not log an error.
 - `stackCountsForRow` does **not** filter — the caller must exclude attached children from `cards` before passing them in. Attached children share their parent's stack column and don't claim a slot of their own.

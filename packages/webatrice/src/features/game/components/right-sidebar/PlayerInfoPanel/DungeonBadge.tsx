@@ -8,7 +8,7 @@ import { cx } from '@app/utils';
 import { ESCAPE_OVERLAY, registerEscape } from '../../../hooks/escapeStack';
 import { COMMAND_ZONE } from '../../ui/GameBoardCell/useCommanderCommands';
 import { GAME_FOCUS_RING } from '../../ui/focusRing';
-import { usePlayerSeatContext } from '../../ui/PlayerBoard/PlayerSeatContext';
+import { useSeatZonesContext } from '../../ui/PlayerBoard/PlayerSeatContext';
 import UndercityTracker from '../../ui/Undercity/UndercityTracker';
 import { getPlayerUndercityState, isDungeonCommandCard, isUndercityCommandCard } from '../../ui/Undercity/undercityData';
 import { designationBadgeClass } from './DesignationBadge';
@@ -22,7 +22,7 @@ const POP_WIDTH_PX = 340;
  */
 export default function DungeonBadge({ initiative }: { initiative: boolean }) {
   const { t } = useTranslation();
-  const { name, seat, zones } = usePlayerSeatContext();
+  const { name, seat, zones } = useSeatZonesContext();
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const popRef = useRef<HTMLDivElement | null>(null);

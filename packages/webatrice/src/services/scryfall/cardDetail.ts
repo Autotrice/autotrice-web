@@ -1,4 +1,4 @@
-import { cleanScryfallName, fetchCardById, fetchNamedCard, isScryfallId } from './client';
+import { cardNameKey, cleanScryfallName, fetchCardById, fetchNamedCard, isScryfallId } from './client';
 
 export interface ScryfallImageUris {
   small?: string;
@@ -59,7 +59,7 @@ const DETAIL_MEMO_LIMIT = 1000;
 const detailMemo = new Map<string, ScryfallDetail>();
 
 function memoKey(scryfallId: string | undefined, name: string): string {
-  return scryfallId && isScryfallId(scryfallId) ? `id:${scryfallId}` : `name:${cleanScryfallName(name).trim().toLowerCase()}`;
+  return scryfallId && isScryfallId(scryfallId) ? `id:${scryfallId}` : `name:${cardNameKey(name)}`;
 }
 
 function recallDetail(key: string): ScryfallDetail | undefined {

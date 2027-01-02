@@ -19,7 +19,10 @@ export function HoverCardZoom() {
   if (!zoom) {
     return null;
   }
-  const src = zoom.card.imageUri ?? cardImageUrlByIdOrExactName(zoom.card, ScryfallImageSize.Png, artPacks);
+  // A generated token has no printing: no art, never a by-name lookup (same as the sidebar).
+  const src = zoom.card.generated
+    ? null
+    : zoom.card.imageUri ?? cardImageUrlByIdOrExactName(zoom.card, ScryfallImageSize.Png, artPacks);
   return createPortal(
     <div
       data-testid="hover-card-zoom"

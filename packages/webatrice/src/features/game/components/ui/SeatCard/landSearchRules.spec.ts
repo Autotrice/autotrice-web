@@ -156,5 +156,14 @@ describe('landSearchRules', () => {
     expect(resolveFetchlandSpec('Custom Fetch', customFetchMeta)).not.toBeNull();
     expect(resolveLandRampSpellSpec('Cultivate', cultivateMeta)).not.toBeNull();
     expect(resolveLandRampSpellSpec('Custom Ramp', customRampMeta)).not.toBeNull();
+
+    // Explicit gameId isolates concurrent games.
+    configureClientRules({ gameId: 2, automateCardEffects: true, query: null });
+    recordCardSupport(2, 'Flooded Strand', true);
+    recordCardSupport(2, 'Cultivate', true);
+    expect(resolveFetchlandSpec('Flooded Strand', floodedStrandMeta, 1)).not.toBeNull();
+    expect(resolveFetchlandSpec('Flooded Strand', floodedStrandMeta, 2)).toBeNull();
+    expect(resolveLandRampSpellSpec('Cultivate', cultivateMeta, 1)).not.toBeNull();
+    expect(resolveLandRampSpellSpec('Cultivate', cultivateMeta, 2)).toBeNull();
   });
 });

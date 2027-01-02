@@ -16,7 +16,11 @@ import { useCanActFor } from '../CardVisualStateContext';
 import { COMMAND_ZONE } from '../GameBoardCell/useCommanderCommands';
 import { useGameActionsLocked } from '../GameReadOnlyContext';
 import type { PlayerCardViewModel } from '../PlayerBoard/playerBoard.types';
-import { usePlayerSeatContext } from '../PlayerBoard/PlayerSeatContext';
+import {
+  useSeatCommandsContext,
+  useSeatInteractionContext,
+  useSeatZonesContext,
+} from '../PlayerBoard/PlayerSeatContext';
 import { useSeatDragSource, useSeatDropZone } from '../SeatDragContext';
 import { CARD_WIDTH } from '../SeatCard/cardSize';
 import { GAME_FOCUS_RING } from '../focusRing';
@@ -74,13 +78,12 @@ export default function CommandZonePile({ compact = false }: { compact?: boolean
   const canActFor = useCanActFor();
   const {
     commanderCounters,
-    openZoneView,
     playerId,
     seat,
-    seatDrag,
-    zoneCommands,
     zones,
-  } = usePlayerSeatContext();
+  } = useSeatZonesContext();
+  const { openZoneView, zoneCommands } = useSeatCommandsContext();
+  const { seatDrag } = useSeatInteractionContext();
   const { setHoveredCard } = useCardPreviewActions();
 
   const commandZone = zones.customZones?.find((z) => z.name === COMMAND_ZONE);

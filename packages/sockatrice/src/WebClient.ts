@@ -166,6 +166,8 @@ export class WebClient {
     try {
       this.protobuf.resetCommands();
       if (!this.disposed) {
+        // Switching servers directly skips disconnect()/dispose(): drop the previous server's card-support cache.
+        clearCardSupportCache();
         this.response.session.connectionAttempted();
         this.socket.connect(target);
       }

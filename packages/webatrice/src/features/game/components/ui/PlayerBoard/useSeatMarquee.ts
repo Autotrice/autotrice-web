@@ -1,4 +1,4 @@
-import type { RefObject } from 'react';
+import { useCallback, useRef, type RefObject } from 'react';
 
 import { onTouchTap } from '../../../hooks/touchGesture';
 import { useMarquee, type MarqueeRect } from '../../../hooks/useMarquee';
@@ -196,7 +196,7 @@ export function useSeatMarquee({ playerId, handRef, stackRef, setSelection, clea
   // background (not on any card/pile). Both viewer + opponent boxes handle
   // this — opponent boxes forward to the viewer's seat via
   // `onMarqueeStart` so a marquee can begin over any battlefield.
-  const onPointerDownBox = (e: React.PointerEvent<HTMLDivElement>) => {
+  const onPointerDownBoxImpl = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) {
       return;
     }
@@ -247,6 +247,12 @@ export function useSeatMarquee({ playerId, handRef, stackRef, setSelection, clea
     clearAllSelection();
     begin(e, zoneAtPoint(e.clientX, e.clientY));
   };
+  const onPointerDownBoxRef = useRef(onPointerDownBoxImpl);
+  onPointerDownBoxRef.current = onPointerDownBoxImpl;
+  const onPointerDownBox = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => onPointerDownBoxRef.current(e),
+    [],
+  );
 
   return { marquee, onPointerDownBox };
 }
