@@ -189,8 +189,8 @@ describe('ServerPromptDialog', () => {
       text: 'Pay Discard<1/Card>, or the effect of Test Tithe happens?',
       options: options('Pay Discard<1/Card>', 'Don\'t pay'),
     });
-    expect(screen.getByText('Discard a card, or the effect of Test Tithe happens?')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Discard a card' }));
+    expect(screen.getByText('Pay Discard 1 card, or the effect of Test Tithe happens?')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Pay Discard 1 card' }));
     expect(game.promptResponse).toHaveBeenCalledWith(1, { promptId: 7, option: [0] });
   });
 
