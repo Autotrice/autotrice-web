@@ -81,7 +81,7 @@ export default function StackResolveControls({
     && !activeTarget.card.faceDown
     && isServerResolvedStackCard(activeTarget.card, activeMeta);
   const activeRefusal = automateCardEffects && (activeTarget.playerId === localPlayerId || activeForController)
-    ? resolveRefusals?.[activeTarget.cardId]
+    ? resolveRefusals?.[games.resolveRefusalKey(activeTarget.playerId, activeTarget.cardId)]
     : undefined;
   // aria-disabled, not disabled: the button keeps its focus through the short wait.
   const waitsForAnswer = activeForController && questionOpen;

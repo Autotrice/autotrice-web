@@ -28,12 +28,11 @@ import { queryClientRuleSupport } from '../../ui/SeatCard/clientCardRules';
 import { isLethalDamage } from '../../ui/SeatCard/damage';
 import { changeArtStore } from '../../../dialogs/ChangeArtDialog/changeArtStore';
 import { boardCardKey, isOwnBoardCard } from '../../../utils/boardCardKey';
-import { ignoreSearchBanCost } from './ignoreEffectCost';
 import { useActivateEntries } from './useActivateEntries';
 import { buildCardContextMenu, buildOpponentCardMenu } from '../CardContextMenu/cardContextMenu.model';
-import { faceBasePT, metaForFace } from '../CardContextMenu/castFaces';
+import { faceBasePT } from '../CardContextMenu/castFaces';
 import { ContextMenuPopup, type ContextMenuItem } from '../ContextMenu/ContextMenu';
-import { useCardSupportTokens } from './useCardSupportTokens';
+import { useCardSupportInfo } from './useCardSupportTokens';
 import { buildRelatedActionItems } from '../CardContextMenu/relatedCardActions';
 
 export default function BattlefieldCardMenu() {
@@ -82,7 +81,8 @@ export default function BattlefieldCardMenu() {
       : undefined),
     [ownCard, cardIdNum],
   );
-  const supportTokens = useCardSupportTokens(card && !card.faceDown ? card.name : undefined);
+  const supportInfo = useCardSupportInfo(card && !card.faceDown ? card.name : undefined);
+  const supportTokens = supportInfo.tokens;
   const activateEntries = useActivateEntries({
     gameId,
     enabled: isSelf && automateCardEffects && !readOnly && cardContextMenu != null,
@@ -172,8 +172,8 @@ export default function BattlefieldCardMenu() {
     });
   }
   // Any player may pay this, so it is also offered on another player's card.
-  const ignoreCost = card && !card.faceDown
-    ? ignoreSearchBanCost(metaForFace(cardMetaByName.get(card.name), card.activeFace, card.name)?.text)
+  const ignoreCost = card && !card.faceDown && supportInfo.ignoreEffectCost != null
+    ? `{${supportInfo.ignoreEffectCost}}`
     : null;
   if (card && ignoreCost && automateCardEffects && !readOnly && !spectator && activateAbilityCommands) {
     const cardName = card.name;

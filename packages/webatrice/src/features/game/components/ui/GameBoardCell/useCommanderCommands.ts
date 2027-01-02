@@ -39,17 +39,22 @@ export function useCommanderCommands(localPlayerId: number | undefined): Command
       clear: (designation) => webClient.request.game.setDesignation(gameId, { designation, playerId: -1 }),
       clearSelf: (designation) =>
         webClient.request.game.setDesignation(gameId, { designation, playerId: localPlayerId, clear: true }),
-      returnCommander: (offer) => webClient.request.game.moveCard(gameId, {
-        startPlayerId: localPlayerId,
-        startZone: offer.zoneName,
-        // The library is hidden, so the server addresses its cards by position.
-        cardsToMove: { card: [{ cardId: offer.zoneName === ZoneName.DECK ? offer.position : offer.cardId }] },
-        targetPlayerId: localPlayerId,
-        targetZone: COMMAND_ZONE,
-        x: 0,
-        y: 0,
-        isReversed: false,
-      }),
+      returnCommander: (offer) => {
+        if (offer.zoneName === ZoneName.DECK && offer.position < 0) {
+          return;
+        }
+        webClient.request.game.moveCard(gameId, {
+          startPlayerId: localPlayerId,
+          startZone: offer.zoneName,
+          // The library is hidden, so the server addresses its cards by position.
+          cardsToMove: { card: [{ cardId: offer.zoneName === ZoneName.DECK ? offer.position : offer.cardId }] },
+          targetPlayerId: localPlayerId,
+          targetZone: COMMAND_ZONE,
+          x: 0,
+          y: 0,
+          isReversed: false,
+        });
+      },
     };
   }, [gameId, localPlayerId, webClient]);
 }

@@ -17,6 +17,7 @@ import type {
   Response_ReportUserInfo,
   Event_GameLogNotice_NoticeType,
   ServerInfo_Combat,
+  ServerInfo_EotSummary,
   Event_PromptClosed_Reason,
   Event_RewindApprovalAsked,
   Event_RewindRequested,
@@ -249,6 +250,8 @@ export interface GameLogNoticeDetails {
   resolvedByPlayerId?: number;
   /** HAND_SIZE_EXCEEDED / HAND_SIZE_KEPT: the player's maximum hand size (`value` is the hand size). */
   limit?: number;
+  /** RESOLVE_REFUSED: true when the notice reports a move rather than a refusal to keep open. */
+  moveNotice?: boolean;
 }
 
 /** The whole effect values of one battlefield card: what it has now, not what changed. */
@@ -258,10 +261,14 @@ export interface CardEffectsUpdate {
   cardId: number;
   /** The until-end-of-turn summary; '' = none. */
   eotBuffs: string;
+  /** Structured until-end-of-turn summary; absent when none. */
+  eotSummary?: ServerInfo_EotSummary;
   /** The keywords other cards grant it; [] = none. */
   grantedKeywords: readonly string[];
   /** The names of the players goading it (#4306); [] = not goaded. */
   goadedBy?: readonly string[];
+  /** The player ids of the players goading it, matching `goadedBy` in order. */
+  goadedByPlayerIds?: readonly number[];
   /** It must attack if able (a MustAttack static, a MustAttackPlayer$ buff or a goad). */
   mustAttack?: boolean;
 }
@@ -309,8 +316,8 @@ export interface IGameResponse {
   activePlayerSet(gameId: number, activePlayerId: number, turnNumber?: number): void;
   activePhaseSet(gameId: number, phase: number): void;
   turnReversed(gameId: number, reversed: boolean, playerId?: number): void;
-  /** The pre-game seating order changed; `randomized` when the server shuffled it. */
-  playerOrderChanged?(gameId: number, playerNames: string[], randomized?: boolean): void;
+  /** The pre-game seating order changed; `randomized` when the server shuffled it; `playerIds` matches `playerNames`. */
+  playerOrderChanged?(gameId: number, playerNames: string[], randomized?: boolean, playerIds?: number[]): void;
   zoneDumped(gameId: number, playerId: number, data: Event_DumpZone): void;
   zonePropertiesChanged(gameId: number, playerId: number, data: Event_ChangeZoneProperties): void;
   gameLogNotice?(

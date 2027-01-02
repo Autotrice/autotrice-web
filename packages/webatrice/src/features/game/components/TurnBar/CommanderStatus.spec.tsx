@@ -194,4 +194,24 @@ describe('CommanderStatus', () => {
     fireEvent.click(dismiss);
     expect(games.Selectors.getCommanderReturns(store.getState(), 1).map((offer) => offer.cardName)).toEqual(['Tymna']);
   });
+
+  it('disables a shuffled library return offer and explains why in its title', () => {
+    const preloadedState = buildSeatGameState(SPEC);
+    const game = preloadedState.games.games[1];
+    game.started = true;
+    game.info.commanderRules = true;
+    game.commanderReturns = [{ zoneName: 'deck', cardId: 12, position: -1, cardName: 'Tymna' }];
+    renderWithProviders(
+      <GameIdProvider value={1}>
+        <CommanderReturnBanner />
+      </GameIdProvider>,
+      { preloadedState, webClient: createMockWebClient() },
+    );
+    const button = screen.getByTestId('commander-return');
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute(
+      'title',
+      'Cannot return Tymna automatically after library shuffle — search your library to move it',
+    );
+  });
 });

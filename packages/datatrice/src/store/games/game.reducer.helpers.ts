@@ -3,10 +3,14 @@ import { Enriched } from '../../types';
 import { ZoneName } from '@autotrice/sockatrice';
 import {
   CardAttribute,
+  CommanderReturnOfferSchema,
   Event_AttachCard,
   Event_CreateToken,
   Event_GameStateChanged,
   Event_GameStateChangedSchema,
+  Event_SetCardAttr,
+  Event_SetCardAttrSchema,
+  LethalAlert_Reason,
   ServerInfo_Arrow,
   ServerInfo_Card,
   ServerInfo_CardCounter,
@@ -129,6 +133,7 @@ export function upsertLethalAlert(
   timeReceived: number,
 ): void {
   const id = `${playerId}:${reason}`;
+  clearNoticeDismissed(game, 'lethalAlerts', id);
   const next: Enriched.LethalAlert = { id, playerId, reason, timeReceived };
   const existing = game.lethalAlerts ?? [];
   const filtered = existing.filter((alert) => alert.id !== id);
@@ -145,11 +150,83 @@ export function upsertGameEndEffect(
   timeReceived: number,
 ): void {
   const id = `${playerId}:${cardName}`;
+  clearNoticeDismissed(game, 'gameEndEffects', id);
   const next: Enriched.GameEndEffect = { id, playerId, cardName, outcome, timeReceived };
   const existing = game.gameEndEffects ?? [];
   const filtered = existing.filter((effect) => effect.id !== id);
   filtered.push(next);
   game.gameEndEffects = filtered;
+}
+
+type DismissedNoticeListKey = Exclude<keyof Enriched.DismissedNotices, 'partialReminder'>;
+
+export function commanderReturnKey(zoneName: string, cardId: number): string {
+  return `${zoneName}:${cardId}`;
+}
+
+export function partialReminderKey(reminder: Enriched.PartialResolveReminder): string {
+  return `${reminder.playerId}:${reminder.cardName}:${reminder.warning}`;
+}
+
+export function markNoticeDismissed(
+  game: Enriched.GameEntry,
+  kind: 'partialReminder',
+  id: string,
+): void;
+export function markNoticeDismissed(
+  game: Enriched.GameEntry,
+  kind: DismissedNoticeListKey,
+  id: string,
+): void;
+export function markNoticeDismissed(
+  game: Enriched.GameEntry,
+  kind: keyof Enriched.DismissedNotices,
+  id: string,
+): void {
+  if (!game.dismissedNotices) {
+    game.dismissedNotices = {};
+  }
+  if (kind === 'partialReminder') {
+    game.dismissedNotices.partialReminder = id;
+    return;
+  }
+  const existing = game.dismissedNotices[kind] ?? [];
+  if (!existing.includes(id)) {
+    game.dismissedNotices[kind] = [...existing, id];
+  }
+}
+
+export function clearNoticeDismissed(
+  game: Enriched.GameEntry,
+  kind: 'partialReminder',
+): void;
+export function clearNoticeDismissed(
+  game: Enriched.GameEntry,
+  kind: DismissedNoticeListKey,
+  id: string,
+): void;
+export function clearNoticeDismissed(
+  game: Enriched.GameEntry,
+  kind: keyof Enriched.DismissedNotices,
+  id?: string,
+): void {
+  const dismissed = game.dismissedNotices;
+  if (!dismissed) {
+    return;
+  }
+  if (kind === 'partialReminder') {
+    delete dismissed.partialReminder;
+  } else if (id !== undefined && dismissed[kind]) {
+    const remaining = dismissed[kind].filter((entry) => entry !== id);
+    if (remaining.length > 0) {
+      dismissed[kind] = remaining;
+    } else {
+      delete dismissed[kind];
+    }
+  }
+  if (Object.keys(dismissed).length === 0) {
+    delete game.dismissedNotices;
+  }
 }
 
 export function clearPlayerAlerts(game: Enriched.GameEntry, playerId: number): void {
@@ -333,7 +410,7 @@ export function resetCardState(
   card: ServerInfo_Card,
   keepAnnotations: boolean = false,
 ): ServerInfo_Card {
-  return cloneWith(ServerInfo_CardSchema, card, {
+  const next = cloneWith(ServerInfo_CardSchema, card, {
     tapped: false,
     attacking: false,
     doesntUntap: false,
@@ -346,8 +423,15 @@ export function resetCardState(
     eotBuffs: '',
     grantedKeywords: [],
     goadedBy: [],
+    goadedByPlayerIds: [],
     mustAttack: false,
   });
+  if (!keepAnnotations) {
+    delete next.annotationText;
+    delete next.ownerPlayerId;
+  }
+  delete next.eotSummary;
+  return next;
 }
 
 // Drops a zone's known-card tracking — the revealed identities (`byId`/`order`), any open
@@ -374,7 +458,8 @@ export function parseDamage(attrValue: string): number {
 export const NOT_EXILED_BY = { exiledByPlayerId: -1, exiledByCardId: -1, exiledUntilLeaves: false } as const;
 
 // EXILED-BY travels as "<player id>:<card id>:<1 if it returns when that permanent leaves, else 0>"; empty (or
-// anything unreadable) means no permanent holds the card any more.
+// anything unreadable) means no permanent holds the card any more. Used as a fallback when typed fields are unset
+// (pre-#4876 replays and older servers).
 export function parseExiledBy(attrValue: string): Pick<ServerInfo_Card, 'exiledByPlayerId' | 'exiledByCardId' | 'exiledUntilLeaves'> {
   const match = /^(\d+):(\d+):([01])$/.exec(attrValue);
   if (!match) {
@@ -384,8 +469,8 @@ export function parseExiledBy(attrValue: string): Pick<ServerInfo_Card, 'exiledB
 }
 
 /**
- * How many triggers an offer stands for. ServerInfo_Card.offer_count comes only with a full state; in between the
- * server says it at the end of the trigger's text (" x3", nothing for a single one).
+ * How many triggers an offer stands for on Event_CreateToken (which does not yet carry offer_count) and on legacy
+ * Event_SetCardAttr(AttrAnnotation) events without typed offer_count (pre-#4876 replays and older servers).
  */
 function offerCountFields(annotation: string): Pick<ServerInfo_Card, 'offerCount'> | undefined {
   if (!/^Trigger:/i.test(annotation)) {
@@ -394,7 +479,11 @@ function offerCountFields(annotation: string): Pick<ServerInfo_Card, 'offerCount
   return { offerCount: Number(/ x(\d+)$/.exec(annotation)?.[1] ?? 1) };
 }
 
-export function cardAttrFields(attribute: CardAttribute, attrValue: string): Partial<ServerInfo_Card> | undefined {
+export function cardAttrFields(
+  data: Pick<Event_SetCardAttr, 'attribute' | 'attrValue'> & Partial<Event_SetCardAttr>,
+): Partial<ServerInfo_Card> | undefined {
+  const { attribute, attrValue } = data;
+  const { field } = Event_SetCardAttrSchema;
   switch (attribute) {
     case CardAttribute.AttrTapped:
       return { tapped: attrValue === '1' };
@@ -406,8 +495,22 @@ export function cardAttrFields(attribute: CardAttribute, attrValue: string): Par
       return { color: attrValue };
     case CardAttribute.AttrPT:
       return { pt: attrValue };
-    case CardAttribute.AttrAnnotation:
-      return { annotation: attrValue, ...offerCountFields(attrValue) };
+    case CardAttribute.AttrAnnotation: {
+      const msg = data as Event_SetCardAttr;
+      const fields: Partial<ServerInfo_Card> = { annotation: attrValue };
+      if (isFieldSet(msg, field.offerCount)) {
+        fields.offerCount = data.offerCount;
+      } else {
+        Object.assign(fields, offerCountFields(attrValue));
+      }
+      if (isFieldSet(msg, field.ownerPlayerId)) {
+        fields.ownerPlayerId = data.ownerPlayerId;
+      }
+      fields.annotationText = isFieldSet(msg, field.annotationText)
+        ? data.annotationText
+        : undefined;
+      return fields;
+    }
     case CardAttribute.AttrDoesntUntap:
       return { doesntUntap: attrValue === '1' };
     case CardAttribute.AttrActiveFace:
@@ -420,8 +523,25 @@ export function cardAttrFields(attribute: CardAttribute, attrValue: string): Par
       return { summoningSick: attrValue === '1' };
     case CardAttribute.AttrHasHaste:
       return { hasHaste: attrValue === '1' };
-    case CardAttribute.AttrExiledBy:
-      return parseExiledBy(attrValue);
+    case CardAttribute.AttrExiledBy: {
+      const msg = data as Event_SetCardAttr;
+      const hasTyped = isFieldSet(msg, field.exiledByPlayerId)
+        || isFieldSet(msg, field.exiledByCardId)
+        || isFieldSet(msg, field.exiledUntilLeaves);
+      if (!hasTyped) {
+        return parseExiledBy(attrValue);
+      }
+      return {
+        exiledByPlayerId: isFieldSet(msg, field.exiledByPlayerId)
+          ? data.exiledByPlayerId ?? -1
+          : -1,
+        exiledByCardId: isFieldSet(msg, field.exiledByCardId)
+          ? data.exiledByCardId ?? -1
+          : -1,
+        exiledUntilLeaves: isFieldSet(msg, field.exiledUntilLeaves)
+          && Boolean(data.exiledUntilLeaves),
+      };
+    }
     default:
       return undefined;
   }
@@ -571,7 +691,7 @@ export function carryForwardResyncState(
       }
     }
   }
-  // Seed explicit owners from legacy "Owner: <name>" annotations once all userInfo is populated.
+  // Seed explicit owners from typed owner_player_id (falling back to legacy "Owner: <name>" when unset).
   for (const idStr of Object.keys(next)) {
     const zonePlayerId = Number(idStr);
     for (const zone of Object.values(next[zonePlayerId].zones)) {
@@ -580,13 +700,115 @@ export function carryForwardResyncState(
         if (zone.cardOwners?.[cardId] !== undefined) {
           continue;
         }
-        const parsed = parseOwnerAnnotation(card.annotation, next);
-        if (parsed != null && parsed !== zonePlayerId) {
-          setZoneCardOwner(zone, zonePlayerId, cardId, parsed);
+        const ownerId = isFieldSet(card, ServerInfo_CardSchema.field.ownerPlayerId)
+          ? (card.ownerPlayerId >= 0 ? card.ownerPlayerId : undefined)
+          : parseOwnerAnnotation(card.annotation, next);
+        if (ownerId != null && ownerId !== zonePlayerId) {
+          setZoneCardOwner(zone, zonePlayerId, cardId, ownerId);
         }
       }
     }
   }
+}
+
+/** Key identifying an open resolve refusal across players (card ids are only unique per player). */
+export function resolveRefusalKey(playerId: number, cardId: number): string {
+  return `${playerId}:${cardId}`;
+}
+
+/**
+ * True when `Event_GameStateChanged` should be treated as a full state for clearing absent fields:
+ * honors explicit `is_full_state` when set, otherwise falls back to `player_list` being present for
+ * pre-#4876 replays and older servers.
+ */
+export function isFullStateEvent(data: Event_GameStateChanged): boolean {
+  if (isFieldSet(data, Event_GameStateChangedSchema.field.isFullState)) {
+    return data.isFullState;
+  }
+  return data.playerList.length > 0;
+}
+
+/**
+ * True only when `Event_GameStateChanged` explicitly marks `is_full_state = true`.
+ * Only those snapshots carry typed NoticeState fields (44-49); pre-#4876 replays and older servers do not.
+ */
+export function hasNoticeStateSnapshot(data: Event_GameStateChanged): boolean {
+  return isFieldSet(data, Event_GameStateChangedSchema.field.isFullState) && data.isFullState;
+}
+
+const LETHAL_ALERT_REASONS: Record<LethalAlert_Reason, Enriched.LethalReason> = {
+  [LethalAlert_Reason.LIFE]: 'life',
+  [LethalAlert_Reason.POISON]: 'poison',
+  [LethalAlert_Reason.COMMANDER_DAMAGE]: 'commanderDamage',
+  [LethalAlert_Reason.EMPTY_LIBRARY]: 'emptyLibrary',
+};
+
+export interface NoticeStateSnapshot {
+  lethalAlerts?: Enriched.LethalAlert[];
+  gameEndEffects?: Enriched.GameEndEffect[];
+  partialReminder?: Enriched.PartialResolveReminder;
+  resolveRefusals?: { [key: string]: Enriched.ResolveRefusal };
+  commanderReturns?: Enriched.CommanderReturnOffer[];
+  sagaSacrifices?: Enriched.SagaSacrificeOffer[];
+}
+
+/** Converts typed NoticeState snapshot fields (44-49) on a full `Event_GameStateChanged` into store state. */
+export function noticeStateSnapshotFrom(data: Event_GameStateChanged, timeReceived: number): NoticeStateSnapshot {
+  const snapshot: NoticeStateSnapshot = {};
+  if (data.lethalAlerts.length > 0) {
+    snapshot.lethalAlerts = data.lethalAlerts.map((alert) => {
+      const reason = LETHAL_ALERT_REASONS[alert.reason] ?? 'life';
+      return { id: `${alert.playerId}:${reason}`, playerId: alert.playerId, reason, timeReceived };
+    });
+  }
+  if (data.gameEndEffects.length > 0) {
+    snapshot.gameEndEffects = data.gameEndEffects.map((effect) => ({
+      id: `${effect.playerId}:${effect.cardName}`,
+      playerId: effect.playerId,
+      cardName: effect.cardName,
+      outcome: effect.wins ? 'wins' : 'loses',
+      timeReceived,
+    }));
+  }
+  const warning = data.partialReminder?.warning?.trim() ?? '';
+  if (data.partialReminder && warning) {
+    snapshot.partialReminder = {
+      cardName: data.partialReminder.cardName,
+      playerId: data.partialReminder.playerId,
+      warning,
+    };
+  }
+  if (data.resolveRefusals.length > 0) {
+    const refusals: { [key: string]: Enriched.ResolveRefusal } = {};
+    for (const refusal of data.resolveRefusals) {
+      if (refusal.cardId >= 0 && refusal.playerId >= 0) {
+        refusals[resolveRefusalKey(refusal.playerId, refusal.cardId)] = {
+          playerId: refusal.playerId,
+          cardName: refusal.cardName,
+          reason: refusal.reason,
+        };
+      }
+    }
+    if (Object.keys(refusals).length > 0) {
+      snapshot.resolveRefusals = refusals;
+    }
+  }
+  if (data.commanderReturns.length > 0) {
+    snapshot.commanderReturns = data.commanderReturns.map((offer) => ({
+      zoneName: offer.zoneName,
+      cardId: offer.cardId,
+      position: isFieldSet(offer, CommanderReturnOfferSchema.field.position) ? offer.position : -1,
+      cardName: offer.cardName,
+    }));
+  }
+  if (data.sagaSacrifices.length > 0) {
+    snapshot.sagaSacrifices = data.sagaSacrifices.map((offer) => ({
+      cardId: offer.cardId,
+      cardName: offer.cardName,
+      chapters: offer.chapters,
+    }));
+  }
+  return snapshot;
 }
 
 export interface GameInfoUpdate {
@@ -622,6 +844,7 @@ export interface GameInfoUpdate {
 
 export function gameInfoUpdateFrom(data: Event_GameStateChanged): GameInfoUpdate | null {
   const { field } = Event_GameStateChangedSchema;
+  const isFullState = isFullStateEvent(data);
   const update: GameInfoUpdate = {};
   if (isFieldSet(data, field.gameStarted)) {
     update.gameStarted = data.gameStarted;
@@ -646,58 +869,58 @@ export function gameInfoUpdateFrom(data: Event_GameStateChanged): GameInfoUpdate
       cardName: data.lastResolveCardName,
       playerId: data.lastResolvePlayerId,
     };
-  } else if (data.playerList?.length > 0) {
+  } else if (isFullState) {
     update.lastResolve = null;
   }
   if (isFieldSet(data, field.combat) && data.combat) {
     update.combat = isCombatEmpty(data.combat) ? null : data.combat;
-  } else if (data.playerList?.length > 0) {
-    // A full-state sync lists the players; absent combat there means there is none.
+  } else if (isFullState) {
+    // On a full snapshot, absent combat means there is none.
     update.combat = null;
   }
   if (data.effectStatics?.length > 0) {
     update.effects = [...data.effectStatics];
-  } else if (data.playerList?.length > 0) {
-    // A full-state sync lists the players; the server sends effect_statics there only when some are in force.
+  } else if (isFullState) {
+    // On a full snapshot, absent effect_statics means none are in force.
     update.effects = [];
   }
   if (isFieldSet(data, field.pendingPrompt) && data.pendingPrompt) {
     update.pendingPrompt = data.pendingPrompt;
-  } else if (data.playerList?.length > 0) {
-    // A full-state sync lists the players; absent pending_prompt there means none is pending.
+  } else if (isFullState) {
+    // On a full snapshot, absent pending_prompt means none is pending.
     update.pendingPrompt = null;
   }
   if (isFieldSet(data, field.phaseStops)) {
     update.phaseStops = data.phaseStops;
-  } else if (data.playerList?.length > 0) {
-    // A full-state sync lists the players; absent phase_stops there means the recipient has none.
+  } else if (isFullState) {
+    // On a full snapshot, absent phase_stops means the recipient has none.
     update.phaseStops = 0;
   }
-  // The server fills both lists on every rules-state sync (turn_order_reversed is set alongside), so an
-  // absent list there means the queue is empty; a bare partial event carries neither and leaves it alone.
-  const rulesStateSync = isFieldSet(data, field.turnOrderReversed);
-  if (data.extraTurnPlayers?.length > 0 || rulesStateSync) {
+  // Full snapshots always include turn/phase queues; the server's extraPhasesDirty partial event also
+  // carries turn_order_reversed alongside all three queues without setting is_full_state (server_game.cpp:8888).
+  const queueSync = isFullState || isFieldSet(data, field.turnOrderReversed);
+  if (data.extraTurnPlayers?.length > 0 || queueSync) {
     update.extraTurnPlayers = [...(data.extraTurnPlayers ?? [])];
   }
-  if (data.skipTurnPlayers?.length > 0 || rulesStateSync) {
+  if (data.skipTurnPlayers?.length > 0 || queueSync) {
     update.skipTurnPlayers = [...(data.skipTurnPlayers ?? [])];
   }
-  if (data.extraPhases?.length > 0 || rulesStateSync) {
+  if (data.extraPhases?.length > 0 || queueSync) {
     update.extraPhases = [...(data.extraPhases ?? [])];
   }
-  if (data.resolveHistory?.length > 0 || data.playerList?.length > 0) {
-    // A full-state sync lists the players; absent resolve_history there means the history is empty.
+  if (data.resolveHistory?.length > 0 || isFullState) {
+    // On a full snapshot, absent resolve_history means the history is empty.
     update.resolveHistory = resolveHistoryFrom(data.resolveHistory ?? []);
   }
   if (isFieldSet(data, field.commanderParty) && data.commanderParty) {
     update.commanderParty = data.commanderParty;
-  } else if (data.playerList?.length > 0) {
-    // A full-state sync lists the players; absent commander_party there means the game has none.
+  } else if (isFullState) {
+    // On a full snapshot, absent commander_party means the game has none.
     update.commanderParty = null;
   }
   if (data.stackOrder?.length > 0) {
     update.stackOrder = stackOrderFrom(data.stackOrder);
-  } else if (data.playerList?.length > 0) {
+  } else if (isFullState) {
     update.stackOrder = [];
   }
   return Object.keys(update).length > 0 ? update : null;

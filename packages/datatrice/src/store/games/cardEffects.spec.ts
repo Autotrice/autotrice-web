@@ -3,6 +3,7 @@ import {
   Event_FlipCardSchema,
   Event_GameStateChangedSchema,
   Event_MoveCardSchema,
+  ServerInfo_EotSummarySchema,
   ServerInfo_PlayerSchema,
   type ServerInfo_Card,
 } from '@autotrice/sockatrice/generated';
@@ -67,14 +68,20 @@ describe('live card effects', () => {
     expect(store.getState().games).toBe(before);
   });
 
-  it('carries the goaded_by names and the must_attack marker (#4306)', () => {
+  it('carries the goaded_by names, goaded_by_player_ids, eot_summary, and must_attack marker (#4306, #856)', () => {
     const { zone, effects } = setup();
-    effects({ goadedBy: ['Alice'], mustAttack: true });
-    expect(zone(1).byId[10]).toMatchObject({ goadedBy: ['Alice'], mustAttack: true });
-    effects({ goadedBy: ['Alice', 'Bob'], mustAttack: true });
-    expect(zone(1).byId[10]).toMatchObject({ goadedBy: ['Alice', 'Bob'], mustAttack: true });
+    const summary = create(ServerInfo_EotSummarySchema, { powerDelta: 2, toughnessDelta: 2, keywords: ['Flying'] });
+    effects({ goadedBy: ['Alice'], goadedByPlayerIds: [2], eotSummary: summary, mustAttack: true });
+    expect(zone(1).byId[10]).toMatchObject({
+      goadedBy: ['Alice'], goadedByPlayerIds: [2], mustAttack: true,
+    });
+    expect(zone(1).byId[10].eotSummary).toEqual(summary);
+    effects({ goadedBy: ['Alice', 'Bob'], goadedByPlayerIds: [2, 3], mustAttack: true });
+    expect(zone(1).byId[10]).toMatchObject({ goadedBy: ['Alice', 'Bob'], goadedByPlayerIds: [2, 3], mustAttack: true });
+    expect(zone(1).byId[10].eotSummary).toBeUndefined();
     effects(NONE);
-    expect(zone(1).byId[10]).toMatchObject({ goadedBy: [], mustAttack: false });
+    expect(zone(1).byId[10]).toMatchObject({ goadedBy: [], goadedByPlayerIds: [], mustAttack: false });
+    expect(zone(1).byId[10].eotSummary).toBeUndefined();
   });
 
   it('never keeps keywords for a face-down card', () => {

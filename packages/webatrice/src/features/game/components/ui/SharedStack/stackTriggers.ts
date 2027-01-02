@@ -36,7 +36,7 @@ export function buildTriggerRows(
   items: readonly StackSummaryItem[],
   localPlayerId: number | undefined,
   isTrigger: (card: StackSummaryItem['card']) => boolean,
-  refusals: { [cardId: number]: { reason: string } | undefined } | undefined,
+  refusals: Readonly<Record<string, { reason: string } | undefined>> | undefined,
 ): TriggerRow[] {
   if (localPlayerId == null) {
     return [];
@@ -45,7 +45,7 @@ export function buildTriggerRows(
     .filter((i) => i.playerId === localPlayerId && isTrigger(i.card))
     .map((item) => {
       const { text, chapter } = parseTriggerAnnotation(item.card.annotation);
-      const refusal = refusals?.[item.cardId];
+      const refusal = refusals?.[`${item.playerId}:${item.cardId}`];
       return {
         item,
         cardId: item.cardId,

@@ -59,12 +59,11 @@ describe('combat reducers', () => {
   });
 
   it('a resync carrying combat restores it, and one without clears it', () => {
-    const player = create(ServerInfo_PlayerSchema, {});
-    const withCombat = gameInfoUpdateFrom(create(Event_GameStateChangedSchema, { playerList: [player], combat: combat() }));
+    const withCombat = gameInfoUpdateFrom(create(Event_GameStateChangedSchema, { isFullState: true, combat: combat() }));
     let state = gamesReducer(stateWith(), Actions.gameInfoUpdated({ gameId: 1, ...withCombat!, timeReceived: 5 }));
     expect(read(state)?.attack).toHaveLength(1);
 
-    const without = gameInfoUpdateFrom(create(Event_GameStateChangedSchema, { playerList: [player] }));
+    const without = gameInfoUpdateFrom(create(Event_GameStateChangedSchema, { isFullState: true }));
     state = gamesReducer(state, Actions.gameInfoUpdated({ gameId: 1, ...without!, timeReceived: 6 }));
     expect(read(state)).toBeUndefined();
   });
@@ -121,10 +120,9 @@ describe('effects reducers', () => {
   });
 
   it('reads effect_statics from a full-state sync, and an absent list there as none', () => {
-    const player = create(ServerInfo_PlayerSchema, {});
-    const withEffects = create(Event_GameStateChangedSchema, { playerList: [player], effectStatics: ['Emblem — A: one.'] });
+    const withEffects = create(Event_GameStateChangedSchema, { isFullState: true, effectStatics: ['Emblem — A: one.'] });
     expect(gameInfoUpdateFrom(withEffects)?.effects).toEqual(['Emblem — A: one.']);
-    const without = create(Event_GameStateChangedSchema, { playerList: [player] });
+    const without = create(Event_GameStateChangedSchema, { isFullState: true });
     expect(gameInfoUpdateFrom(without)?.effects).toEqual([]);
     const partial = create(Event_GameStateChangedSchema, { activePhase: 3 });
     expect(gameInfoUpdateFrom(partial)?.effects).toBeUndefined();
@@ -158,9 +156,8 @@ describe('resolve history reducers', () => {
   });
 
   it('reads resolve_history from a full-state sync, and an absent list there as empty', () => {
-    const player = create(ServerInfo_PlayerSchema, {});
     const full = create(Event_GameStateChangedSchema, {
-      playerList: [player],
+      isFullState: true,
       resolveHistory: [{ id: 3, label: 'Combat damage', kind: 1, controllerPlayerId: 2, turn: 5, phase: 6 }],
     });
     expect(gameInfoUpdateFrom(full)?.resolveHistory).toEqual([
@@ -169,7 +166,7 @@ describe('resolve history reducers', () => {
         activePlayerId: -1, groupId: 0, groupSize: 1, isStep: false,
       },
     ]);
-    const empty = create(Event_GameStateChangedSchema, { playerList: [player] });
+    const empty = create(Event_GameStateChangedSchema, { isFullState: true });
     expect(gameInfoUpdateFrom(empty)?.resolveHistory).toEqual([]);
     const partial = create(Event_GameStateChangedSchema, { gameStarted: true });
     expect(gameInfoUpdateFrom(partial)?.resolveHistory).toBeUndefined();
@@ -177,7 +174,7 @@ describe('resolve history reducers', () => {
 
   it('reads the grouping fields and the ACTION and STEP kinds', () => {
     const full = create(Event_GameStateChangedSchema, {
-      playerList: [create(ServerInfo_PlayerSchema, {})],
+      isFullState: true,
       resolveHistory: [
         { id: 1, label: 'Untap step', kind: 4, controllerPlayerId: -1, turn: 5, phase: 0, activePlayerId: 1, isStep: true },
         { id: 2, label: 'Soul Warden', kind: 3, controllerPlayerId: 1, turn: 5, phase: 1, activePlayerId: 1, groupId: 9, groupSize: 3 },
@@ -197,7 +194,7 @@ describe('resolve history reducers', () => {
 
   it('carries the card name and printing id, and leaves empty ones absent', () => {
     const full = create(Event_GameStateChangedSchema, {
-      playerList: [create(ServerInfo_PlayerSchema, {})],
+      isFullState: true,
       resolveHistory: [
         { id: 1, label: 'Cast Bolt', kind: 3, cardName: 'Lightning Bolt', cardProviderId: 'abc' },
         { id: 2, label: 'Move 2 cards to hand', kind: 3, cardName: '', cardProviderId: '' },
@@ -213,6 +210,7 @@ describe('resolve history reducers', () => {
     let state = gamesReducer(stateWith(), Actions.resolveHistoryChanged({ gameId: 1, entries: [entry(1), entry(2, 'Opt')] }));
     state = gamesReducer(state, Actions.gameInfoUpdated({ gameId: 1, gameStarted: true, turnNumber: 6, activePhase: 4 }));
     const full = create(Event_GameStateChangedSchema, {
+      isFullState: true,
       gameStarted: true,
       turnNumber: 5,
       activePhase: 2,

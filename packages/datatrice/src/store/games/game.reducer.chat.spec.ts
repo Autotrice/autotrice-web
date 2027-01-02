@@ -240,7 +240,7 @@ describe('gameLogNotice side effects', () => {
     expect(state.games[1].partialReminder).toEqual({ cardName: 'Opt', playerId: 1, warning: 'finish by hand: Scry' });
 
     state = gamesReducer(state, notice(Event_GameLogNotice_NoticeType.RESOLVE_REFUSED, { cardId: 10, cardName: 'Opt', reason: 'targets' }));
-    expect(state.games[1].resolveRefusals?.[10]).toEqual({ cardName: 'Opt', reason: 'targets' });
+    expect(state.games[1].resolveRefusals?.['1:10']).toEqual({ playerId: 1, cardName: 'Opt', reason: 'targets' });
 
     state = gamesReducer(state, notice(Event_GameLogNotice_NoticeType.RESOLVE_UNDONE, { cardName: 'Opt' }));
     expect(state.games[1].partialReminder).toBeUndefined();
@@ -639,9 +639,9 @@ describe('gameLogNotice without details falls back to defaults', () => {
   });
 
   it('drops a resolve refusal once the card resolves', () => {
-    const state = baseState({ resolveRefusals: { 10: { cardName: 'Opt', reason: 'targets' } } });
+    const state = baseState({ resolveRefusals: { '1:10': { playerId: 1, cardName: 'Opt', reason: 'targets' } } });
     const result = gamesReducer(state, notice(Event_GameLogNotice_NoticeType.CARD_RESOLVED, { cardId: 10, cardName: 'Opt' }));
-    expect(result.games[1].resolveRefusals?.[10]).toBeUndefined();
+    expect(result.games[1].resolveRefusals).toBeUndefined();
   });
 
   it('caps the event log at MAX_GAME_MESSAGES', () => {

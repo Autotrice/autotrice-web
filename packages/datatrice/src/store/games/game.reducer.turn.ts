@@ -1,13 +1,16 @@
 import { CaseReducer, PayloadAction, original } from '@reduxjs/toolkit';
 import { isFieldSet } from '@bufbuild/protobuf';
-import { Event_GameStateChanged, Event_GameStateChangedSchema, HandSizeHoldSchema } from '@autotrice/sockatrice/generated';
+import { Event_GameStateChanged, HandSizeHoldSchema } from '@autotrice/sockatrice/generated';
 import { GameCommandFailedPayload, GamesState } from './game.interfaces';
 import { withEventTime, type EventTime } from './game.actionTime';
 import { chatReducers } from './game.reducer.chat';
 import {
   carryForwardResyncState,
   gameInfoUpdateFrom,
+  hasNoticeStateSnapshot,
+  isFullStateEvent,
   normalizePlayers,
+  noticeStateSnapshotFrom,
   pushEventMessage,
   stepRunner,
 } from './game.reducer.helpers';
@@ -45,22 +48,30 @@ export const turnReducers = {
     const hadHandSizeAlert = game.handSizeAlert != null;
     const update = gameInfoUpdateFrom(data);
     const nextStarted = update?.gameStarted ?? wasStarted;
+    const isFullState = isFullStateEvent(data);
+    const hasNoticeState = hasNoticeStateSnapshot(data);
 
     if (data.playerList?.length > 0) {
       const players = normalizePlayers(data.playerList);
       // The committed players, not draft proxies: their pieces are copied into the new entries.
       carryForwardResyncState(original(game)?.players ?? game.players, players);
       const order = data.playerList.map((p) => p.properties.playerId);
-      // A snapshot inside one running game (a rewind, unconcede, party or turn-control resync) keeps the notices the
-      // server sent once; a start or an end clears them.
-      run(primitiveReducers.gamePlayersReplaced, { gameId, players, order, resync: wasStarted && nextStarted });
+      // A snapshot inside one running game (a rewind, unconcede, party or turn-control resync) keeps legacy notices
+      // only when is_full_state is not true; when is_full_state is true, fields 44-49 replace all six notice fields below.
+      // Keep dismissedNotices throughout a running game so noticeStateSnapshot does not resurrect them on undo/resync.
+      const sameRunningGame = wasStarted && nextStarted;
+      run(primitiveReducers.gamePlayersReplaced, {
+        gameId,
+        players,
+        order,
+        resync: !hasNoticeState && sameRunningGame,
+        keepDismissedNotices: sameRunningGame,
+      });
     }
 
-    // A hold in the event sets it. A missing hold clears it only on a full snapshot (the player list or the
-    // started flag is present: a join or reconnect), because the server leaves the hold out of partial events.
-    // The hold ends on its own through the kept notice, the turn passing, or the hand fitting the limit.
-    const isFullSnapshot = data.playerList?.length > 0 || isFieldSet(data, Event_GameStateChangedSchema.field.gameStarted);
-    if (data.handSizeHold || (isFullSnapshot && hadHandSizeAlert)) {
+    // A hold in the event sets it. A missing hold clears it only on a full snapshot (`is_full_state = true` or
+    // legacy player_list). The hold ends on its own through the kept notice, the turn passing, or the hand fitting the limit.
+    if (data.handSizeHold || (isFullState && hadHandSizeAlert)) {
       run(chatReducers.handSizeHoldSnapshot, {
         gameId,
         hold: data.handSizeHold
@@ -77,6 +88,13 @@ export const turnReducers = {
 
     if (update) {
       run(primitiveReducers.gameInfoUpdated.reducer, { gameId, ...update, timeReceived });
+    }
+
+    if (hasNoticeState) {
+      run(chatReducers.noticeStateSnapshot, {
+        gameId,
+        snapshot: nextStarted ? noticeStateSnapshotFrom(data, timeReceived) : {},
+      });
     }
 
     if (!wasStarted && nextStarted) {

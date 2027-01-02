@@ -2,7 +2,7 @@ import { ZoneName } from '@autotrice/sockatrice';
 import type { Enriched } from '@autotrice/data';
 import type { ServerInfo_Card } from '@autotrice/sockatrice/generated';
 
-import { stripDuplicateOwnerAnnotation } from '../ui/GameBoardCell/usePlayerSeatViewModel';
+import { annotationTextOf } from '../ui/GameBoardCell/usePlayerSeatViewModel';
 
 export interface StackSummaryItem {
   key: string;
@@ -89,7 +89,7 @@ export function summarizeStack(
         card: {
           name: card?.name ?? '',
           scryfallId: card?.providerId ?? '',
-          annotation: stripDuplicateOwnerAnnotation(card?.annotation || undefined, originalOwnerName),
+          annotation: annotationTextOf(card, originalOwnerName),
           ...(card?.faceDown ? { faceDown: true } : {}),
           ...(card?.destroyOnZoneChange ? { destroyOnZoneChange: true } : {}),
           ...(card?.activeFace && !card.faceDown ? { activeFace: card.activeFace } : {}),

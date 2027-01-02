@@ -2761,30 +2761,39 @@ describe('2K: Log-only actions', () => {
     expect(lineText(result.games[1].messages[0])).toMatch(/Lightning Bolt wasn't resolved: No target$/);
   });
 
-  it('GAME_LOG_NOTICE RESOLVE_REFUSED → records the refusal by card id until that card resolves', () => {
+  it('GAME_LOG_NOTICE RESOLVE_REFUSED → records the refusal by player and card id until that card resolves', () => {
     const refused = gamesReducer(makeState(), Actions.gameLogNotice({
       gameId: 1, playerId: 1, noticeType: Event_GameLogNotice_NoticeType.RESOLVE_REFUSED,
       details: { cardId: 4, cardName: 'Saga', zoneName: '', value: 0, reason: 'Unsupported' },
     }));
-    expect(refused.games[1].resolveRefusals).toEqual({ 4: { cardName: 'Saga', reason: 'Unsupported' } });
+    expect(refused.games[1].resolveRefusals).toEqual({
+      '1:4': { playerId: 1, cardName: 'Saga', reason: 'Unsupported' },
+    });
     const resolved = gamesReducer(refused, Actions.gameLogNotice({
       gameId: 1, playerId: 1, noticeType: Event_GameLogNotice_NoticeType.CARD_RESOLVED,
       details: { cardId: 4, cardName: 'Saga', zoneName: '', value: 0, reason: '' },
     }));
-    expect(resolved.games[1].resolveRefusals).toEqual({});
+    expect(resolved.games[1].resolveRefusals).toBeUndefined();
   });
 
   it('GAME_LOG_NOTICE RESOLVE_REFUSED → a refused special action is about the move, not a spell on the stack', () => {
-    const refuse = (cardName: string, reason: string) => gamesReducer(makeState(), Actions.gameLogNotice({
+    const refuse = (cardName: string, reason: string, moveNotice?: boolean) => gamesReducer(makeState(), Actions.gameLogNotice({
       gameId: 1, playerId: 1, noticeType: Event_GameLogNotice_NoticeType.RESOLVE_REFUSED,
-      details: { cardId: 4, cardName, zoneName: 'hand', value: 0, reason },
+      details: { cardId: 4, cardName, zoneName: 'hand', value: 0, reason, moveNotice },
     })).games[1];
-    const plot = refuse('Shock', 'plot: this card has no plot cost');
+    const plot = refuse('Shock', 'plot: this card has no plot cost', true);
     expect(lineText(plot.messages[0])).toMatch(/Shock: plot: this card has no plot cost$/);
     expect(plot.resolveRefusals).toBeUndefined();
-    expect(lineText(refuse('', 'plot: the top card of the library cannot be plotted').messages[0]))
+    expect(lineText(refuse('', 'plot: the top card of the library cannot be plotted', true).messages[0]))
       .toMatch(/^Card move: plot: the top card of the library cannot be plotted$/);
-    expect(lineText(refuse('Shock', 'plotting something else').messages[0])).toMatch(/wasn't resolved/);
+    expect(lineText(refuse('Shock', 'plotting something else', false).messages[0])).toMatch(/wasn't resolved/);
+    // Pre-#4876 replays and older servers omit moveNotice and encode the kind at the start of reason.
+    const legacyPlot = refuse('Shock', 'plot: this card has no plot cost');
+    expect(lineText(legacyPlot.messages[0])).toMatch(/Shock: plot: this card has no plot cost$/);
+    expect(legacyPlot.resolveRefusals).toBeUndefined();
+    const legacyForetell = refuse('', 'foretold: pay {2} by hand');
+    expect(lineText(legacyForetell.messages[0])).toMatch(/^Card move: foretold: pay \{2\} by hand$/);
+    expect(legacyForetell.resolveRefusals).toBeUndefined();
   });
 
   it('GAME_LOG_NOTICE ABILITY_ACTIVATED (40) → names the source, not a created token', () => {

@@ -151,7 +151,10 @@ describe('a trigger of another player that is about me', () => {
   it('shows why the server refused it', async () => {
     const { store } = build();
     const state = store.getState();
-    const game = { ...state.games.games[1], resolveRefusals: { [STAX.id]: { cardName: 'Smokestack', reason: 'No' } } };
+    const game = {
+      ...state.games.games[1],
+      resolveRefusals: { [games.resolveRefusalKey(2, STAX.id)]: { playerId: 2, cardName: 'Smokestack', reason: 'No' } },
+    };
     const refused: RootState = { ...state, games: { ...state.games, games: { 1: game } } };
     renderWithProviders(<SharedStackPanel />, { preloadedState: refused, cardVisualState: { canActFor: (id) => id === ME } });
     await act(async () => {});

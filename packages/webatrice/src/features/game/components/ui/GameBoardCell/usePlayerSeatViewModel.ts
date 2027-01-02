@@ -5,9 +5,10 @@ import { lruMemoize } from '@reduxjs/toolkit';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 
+import { isFieldSet } from '@bufbuild/protobuf';
 import { games, type PlayerEntry } from '@autotrice/data';
 import { ZoneName, isBuiltinZone } from '@autotrice/sockatrice';
-import type { ServerInfo_Card } from '@autotrice/sockatrice/generated';
+import { ServerInfo_CardSchema, type ServerInfo_Card } from '@autotrice/sockatrice/generated';
 import { parseCod } from '@app/services';
 import { useAppSelector } from '@app/store';
 
@@ -174,6 +175,20 @@ function foreignCardsOf(
   return cards;
 }
 
+/** Prefers server-supplied `annotation_text` (already stripped of "Owner:" and " xN"); falls back to stripping legacy annotations. */
+export function annotationTextOf(
+  card: ServerInfo_Card | undefined,
+  originalOwnerName: string | undefined,
+): string | undefined {
+  if (!card) {
+    return undefined;
+  }
+  if (isFieldSet(card, ServerInfo_CardSchema.field.annotationText)) {
+    return card.annotationText || undefined;
+  }
+  return stripDuplicateOwnerAnnotation(card.annotation || undefined, originalOwnerName);
+}
+
 export function zoneToSeatCards(
   zone: ZoneCards | undefined,
   zonePlayerId?: number,
@@ -192,7 +207,7 @@ export function zoneToSeatCards(
       name: card?.name ?? '',
       scryfallId: card?.providerId ?? '',
       ...foilOf(card),
-      annotation: stripDuplicateOwnerAnnotation(card?.annotation || undefined, originalOwnerName),
+      annotation: annotationTextOf(card, originalOwnerName),
       ...(card?.counterList?.length ? { counters: card.counterList } : {}),
       ...(card?.faceDown ? { faceDown: true } : {}),
       ...(card?.activeFace && !card.faceDown ? { activeFace: card.activeFace } : {}),
@@ -271,7 +286,7 @@ export function projectBattlefieldCard(
     color: card?.color || undefined,
     ...(card?.tokenScript && !card.faceDown ? { tokenScript: card.tokenScript, ...(card.types ? { types: card.types } : {}) } : {}),
     ...(card?.activeFace && !card.faceDown ? { activeFace: card.activeFace } : {}),
-    annotation: stripDuplicateOwnerAnnotation(card?.annotation || undefined, originalOwnerName),
+    annotation: annotationTextOf(card, originalOwnerName),
     ...(originalOwnerName ? { originalOwnerName } : {}),
     attachTargetCardId: attachCardId >= 0 ? attachCardId : undefined,
     attachTargetPlayerId: attachCardId >= 0 ? attachPlayerId : undefined,

@@ -23,6 +23,7 @@ interface GameLogNoticePayload {
     zoneName: string;
     value: number;
     reason: string;
+    moveNotice?: boolean;
   };
 }
 
@@ -61,7 +62,7 @@ export default function GameNoticeHost(): null {
 
     switch (noticeType) {
       case Event_GameLogNotice_NoticeType.RESOLVE_REFUSED:
-        if (games.isMoveNoticeReason(details?.reason ?? '')) {
+        if (details?.moveNotice ?? games.isMoveNoticeReason(details?.reason ?? '')) {
           pushToast(
             cardName
               ? t('GameNoticeHost.moveNotice', { card: cardName, reason })

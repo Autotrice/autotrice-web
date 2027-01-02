@@ -323,7 +323,7 @@ function renderCardPartiallyResolved(
 
 function renderResolveRefused(params: LogParamsByKind['resolveRefused'], context: LogContext): FormattedLog | null {
   const { line, c } = context;
-  if (isMoveNoticeReason(params.reason)) {
+  if (params.moveNotice ?? isMoveNoticeReason(params.reason)) {
     return params.cardName
       ? line('GameLog.resolveRefused.move', { card: c(params.cardName), reason: params.reason })
       : line('GameLog.resolveRefused.moveHidden', { reason: params.reason });

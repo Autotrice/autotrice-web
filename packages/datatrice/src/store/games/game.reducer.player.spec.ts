@@ -174,6 +174,27 @@ describe('playerOrderChanged → rebuilds seatOrder from the event names', () =>
     const result = gamesReducer(makeNamedState(), playerOrderChanged([]));
     expect(result.games[1].seatOrder).toEqual([1, 2, 3]);
   });
+
+  it('prefers typed playerIds over playerNames when present (disambiguating duplicate names)', () => {
+    const dupState = makeState({
+      games: {
+        1: makeGameEntry({
+          players: {
+            1: makeNamedPlayer(1, 'Alice'),
+            2: makeNamedPlayer(2, 'Alice'),
+            3: makeNamedPlayer(3, 'Bob'),
+          },
+          seatOrder: [1, 2, 3],
+        }),
+      },
+    });
+    const result = gamesReducer(dupState, Actions.playerOrderChanged({
+      gameId: 1,
+      playerNames: ['Alice', 'Bob', 'Alice'],
+      playerIds: [2, 3, 1],
+    }));
+    expect(result.games[1].seatOrder).toEqual([2, 3, 1]);
+  });
 });
 
 describe('actingPlayerChanged (admin test players, Autotrice/autotrice#2325)', () => {

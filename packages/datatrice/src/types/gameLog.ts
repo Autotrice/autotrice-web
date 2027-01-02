@@ -64,7 +64,7 @@ export interface LogParamsByKind {
   emptyLibraryDraw: ActorParams;
   cardResolved: CardParams;
   cardPartiallyResolved: CardParams & { reason: string };
-  resolveRefused: CardParams & { reason: string };
+  resolveRefused: CardParams & { reason: string; moveNotice?: boolean };
   triggerOffered: CardParams;
   /** `cardName` is the source permanent's name; the ability itself sits on the stack as an ability token. */
   abilityActivated: CardParams;

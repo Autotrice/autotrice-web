@@ -22,24 +22,17 @@ describe('rewindVote', () => {
     },
   );
 
-  // The bundled protocol has no request_id yet, so the field is added and removed here.
-  const fields = Command_RewindVoteSchema.field as Record<string, unknown>;
   const vote = Command_RewindVote_Vote.APPROVE;
-  const sentInit = () => {
-    rewindVote(4, vote, 9);
+  const sentInit = (requestId?: number) => {
+    rewindVote(4, vote, requestId);
     return vi.mocked(create).mock.calls.findLast(([schema]) => schema === Command_RewindVoteSchema)![1];
   };
 
-  it('sends request_id when the protocol has the field', () => {
-    fields.requestId = {};
-    try {
-      expect(sentInit()).toEqual({ vote, requestId: 9 });
-    } finally {
-      delete fields.requestId;
-    }
+  it('sends request_id when provided', () => {
+    expect(sentInit(9)).toEqual({ vote, requestId: 9 });
   });
 
-  it('leaves request_id out when the protocol has no such field', () => {
+  it('leaves request_id out when omitted', () => {
     expect(sentInit()).toEqual({ vote });
   });
 });

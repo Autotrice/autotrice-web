@@ -2,6 +2,7 @@ import { Crown } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { games, type Enriched } from '@autotrice/data';
+import { ZoneName } from '@autotrice/sockatrice';
 import { useAppDispatch, useAppSelector } from '@app/store';
 import { cx } from '@app/utils';
 
@@ -44,47 +45,57 @@ export default function CommanderReturnBanner({ inline = false }: { inline?: boo
     return null;
   }
 
-  const pills = returns.map((offer) => (
-    <span
-      key={`${offer.zoneName}:${offer.cardId}`}
-      data-testid="commander-return-chip"
-      className={cx(
-        // Passive chip: a small, slightly dimmed pill that never asks for attention and stays until acted on.
-        'pointer-events-auto flex items-center gap-0.5 rounded-full border border-accent/50 py-0.5 pl-1 pr-0.5',
-        'bg-bg-surface/95 opacity-80 shadow-lg backdrop-blur-sm hover:opacity-100 focus-within:opacity-100',
-      )}
-    >
-      <button
-        type="button"
+  const pills = returns.map((offer) => {
+    // When the library was shuffled after the commander entered it, the server omits `position` (-1) to avoid
+    // leaking its location; disable the one-click move rather than sending cardId -1.
+    const unknownLibraryPosition = offer.zoneName === ZoneName.DECK && offer.position < 0;
+    const returnTitle = unknownLibraryPosition
+      ? t('CommanderStatus.returnUnknownPosition', { card: offer.cardName })
+      : t('CommanderStatus.return', { card: offer.cardName });
+    return (
+      <span
+        key={`${offer.zoneName}:${offer.cardId}`}
+        data-testid="commander-return-chip"
         className={cx(
-          'flex h-6 max-w-[300px] items-center gap-1.5 rounded-full px-2 coarse:h-10',
-          'text-[11px] font-medium text-text-primary hover:bg-accent/25 board-motion transition-colors',
-          GAME_FOCUS_RING,
+          // Passive chip: a small, slightly dimmed pill that never asks for attention and stays until acted on.
+          'pointer-events-auto flex items-center gap-0.5 rounded-full border border-accent/50 py-0.5 pl-1 pr-0.5',
+          'bg-bg-surface/95 opacity-80 shadow-lg backdrop-blur-sm hover:opacity-100 focus-within:opacity-100',
         )}
-        data-testid="commander-return"
-        title={t('CommanderStatus.return', { card: offer.cardName })}
-        onClick={() => commands.returnCommander(offer)}
       >
-        <Crown className="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />
-        <span className="truncate">{t('CommanderStatus.return', { card: offer.cardName })}</span>
-      </button>
-      <button
-        type="button"
-        className={cx(
-          'flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-text-muted coarse:h-10 coarse:w-10',
-          'hover:bg-bg-elevated hover:text-text-primary board-motion transition-colors',
-          GAME_FOCUS_RING,
-        )}
-        aria-label={t('CommanderStatus.dismiss', { card: offer.cardName })}
-        title={t('CommanderStatus.dismiss', { card: offer.cardName })}
-        onClick={() => dispatch(games.Actions.commanderReturnDismissed({
-          gameId, zoneName: offer.zoneName, cardId: offer.cardId,
-        }))}
-      >
-        ×
-      </button>
-    </span>
-  ));
+        <button
+          type="button"
+          disabled={unknownLibraryPosition}
+          className={cx(
+            'flex h-6 max-w-[300px] items-center gap-1.5 rounded-full px-2 coarse:h-10',
+            'text-[11px] font-medium text-text-primary hover:bg-accent/25 board-motion transition-colors',
+            'disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent',
+            GAME_FOCUS_RING,
+          )}
+          data-testid="commander-return"
+          title={returnTitle}
+          onClick={() => commands.returnCommander(offer)}
+        >
+          <Crown className="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />
+          <span className="truncate">{t('CommanderStatus.return', { card: offer.cardName })}</span>
+        </button>
+        <button
+          type="button"
+          className={cx(
+            'flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-text-muted coarse:h-10 coarse:w-10',
+            'hover:bg-bg-elevated hover:text-text-primary board-motion transition-colors',
+            GAME_FOCUS_RING,
+          )}
+          aria-label={t('CommanderStatus.dismiss', { card: offer.cardName })}
+          title={t('CommanderStatus.dismiss', { card: offer.cardName })}
+          onClick={() => dispatch(games.Actions.commanderReturnDismissed({
+            gameId, zoneName: offer.zoneName, cardId: offer.cardId,
+          }))}
+        >
+          ×
+        </button>
+      </span>
+    );
+  });
 
   if (inline) {
     return <>{pills}</>;

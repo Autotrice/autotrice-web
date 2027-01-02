@@ -11,14 +11,22 @@ import {
 } from '@autotrice/sockatrice/generated';
 import type { GameLogNoticeDetails } from '@autotrice/sockatrice/types';
 import { cloneWith } from '../../common';
+import { isMoveNoticeReason } from '../../common/gameLog/moveNotice';
+import type { Enriched } from '../../types';
 import { GamesState } from './game.interfaces';
 import {
   MAX_GAME_MESSAGES,
+  type NoticeStateSnapshot,
+  clearNoticeDismissed,
   clearZoneKnownCards,
+  commanderReturnKey,
   gameSecondsNow,
   invalidateCommanderReturns,
+  markNoticeDismissed,
+  partialReminderKey,
   pushEventMessage,
   pushRefusal,
+  resolveRefusalKey,
   upsertGameEndEffect,
   upsertLethalAlert,
 } from './game.reducer.helpers';
@@ -87,7 +95,6 @@ import {
   formatZoneDumped,
   formatZoneShuffled,
 } from './messageLog';
-import { isMoveNoticeReason } from '../../common/gameLog/moveNotice';
 
 export const TRIGGER_OFFERED_NOTICE_TYPE = Event_GameLogNotice_NoticeType.TRIGGER_OFFERED;
 
@@ -244,8 +251,11 @@ export const chatReducers = {
       case Event_GameLogNotice_NoticeType.CARD_RESOLVED: {
         const cardName = details?.cardName ?? '';
         game.lastResolve = { cardName, playerId };
-        if (details?.cardId != null && game.resolveRefusals) {
-          delete game.resolveRefusals[details.cardId];
+        if (details?.cardId != null && details.cardId >= 0 && game.resolveRefusals) {
+          delete game.resolveRefusals[resolveRefusalKey(playerId, details.cardId)];
+          if (Object.keys(game.resolveRefusals).length === 0) {
+            delete game.resolveRefusals;
+          }
         }
         pushEventMessage(game, resolvedBy, formatCardResolved(game, resolvedBy, cardName), time);
         break;
@@ -257,20 +267,31 @@ export const chatReducers = {
         const trimmedWarning = reason.trim();
         if (trimmedWarning) {
           game.partialReminder = { cardName, playerId, warning: trimmedWarning };
+          clearNoticeDismissed(game, 'partialReminder');
         }
         pushEventMessage(game, resolvedBy, formatCardPartiallyResolved(game, resolvedBy, cardName, reason), time);
         break;
       }
-      case Event_GameLogNotice_NoticeType.RESOLVE_REFUSED:
-        if (details?.cardId != null && !isMoveNoticeReason(details.reason ?? '')) {
+      case Event_GameLogNotice_NoticeType.RESOLVE_REFUSED: {
+        const isMoveNotice = details?.moveNotice ?? isMoveNoticeReason(details?.reason ?? '');
+        if (details?.cardId != null && details.cardId >= 0 && !isMoveNotice) {
           game.resolveRefusals = {
             ...game.resolveRefusals,
-            [details.cardId]: { cardName: details.cardName ?? '', reason: details.reason ?? '' },
+            [resolveRefusalKey(playerId, details.cardId)]: {
+              playerId,
+              cardName: details.cardName ?? '',
+              reason: details.reason ?? '',
+            },
           };
         }
         pushEventMessage(
-          game, resolvedBy, formatResolveRefused(game, resolvedBy, details?.cardName ?? '', details?.reason ?? ''), time);
+          game,
+          resolvedBy,
+          formatResolveRefused(game, resolvedBy, details?.cardName ?? '', details?.reason ?? '', isMoveNotice),
+          time,
+        );
         break;
+      }
       case TRIGGER_OFFERED_NOTICE_TYPE:
         pushEventMessage(game, playerId, formatTriggerOffered(game, playerId, details?.cardName ?? ''), time);
         break;
@@ -300,6 +321,7 @@ export const chatReducers = {
         pushEventMessage(game, playerId, formatSagaSacrifice(game, playerId, details?.cardName ?? '', chapters), time);
         // The server never sacrifices it; the owner's client offers the move. One offer per card.
         if (playerId === game.localPlayerId && details && details.cardId >= 0) {
+          clearNoticeDismissed(game, 'sagaSacrifices', String(details.cardId));
           const offers = (game.sagaSacrifices ?? []).filter((offer) => offer.cardId !== details.cardId);
           offers.push({ cardId: details.cardId, cardName: details.cardName, chapters });
           game.sagaSacrifices = offers;
@@ -530,6 +552,7 @@ export const chatReducers = {
         // Only the owner gets the card's id (hidden zones show it to no one else), so only the
         // owner's client can offer the return.
         if (playerId === game.localPlayerId && details.cardId >= 0) {
+          clearNoticeDismissed(game, 'commanderReturns', commanderReturnKey(details.zoneName, details.cardId));
           const offers = (game.commanderReturns ?? []).filter((offer) => offer.cardName !== details.cardName);
           offers.push({
             zoneName: details.zoneName,
@@ -570,18 +593,20 @@ export const chatReducers = {
   sagaSacrificeDismissed: ((state, action) => {
     const { gameId, cardId } = action.payload;
     const game = state.games[gameId];
-    if (!game?.sagaSacrifices) {
+    if (!game?.sagaSacrifices?.some((offer) => offer.cardId === cardId)) {
       return;
     }
+    markNoticeDismissed(game, 'sagaSacrifices', String(cardId));
     game.sagaSacrifices = game.sagaSacrifices.filter((offer) => offer.cardId !== cardId);
   }) as CaseReducer<GamesState, PayloadAction<{ gameId: number; cardId: number }>>,
 
   commanderReturnDismissed: ((state, action) => {
     const { gameId, zoneName, cardId } = action.payload;
     const game = state.games[gameId];
-    if (!game?.commanderReturns) {
+    if (!game?.commanderReturns?.some((offer) => offer.zoneName === zoneName && offer.cardId === cardId)) {
       return;
     }
+    markNoticeDismissed(game, 'commanderReturns', commanderReturnKey(zoneName, cardId));
     game.commanderReturns = game.commanderReturns.filter(
       (offer) => offer.zoneName !== zoneName || offer.cardId !== cardId,
     );
@@ -597,16 +622,18 @@ export const chatReducers = {
 
   partialReminderDismissed: ((state, action) => {
     const game = state.games[action.payload.gameId];
-    if (game) {
+    if (game?.partialReminder) {
+      markNoticeDismissed(game, 'partialReminder', partialReminderKey(game.partialReminder));
       delete game.partialReminder;
     }
   }) as CaseReducer<GamesState, PayloadAction<{ gameId: number }>>,
 
   lethalAlertDismissed: ((state, action) => {
     const game = state.games[action.payload.gameId];
-    if (!game?.lethalAlerts?.length) {
+    if (!game?.lethalAlerts?.some((alert) => alert.id === action.payload.id)) {
       return;
     }
+    markNoticeDismissed(game, 'lethalAlerts', action.payload.id);
     const remaining = game.lethalAlerts.filter((alert) => alert.id !== action.payload.id);
     if (remaining.length > 0) {
       game.lethalAlerts = remaining;
@@ -617,9 +644,10 @@ export const chatReducers = {
 
   gameEndEffectDismissed: ((state, action) => {
     const game = state.games[action.payload.gameId];
-    if (!game?.gameEndEffects?.length) {
+    if (!game?.gameEndEffects?.some((effect) => effect.id === action.payload.id)) {
       return;
     }
+    markNoticeDismissed(game, 'gameEndEffects', action.payload.id);
     const remaining = game.gameEndEffects.filter((effect) => effect.id !== action.payload.id);
     if (remaining.length > 0) {
       game.gameEndEffects = remaining;
@@ -654,4 +682,108 @@ export const chatReducers = {
     GamesState,
     PayloadAction<{ gameId: number; hold?: { playerId: number; handSize: number; limit?: number }; timeReceived: number }>
   >,
+
+  /**
+   * The full state snapshot's typed NoticeState (Event_GameStateChanged fields 44-49): replaces all six
+   * notice fields wholesale so reconnecting or dropping a notice matches the server state, while keeping
+   * locally dismissed notices hidden until raised again, cleared from the server snapshot, or reset.
+   */
+  noticeStateSnapshot: ((state, action) => {
+    const { gameId, snapshot } = action.payload;
+    const game = state.games[gameId];
+    if (!game) {
+      return;
+    }
+    const dismissed = game.dismissedNotices;
+    const nextDismissed: Enriched.DismissedNotices = {};
+
+    function applyDismissibleList<T>(
+      items: T[] | undefined,
+      prevDismissed: string[] | undefined,
+      keyOf: (item: T) => string,
+    ): { visible?: T[]; keptDismissed?: string[] } {
+      if (!items) {
+        return {};
+      }
+      const dismissedSet = new Set(prevDismissed);
+      const keptDismissed = items.map(keyOf).filter((id) => dismissedSet.has(id));
+      const visible = items.filter((item) => !dismissedSet.has(keyOf(item)));
+      return {
+        ...(visible.length > 0 ? { visible } : {}),
+        ...(keptDismissed.length > 0 ? { keptDismissed } : {}),
+      };
+    }
+
+    const lethal = applyDismissibleList(snapshot.lethalAlerts, dismissed?.lethalAlerts, (alert) => alert.id);
+    if (lethal.keptDismissed) {
+      nextDismissed.lethalAlerts = lethal.keptDismissed;
+    }
+    if (lethal.visible) {
+      game.lethalAlerts = lethal.visible;
+    } else {
+      delete game.lethalAlerts;
+    }
+
+    const gameEnd = applyDismissibleList(snapshot.gameEndEffects, dismissed?.gameEndEffects, (effect) => effect.id);
+    if (gameEnd.keptDismissed) {
+      nextDismissed.gameEndEffects = gameEnd.keptDismissed;
+    }
+    if (gameEnd.visible) {
+      game.gameEndEffects = gameEnd.visible;
+    } else {
+      delete game.gameEndEffects;
+    }
+
+    if (snapshot.partialReminder) {
+      const key = partialReminderKey(snapshot.partialReminder);
+      if (dismissed?.partialReminder === key) {
+        nextDismissed.partialReminder = key;
+        delete game.partialReminder;
+      } else {
+        game.partialReminder = snapshot.partialReminder;
+      }
+    } else {
+      delete game.partialReminder;
+    }
+
+    if (snapshot.resolveRefusals) {
+      game.resolveRefusals = snapshot.resolveRefusals;
+    } else {
+      delete game.resolveRefusals;
+    }
+
+    const commander = applyDismissibleList(
+      snapshot.commanderReturns,
+      dismissed?.commanderReturns,
+      (offer) => commanderReturnKey(offer.zoneName, offer.cardId),
+    );
+    if (commander.keptDismissed) {
+      nextDismissed.commanderReturns = commander.keptDismissed;
+    }
+    if (commander.visible) {
+      game.commanderReturns = commander.visible;
+    } else {
+      delete game.commanderReturns;
+    }
+
+    const saga = applyDismissibleList(
+      snapshot.sagaSacrifices,
+      dismissed?.sagaSacrifices,
+      (offer) => String(offer.cardId),
+    );
+    if (saga.keptDismissed) {
+      nextDismissed.sagaSacrifices = saga.keptDismissed;
+    }
+    if (saga.visible) {
+      game.sagaSacrifices = saga.visible;
+    } else {
+      delete game.sagaSacrifices;
+    }
+
+    if (Object.keys(nextDismissed).length > 0) {
+      game.dismissedNotices = nextDismissed;
+    } else {
+      delete game.dismissedNotices;
+    }
+  }) as CaseReducer<GamesState, PayloadAction<{ gameId: number; snapshot: NoticeStateSnapshot }>>,
 };

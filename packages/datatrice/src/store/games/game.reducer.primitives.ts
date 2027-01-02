@@ -53,6 +53,7 @@ function keepResyncNotices(game: Enriched.GameEntry): void {
       return false;
     }
     // The library is hidden: the offer holds a position, which must still be in the deck.
+    // A negative position means the library was shuffled and the offer remains open without a position.
     return zoneName === ZoneName.DECK ? (position ?? 0) < zone.cardCount : zone.byId[cardId] != null;
   };
   const commanderReturns = game.commanderReturns?.filter((offer) => keepOffer(offer.zoneName, offer.cardId, offer.position));
@@ -106,7 +107,7 @@ export const primitiveReducers = {
   }>>,
 
   gamePlayersReplaced: ((state, action) => {
-    const { gameId, players, order, resync } = action.payload;
+    const { gameId, players, order, resync, keepDismissedNotices } = action.payload;
     const game = state.games[gameId];
     if (!game) {
       return;
@@ -125,11 +126,16 @@ export const primitiveReducers = {
       // the ones the new board still supports.
       keepResyncNotices(game);
     } else {
-      // A start or restart: the last game's offers and alerts are over.
+      // A start or restart (or a full-state snapshot whose fields 44-49 replace the open notices right after):
+      // drop the previous notice fields. Keep dismissedNotices inside one running game so noticeStateSnapshot
+      // filters the incoming fields instead of resurrecting dismissed notices.
       delete game.commanderReturns;
       delete game.sagaSacrifices;
       delete game.lethalAlerts;
       delete game.gameEndEffects;
+      if (!keepDismissedNotices) {
+        delete game.dismissedNotices;
+      }
     }
     // Seat order from the server's ordered player list when provided; otherwise
     // fall back to the map's key order (numeric). Keep only ids that are present.
@@ -147,6 +153,8 @@ export const primitiveReducers = {
     order?: number[];
     /** The snapshot is a resync inside the game that is running, not a start or an end. */
     resync?: boolean;
+    /** Keeps locally dismissed notice ids when a running game receives a full-state snapshot whose NoticeState follows. */
+    keepDismissedNotices?: boolean;
   }>>,
 
   // Event_StackChanged carries the server's complete game-wide stack order (bottom to top) after
@@ -200,6 +208,7 @@ export const primitiveReducers = {
         delete game.extraPhases;
         delete game.lethalAlerts;
         delete game.gameEndEffects;
+        delete game.dismissedNotices;
         delete game.handSizeAlert;
         delete game.turnNumber;
       }
@@ -334,10 +343,20 @@ export const primitiveReducers = {
       return;
     }
 
+    const sourceCard = fromCardId >= 0 ? sourceZone.byId[fromCardId] : undefined;
+    const ownerFromCard = (c: ServerInfo_Card | undefined): number | undefined => {
+      if (!c) {
+        return undefined;
+      }
+      if (isFieldSet(c, ServerInfo_CardSchema.field.ownerPlayerId)) {
+        return c.ownerPlayerId >= 0 ? c.ownerPlayerId : undefined;
+      }
+      return parseOwnerAnnotation(c.annotation, game.players);
+    };
     const resolvedOwner =
       (fromCardId >= 0 ? sourceZone.cardOwners?.[fromCardId] : undefined)
-      ?? (fromCardId >= 0 ? parseOwnerAnnotation(sourceZone.byId[fromCardId]?.annotation, game.players) : undefined)
-      ?? parseOwnerAnnotation(card.annotation, game.players)
+      ?? ownerFromCard(sourceCard)
+      ?? ownerFromCard(card)
       ?? fromPlayerId;
 
     if (fromCardId >= 0) {
@@ -462,11 +481,20 @@ export const primitiveReducers = {
     if (!game || !zone || !card) {
       return;
     }
-    zone.byId[cardId] = cloneWith(ServerInfo_CardSchema, card, fields);
-    if (fields.annotation && zone.cardOwners?.[cardId] === undefined) {
-      const parsed = parseOwnerAnnotation(fields.annotation, game.players);
-      if (parsed != null && parsed !== playerId) {
-        setZoneCardOwner(zone, playerId, cardId, parsed);
+    const next = cloneWith(ServerInfo_CardSchema, card, fields);
+    if ('annotationText' in fields && fields.annotationText === undefined) {
+      delete next.annotationText;
+    }
+    if ('eotSummary' in fields && fields.eotSummary === undefined) {
+      delete next.eotSummary;
+    }
+    zone.byId[cardId] = next;
+    if (zone.cardOwners?.[cardId] === undefined) {
+      const ownerId = 'ownerPlayerId' in fields
+        ? (fields.ownerPlayerId != null && fields.ownerPlayerId >= 0 ? fields.ownerPlayerId : undefined)
+        : (fields.annotation ? parseOwnerAnnotation(fields.annotation, game.players) : undefined);
+      if (ownerId != null && ownerId !== playerId) {
+        setZoneCardOwner(zone, playerId, cardId, ownerId);
       }
     }
   }) as CaseReducer<GamesState, PayloadAction<{
@@ -523,7 +551,10 @@ export const primitiveReducers = {
     zone.order.push(card.id);
     zone.byId[card.id] = card;
     zone.cardCount++;
-    const resolvedOwner = ownerPlayerId ?? parseOwnerAnnotation(card.annotation, game.players);
+    const resolvedOwner = ownerPlayerId
+      ?? (isFieldSet(card, ServerInfo_CardSchema.field.ownerPlayerId)
+        ? (card.ownerPlayerId >= 0 ? card.ownerPlayerId : undefined)
+        : parseOwnerAnnotation(card.annotation, game.players));
     if (resolvedOwner !== undefined) {
       setZoneCardOwner(zone, playerId, card.id, resolvedOwner);
     }
