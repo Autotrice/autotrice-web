@@ -54,8 +54,10 @@ function effectsOf(
     if (detail.sacrificesSelf) {
       effects.push(t('ManaChoice.sacrificesSelf'));
     }
-    if (detail.sacrificeCost) {
-      effects.push(t('ManaChoice.sacrificesOther', { what: costSelectorInWords(detail.sacrificeCost, t, cardName) }));
+    if (detail.sacrificeCost || detail.sacrificeCostParts?.length) {
+      effects.push(t('ManaChoice.sacrificesOther', {
+        what: costSelectorInWords(detail.sacrificeCost ?? '', t, cardName, detail.sacrificeCostParts),
+      }));
     }
     return effects;
   }
@@ -137,7 +139,9 @@ export function manaChoiceStep(choice: ManaChoiceRequest, remaining: number, t: 
       });
     }
   } else if (choice.sacrifice) {
-    const what = choice.sacrifice.cost ? costSelectorInWords(choice.sacrifice.cost, t, card) : t('ManaChoice.permanent');
+    const what = choice.sacrifice.cost || choice.sacrifice.costParts?.length
+      ? costSelectorInWords(choice.sacrifice.cost ?? '', t, card, choice.sacrifice.costParts)
+      : t('ManaChoice.permanent');
     caption = t('ManaChoice.chooseSacrifice', { card, what });
     for (const candidate of choice.sacrifice.candidates) {
       options.push({ id: `${SACRIFICE}${candidate.cardId}`, chip: true, label: candidate.name, icon: null });
@@ -295,7 +299,7 @@ export function tapAbilityDecision(
   t: TFunction,
 ): SeatDecision {
   const options: RadialOption[] = choice.abilities.map((ability) => {
-    const cost = formatAbilityCost(ability.cost, t, choice.cardName);
+    const cost = formatAbilityCost(ability.cost, t, choice.cardName, ability.costParts);
     const effect = abilityEffectInWords(ability, t, choice.cardName);
     return {
       id: `${ABILITY}${ability.index}`,

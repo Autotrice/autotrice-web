@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { ZoneName, type ZoneNameValue } from '@autotrice/sockatrice';
+import { resolveCostParts, ZoneName, type ZoneNameValue } from '@autotrice/sockatrice';
 import { games } from '@autotrice/data';
 import { useAppSelector } from '@app/store';
 import { usePushToast } from '@app/components';
@@ -21,7 +21,7 @@ import {
 import { graveCastFaceNames, supportsActiveFace } from '../CardContextMenu/castFaces';
 import { ContextMenuPopup, type ContextMenuItem } from '../ContextMenu/ContextMenu';
 import { graveCastAbilities, type GraveCastAbility } from './graveCastEntries';
-import { costHasXMana } from './useActivateEntries';
+import { abilityHasXMana } from './useActivateEntries';
 import { abilitiesForZone, useCardSupportAbilities } from './useCardSupportAbilities';
 
 // Literal keys so the i18n checker sees each domain; the helper also reports the key.
@@ -129,7 +129,7 @@ export default function PileCardMenu() {
           ? (() => {
             const zone = pileZone;
             return abilitiesForZone(pileAbilities ?? [], zone)
-              .filter((ability) => ability.automated && !costHasXMana(ability.cost))
+              .filter((ability) => ability.automated && !abilityHasXMana(ability))
               .map((ability) => {
                 const unearth = /^unearth\b/i.test(ability.text.trim());
                 const lockProps = targetingLocked && !ability.isManaAbility
@@ -155,7 +155,7 @@ export default function PileCardMenu() {
                           payCost: true,
                         }
                         : {
-                          ...(ability.cost !== '' ? { payCost: true } : {}),
+                          ...(resolveCostParts(ability).length > 0 ? { payCost: true } : {}),
                           ...(ability.abilityKey !== '' ? { abilityKey: ability.abilityKey } : {}),
                         }),
                     }, (result) => {

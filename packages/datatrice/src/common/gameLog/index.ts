@@ -9,8 +9,12 @@ export {
   abilityTextInWords,
   costManaTokens,
   costPartsInWords,
+  costPartsManaTokens,
   costSelectorInWords,
   costTextInWords,
   formatAbilityCost,
+  formatCostParts,
+  nonManaCostPartsText,
+  proseDisplayLines,
 } from './costWords';
 export { isMoveNoticeReason } from './moveNotice';

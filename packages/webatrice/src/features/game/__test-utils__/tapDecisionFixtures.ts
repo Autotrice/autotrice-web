@@ -166,8 +166,29 @@ export function configureMocks(webClient: ReturnType<typeof createMockWebClient>
       faceNames: [],
       altCosts: [],
       abilities: (found?.abilities ?? []).map((a, index) => ({
-        index, text: a.text, cost: a.cost, isManaAbility: a.isManaAbility ?? false, isCycling: false,
-        zone: 'table', abilityKey: '', automated: true, reason: '',
+        index,
+        text: a.text,
+        cost: a.cost,
+        costParts: a.cost.split(/\s+/).filter(Boolean).map((tok) => (tok === 'T'
+          ? {
+            kind: 'tap' as const, amount: 0, amountIsX: false, manaShards: [], selector: '', description: '', raw: 'T', text: '{T}',
+          }
+          : {
+            kind: 'mana' as const,
+            amount: 0,
+            amountIsX: tok === 'X',
+            manaShards: [tok],
+            selector: '',
+            description: '',
+            raw: tok,
+            text: `{${tok}}`,
+          })),
+        isManaAbility: a.isManaAbility ?? false,
+        isCycling: false,
+        zone: 'table',
+        abilityKey: '',
+        automated: true,
+        reason: '',
       })),
     };
   }) as never);

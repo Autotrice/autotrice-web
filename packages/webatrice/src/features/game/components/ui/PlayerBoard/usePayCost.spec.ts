@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { GameCommands } from '@autotrice/sockatrice';
 import { getSettings, settingsStore } from '../../../../../hooks/useSettings';
 import { clearAutoTapPreview, setAutoTapPreview, useAutoTapPreview } from '../autoTapPreviewHighlight';
-import { usePayCost, type PayCostCommands } from './usePayCost';
+import { planHasX, usePayCost, type PayCostCommands } from './usePayCost';
 
 const NONE = { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 };
 const PLAN: GameCommands.PayCostPlan = {
@@ -415,5 +415,25 @@ describe('usePayCost alternative cost', () => {
 
     expect(previewHook.result.current?.get(99)?.produced).toBe('U');
     act(() => clearAutoTapPreview());
+  });
+
+  it('prefers server hasXCost and costParts over cost text in planHasX', () => {
+    expect(planHasX({ ...PLAN, cost: '2 W', baseCost: '2 W', hasXCost: true })).toBe(true);
+    expect(planHasX({ ...PLAN, cost: 'X W', baseCost: 'X W', hasXCost: false })).toBe(false);
+    expect(planHasX({
+      ...PLAN,
+      cost: '2 W',
+      baseCost: '2 W',
+      costParts: [{
+        kind: 'mana',
+        amount: 0,
+        amountIsX: true,
+        manaShards: ['X', 'W'],
+        selector: '',
+        description: '',
+        raw: 'X W',
+        text: '{X}{W}',
+      }],
+    })).toBe(true);
   });
 });

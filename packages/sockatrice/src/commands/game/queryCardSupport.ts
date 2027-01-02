@@ -2,12 +2,14 @@ import { create, isFieldSet } from '@bufbuild/protobuf';
 import {
   Command_QueryCardSupport_ext,
   Command_QueryCardSupportSchema,
+  Response_CardSupport_AbilitySchema,
   Response_CardSupport_ext,
   Response_CardSupport_SupportStatus,
   Response_CardSupportSchema,
   type Response_CardSupport,
 } from '../../generated';
 import { WebClient } from '../../WebClient';
+import { costPartsFromRawCost, toCostParts, type CostPart } from './costInfo';
 
 export type CardSupportStatus = 'automated' | 'partial' | 'manual' | 'no_script';
 
@@ -67,6 +69,8 @@ export interface CardAltCost {
   kind?: string;
   /** The zone the spell is cast from with this cost. */
   zone?: string;
+  /** Structured parts of `cost` (Response_CardSupport.AltCost.cost_parts). Absent from an older server or empty cost. */
+  costParts?: CostPart[];
 }
 
 /** One activated ability the server lists; `index` is what Command_ActivateAbility takes. */
@@ -85,6 +89,12 @@ export interface CardAbility {
   /** The server can run the whole chain; otherwise `reason` says why not. */
   automated: boolean;
   reason: string;
+  /** Structured parts of `cost` (Response_CardSupport.Ability.cost_parts). Absent from an older server or empty cost. */
+  costParts?: CostPart[];
+  /** Whether any part sacrifices something (Response_CardSupport.Ability.has_sacrifice_cost). */
+  hasSacrificeCost?: boolean;
+  /** Whether the mana or any part has X (Response_CardSupport.Ability.has_x_cost). */
+  hasXCost?: boolean;
 }
 
 export interface QueryCardSupportArgs {
@@ -107,28 +117,43 @@ export function toCardSupport(resp: Response_CardSupport): CardSupport {
     reasons: [...resp.reasons],
     summary: resp.summary ?? '',
     faceNames: [...resp.faceNames],
-    abilities: resp.abilities.map((a) => ({
-      index: a.abilityIndex ?? 0,
-      text: a.text ?? '',
-      cost: a.cost ?? '',
-      isManaAbility: a.isManaAbility ?? false,
-      isCycling: a.isCycling ?? false,
-      // Empty from an older server.
-      zone: a.zone || 'table',
-      abilityKey: a.abilityKey ?? '',
-      automated: a.automated ?? false,
-      reason: a.reason ?? '',
-    })),
-    altCosts: (resp.altCosts ?? []).map((a) => ({
-      index: a.index ?? 0,
-      text: a.text ?? '',
-      cost: a.cost ?? '',
-      automated: a.automated ?? false,
-      reason: a.reason ?? '',
-      ...(a.option ? { option: a.option } : {}),
-      ...(a.kind ? { kind: a.kind } : {}),
-      ...(a.zone ? { zone: a.zone } : {}),
-    })),
+    abilities: resp.abilities.map((a) => {
+      const cost = a.cost ?? '';
+      const costParts = toCostParts(a.costParts) ?? costPartsFromRawCost(cost);
+      return {
+        index: a.abilityIndex ?? 0,
+        text: a.text ?? '',
+        cost,
+        isManaAbility: a.isManaAbility ?? false,
+        isCycling: a.isCycling ?? false,
+        // Empty from an older server.
+        zone: a.zone || 'table',
+        abilityKey: a.abilityKey ?? '',
+        automated: a.automated ?? false,
+        reason: a.reason ?? '',
+        ...(costParts ? { costParts } : {}),
+        ...(isFieldSet(a, Response_CardSupport_AbilitySchema.field.hasSacrificeCost)
+          ? { hasSacrificeCost: a.hasSacrificeCost }
+          : {}),
+        ...(isFieldSet(a, Response_CardSupport_AbilitySchema.field.hasXCost)
+          ? { hasXCost: a.hasXCost }
+          : {}),
+      };
+    }),
+    altCosts: (resp.altCosts ?? []).map((a) => {
+      const costParts = toCostParts(a.costParts);
+      return {
+        index: a.index ?? 0,
+        text: a.text ?? '',
+        cost: a.cost ?? '',
+        automated: a.automated ?? false,
+        reason: a.reason ?? '',
+        ...(a.option ? { option: a.option } : {}),
+        ...(a.kind ? { kind: a.kind } : {}),
+        ...(a.zone ? { zone: a.zone } : {}),
+        ...(costParts ? { costParts } : {}),
+      };
+    }),
     tokens: (resp.tokens ?? [])
       .filter((tok) => !!tok.script)
       .map((tok) => ({

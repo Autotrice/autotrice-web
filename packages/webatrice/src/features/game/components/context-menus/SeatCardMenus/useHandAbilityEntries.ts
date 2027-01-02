@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { AlertTriangle } from 'lucide-react';
 
-import type { CardAbility } from '@autotrice/sockatrice';
+import { resolveCostParts, type CardAbility } from '@autotrice/sockatrice';
 import { usePushToast } from '@app/components';
 import { abilityTextInWords, formatAbilityCost } from '@app/utils';
 
@@ -19,20 +19,24 @@ export function handAbilities(abilities: readonly CardAbility[]): CardAbility[] 
 
 /** Concise menu label for a hand ability (e.g. `"Suspend 2 ({1}{W})"` instead of the full reminder sentence). */
 export function formatHandAbilityLabel(
-  ability: Pick<CardAbility, 'text' | 'cost' | 'index'>,
+  ability: Pick<CardAbility, 'text' | 'cost' | 'costParts' | 'index'>,
   t: TFunction,
   cardName?: string,
 ): string {
   const trimmed = ability.text.trim();
   const suspendMatch = /^(Suspend\s+\d+)\b/.exec(trimmed);
   if (suspendMatch) {
-    const cost = formatAbilityCost(ability.cost, t, cardName);
+    const cost = formatAbilityCost(ability.cost, t, cardName, ability.costParts);
     return cost ? t('CardMenu.handAbilityWithCost', { name: suspendMatch[1], cost }) : suspendMatch[1];
   }
-  if (/^Ninjutsu$/i.test(trimmed) && ability.cost.trim() !== '') {
-    return t('CardMenu.handAbilityWithCost', { name: trimmed, cost: formatAbilityCost(ability.cost, t, cardName) });
+  if (/^Ninjutsu$/i.test(trimmed) && (ability.costParts?.length || ability.cost.trim() !== '')) {
+    return t('CardMenu.handAbilityWithCost', {
+      name: trimmed,
+      cost: formatAbilityCost(ability.cost, t, cardName, ability.costParts),
+    });
   }
-  return abilityTextInWords({ text: trimmed, cost: ability.cost }, t, cardName) || String(ability.index);
+  return abilityTextInWords({ text: trimmed, cost: ability.cost, costParts: ability.costParts }, t, cardName)
+    || String(ability.index);
 }
 
 /**
@@ -73,7 +77,7 @@ export function useHandAbilityEntries({
           abilityIndex: ability.index,
           zone: 'hand',
           ...(ability.abilityKey !== '' ? { abilityKey: ability.abilityKey } : {}),
-          ...(ability.cost !== '' ? { payCost: true } : {}),
+          ...(resolveCostParts(ability).length > 0 ? { payCost: true } : {}),
         },
         (result) => {
           if (result.status === 'activated') {

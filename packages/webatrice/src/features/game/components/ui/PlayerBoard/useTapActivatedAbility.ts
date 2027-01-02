@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import type { CardAbility, GameCommands } from '@autotrice/sockatrice';
+import { resolveCostParts, type CardAbility, type GameCommands } from '@autotrice/sockatrice';
 import { useMountedRef } from '@app/hooks';
 
 import { isTargetingStackLocked } from '../../../hooks/boardInteractionMode';
@@ -14,19 +14,21 @@ export interface TapAbilityChoiceRequest {
   abilities: readonly CardAbility[];
 }
 
-/** True when a Forge Cost$ string includes the standalone tap cost token (`T`). */
-export function abilityCostRequiresTap(cost: string): boolean {
-  return cost.split(/\s+/).some((tok) => tok === 'T');
+type AbilityCostInput = Pick<CardAbility, 'costParts'> & Partial<Pick<CardAbility, 'cost'>>;
+
+/** True when the server's structured cost parts (or fallback raw cost) include `{T}`. */
+export function abilityCostRequiresTap(ability: AbilityCostInput): boolean {
+  return resolveCostParts(ability).some((part) => part.kind === 'tap');
 }
 
-/** True when a Forge Cost$ string includes anything beyond tapping (`T`), such as mana. */
-export function abilityHasNonTapCost(cost: string): boolean {
-  return cost.split(/\s+/).some((tok) => tok !== '' && tok !== 'T');
+/** True when the server's structured cost parts (or fallback raw cost) include anything beyond tapping (`{T}`). */
+export function abilityHasNonTapCost(ability: AbilityCostInput): boolean {
+  return resolveCostParts(ability).some((part) => part.kind !== 'tap');
 }
 
 /** Automated non-mana, non-cycling activated abilities whose cost includes `{T}`. */
 export function tapActivatedAbilities(abilities: readonly CardAbility[]): CardAbility[] {
-  return activatableAbilities(abilities).filter((ability) => abilityCostRequiresTap(ability.cost));
+  return activatableAbilities(abilities).filter((ability) => abilityCostRequiresTap(ability));
 }
 
 export interface UseTapActivatedAbilityArgs {
@@ -110,7 +112,7 @@ export function useTapActivatedAbility({
       }
       const ability = activeChoice.abilities.find((a) => a.index === abilityIndex);
       if (ability && activateAbilityCommands) {
-        const payCost = abilityHasNonTapCost(ability.cost);
+        const payCost = abilityHasNonTapCost(ability);
         activateAbilityCommands.activateAbility(
           {
             cardId: activeChoice.cardId,

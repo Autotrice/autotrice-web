@@ -1,7 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { GameCommands } from '@autotrice/sockatrice';
-import { costManaTokens, costPartsInWords, costTextInWords, cx } from '@app/utils';
+import {
+  costManaTokens,
+  costPartsInWords,
+  costPartsManaTokens,
+  costTextInWords,
+  cx,
+  formatCostParts,
+  nonManaCostPartsText,
+} from '@app/utils';
 import { fromWireMana } from '../../../utils/wireMana';
 import { parseManaCostPips } from '../SeatCard/manaIndicators';
 import { GAME_FOCUS_RING } from '../focusRing';
@@ -240,7 +248,10 @@ export default function CastManaDialog({
   );
   const effectivePlanCost = useMemo(() => {
     if (hasServerCost && serverPlan) {
-      return normalizeServerCost(costManaTokens(serverPlan.cost));
+      const manaTokens = serverPlan.costParts?.length
+        ? costPartsManaTokens(serverPlan.costParts)
+        : costManaTokens(serverPlan.cost);
+      return normalizeServerCost(manaTokens);
     }
     if (typedX != null) {
       return substituteXInCost(effectiveManaCost, typedX);
@@ -315,9 +326,13 @@ export default function CastManaDialog({
       : (hasServerCost && serverPlan?.xPaid != null ? serverPlan.xPaid : validation.xValue))
     : null;
   const displayPips = hasServerCost && serverPlan
-    ? parseManaCostPips(normalizeServerCost(costManaTokens(serverPlan.cost)))
+    ? parseManaCostPips(effectivePlanCost)
     : plan.pips;
-  const displayParts = hasServerCost && serverPlan ? costPartsInWords(serverPlan.cost, t, cardName) : '';
+  const displayParts = hasServerCost && serverPlan
+    ? (serverPlan.costParts?.length
+      ? nonManaCostPartsText(serverPlan.costParts)
+      : costPartsInWords(serverPlan.cost, t, cardName))
+    : '';
   const shownTax = hasServerCost && serverPlan ? serverPlan.commanderTax : effectiveTax;
   const baseCostChanged = Boolean(
     hasServerCost
@@ -535,7 +550,9 @@ export default function CastManaDialog({
             {displayParts && <span data-testid="cast-mana-cost-parts">{displayParts}</span>}
             {baseCostChanged && serverPlan && (
               <span data-testid="cast-mana-base-cost" className="line-through opacity-60">
-                {costTextInWords(serverPlan.baseCost, t, cardName)}
+                {serverPlan.baseCostParts?.length
+                  ? formatCostParts(serverPlan.baseCostParts)
+                  : costTextInWords(serverPlan.baseCost, t, cardName)}
               </span>
             )}
             {shownTax > 0 && (

@@ -108,7 +108,7 @@ const cases: [LogDescriptor, string][] = [
     'Alice cast Force for its alternative cost (Pay 1 life).'],
   [{ kind: 'altCostPaid', params: { actor, cardName: 'Force', cost: '' } }, 'Alice cast Force for its alternative cost.'],
   [{ kind: 'resolveRefused', params: { actor, cardName: 'Bolt', reason: 'cannot pay Sac<1/CARDNAME>' } },
-    'Bolt wasn\'t resolved: cannot pay sacrifice Bolt'],
+    'Bolt wasn\'t resolved: cannot pay Sac 1 Bolt'],
   [{ kind: 'manaRefused', params: { actor, cardName: 'Forest', reason: 'already tapped' } },
     'Forest wasn\'t tapped for mana: already tapped'],
   [{ kind: 'manaUndone', params: { actor, cardName: 'Forest' } }, 'Alice undid tapping Forest for mana.'],

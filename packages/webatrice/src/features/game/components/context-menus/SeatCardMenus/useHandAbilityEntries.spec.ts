@@ -83,6 +83,39 @@ describe('handAbilities', () => {
     );
   });
 
+  it('sends payCost when costParts is populated even if raw cost is empty', () => {
+    handList = [ability({
+      index: 3,
+      text: 'Ninjutsu',
+      cost: '',
+      zone: 'hand',
+      costParts: [{
+        kind: 'payLife',
+        amount: 1,
+        amountIsX: false,
+        manaShards: [],
+        selector: '',
+        description: '',
+        raw: '',
+        text: 'Pay 1 life',
+      }],
+    })];
+    activateAbility.mockClear();
+    const { result } = renderHook(() =>
+      useHandAbilityEntries({ gameId: 1, enabled: true, target: { cardId: 7, name: 'Card' }, onDone: () => {} }),
+    );
+    const item = result.current[0];
+    act(() => {
+      if ('onClick' in item) {
+        item.onClick?.();
+      }
+    });
+    expect(activateAbility).toHaveBeenCalledWith(
+      { cardId: 7, abilityIndex: 3, zone: 'hand', payCost: true },
+      expect.any(Function),
+    );
+  });
+
   it('disables hand ability entries and guards invocation while arrow targeting is active', () => {
     setTargetingMode(1, 'arrow');
     try {

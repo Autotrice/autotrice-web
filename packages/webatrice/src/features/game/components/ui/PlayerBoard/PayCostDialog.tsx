@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { GameCommands } from '@autotrice/sockatrice';
-import { costTextInWords, cx } from '@app/utils';
+import { costTextInWords, cx, formatCostParts, proseDisplayLines } from '@app/utils';
 
 import {
   KEY_SURFACE_COST_PANEL,
@@ -142,7 +142,7 @@ export default function PayCostDialog({
     setSpend(plan?.spend ?? EMPTY_WIRE_MANA);
   }, [plan]);
 
-  const refusals = plan?.restrictionRefusals ?? [];
+  const refusals = proseDisplayLines(plan?.restrictionRefusalDetails, plan?.restrictionRefusals ?? []);
   const restrictedPool = plan?.restrictedPool ?? EMPTY_WIRE_MANA;
   // The chosen spend needs mana the server will not spend unforced: show why, and replace the confirm by the override.
   const overriding = !error && refusals.length > 0 && !!plan
@@ -242,7 +242,10 @@ export default function PayCostDialog({
       <p className="mt-1 text-xs text-text-muted">
         {shown && (
           <>
-            {t('PayCostDialog.cost')}: <span data-testid="pay-cost-cost">{costTextInWords(shown.cost, t, cardName)}</span>
+            {t('PayCostDialog.cost')}:{' '}
+            <span data-testid="pay-cost-cost">
+              {shown.costParts?.length ? formatCostParts(shown.costParts) : costTextInWords(shown.cost, t, cardName)}
+            </span>
             {shown.altCostPaid && (
               <span data-testid="pay-cost-alt-paid">{` (${t('PayCostDialog.altCostPaid')})`}</span>
             )}
@@ -337,7 +340,7 @@ export default function PayCostDialog({
           )}
           {shown.issues.length > 0 && (
             <ul className="list-disc pl-4 text-xs text-text-muted">
-              {shown.issues.map((issue) => <li key={issue}>{issue}</li>)}
+              {proseDisplayLines(shown.issueDetails, shown.issues).map((issue) => <li key={issue}>{issue}</li>)}
             </ul>
           )}
         </div>

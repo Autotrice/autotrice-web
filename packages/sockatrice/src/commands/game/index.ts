@@ -83,6 +83,7 @@ export { undoMana } from './undoMana';
 export { setPhaseStops } from './setPhaseStops';
 export { setPlayerOrder } from './setPlayerOrder';
 export { queryCardSupport } from './queryCardSupport';
+export { costPartsFromRawCost, resolveCostParts, type CostPart, type CostPartKind, type ServerProse } from './costInfo';
 export {
   addTestPlayer,
   removeTestPlayer,

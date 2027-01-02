@@ -11,6 +11,7 @@ import {
   Response_PayCost_ext,
   Response_ResponseCode,
   ResponseSchema,
+  ServerInfo_CostPart_Kind,
 } from '../../generated';
 import { makeCallbackHelpers } from '../../testing/callback-helpers';
 import { CommandFailure } from '../../types/CommandFailure';
@@ -403,5 +404,66 @@ describe('payCost', () => {
       warnings: [],
       hasManualOnlySources: false,
     });
+  });
+
+  it('maps C2 hasXCost, costParts, baseCostParts, issueDetails, and restrictionRefusalDetails', () => {
+    const results = payAndCapture({ cardId: 7, preview: true });
+    getLastSendOpts().onSuccess(create(Response_PayCostSchema, {
+      status: Response_PayCost_Status.INSUFFICIENT,
+      cost: '1 B Discard<1/Card>',
+      baseCost: 'X B Discard<1/Card>',
+      hasXCost: true,
+      costParts: [
+        { kind: ServerInfo_CostPart_Kind.MANA, manaShards: ['1', 'B'], raw: '1 B', text: '{1}{B}' },
+        { kind: ServerInfo_CostPart_Kind.DISCARD, amount: 1, selector: 'Card', raw: 'Discard<1/Card>', text: 'Discard a card' },
+      ],
+      baseCostParts: [
+        { kind: ServerInfo_CostPart_Kind.MANA, amountIsX: true, manaShards: ['X', 'B'], raw: 'X B', text: '{X}{B}' },
+        { kind: ServerInfo_CostPart_Kind.DISCARD, amount: 1, selector: 'Card', raw: 'Discard<1/Card>', text: 'Discard a card' },
+      ],
+      issues: ['the pool is 1 mana short'],
+      issueDetails: [{ code: 'mana.pool_short', args: ['1'], text: 'the pool is 1 mana short' }],
+      restrictionRefusals: ['2 G from Ziggurat pay only for creature spells'],
+      restrictionRefusalDetails: [
+        {
+          code: 'restriction.lot',
+          args: ['2', 'G', 'Ziggurat', 'pay', 'creature spells'],
+          text: '2 G from Ziggurat pay only for creature spells',
+        },
+      ],
+    }));
+    expect(results[0]).toEqual({
+      status: 'plan',
+      plan: expect.objectContaining({
+        hasXCost: true,
+        costParts: [
+          expect.objectContaining({ kind: 'mana', manaShards: ['1', 'B'], text: '{1}{B}' }),
+          expect.objectContaining({ kind: 'discard', amount: 1, selector: 'Card', text: 'Discard a card' }),
+        ],
+        baseCostParts: [
+          expect.objectContaining({ kind: 'mana', amountIsX: true, manaShards: ['X', 'B'], text: '{X}{B}' }),
+          expect.objectContaining({ kind: 'discard', amount: 1, selector: 'Card', text: 'Discard a card' }),
+        ],
+        issueDetails: [{ code: 'mana.pool_short', args: ['1'], text: 'the pool is 1 mana short' }],
+        restrictionRefusalDetails: [
+          {
+            code: 'restriction.lot',
+            args: ['2', 'G', 'Ziggurat', 'pay', 'creature spells'],
+            text: '2 G from Ziggurat pay only for creature spells',
+          },
+        ],
+      }),
+    });
+  });
+
+  it('omits C2 optional fields when absent and preserves explicit hasXCost: false', () => {
+    const results = payAndCapture({ cardId: 7 });
+    getLastSendOpts().onSuccess(create(Response_PayCostSchema, { hasXCost: false }));
+    const plan = (results[0] as { plan: Record<string, unknown> }).plan;
+    expect(plan.hasXCost).toBe(false);
+    expect(plan).not.toHaveProperty('costParts');
+    expect(plan).not.toHaveProperty('baseCostParts');
+    expect(plan).not.toHaveProperty('issueDetails');
+    expect(plan).not.toHaveProperty('restrictionRefusalDetails');
   });
 });

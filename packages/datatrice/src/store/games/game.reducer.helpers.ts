@@ -4,6 +4,7 @@ import { ZoneName } from '@autotrice/sockatrice';
 import {
   CardAttribute,
   CommanderReturnOfferSchema,
+  type EffectStaticInfo,
   Event_AttachCard,
   Event_CreateToken,
   Event_GameStateChanged,
@@ -824,6 +825,8 @@ export interface GameInfoUpdate {
   combat?: ServerInfo_Combat | null;
   /** The lasting effects in force, one line each; [] = none (a full-state sync without effect_statics). */
   effects?: string[];
+  /** Typed entries matching `effects` index for index (Event_GameStateChanged.effect_static_details). */
+  effectStaticDetails?: EffectStaticInfo[];
   /** null = the server reports no pending prompt (a full-state sync without pending_prompt). */
   pendingPrompt?: ServerInfo_Prompt | null;
   /** The local player's phase stops bitmask; 0 = the server reports none (a full-state sync without phase_stops). */
@@ -880,9 +883,13 @@ export function gameInfoUpdateFrom(data: Event_GameStateChanged): GameInfoUpdate
   }
   if (data.effectStatics?.length > 0) {
     update.effects = [...data.effectStatics];
+    update.effectStaticDetails = data.effectStaticDetails?.length > 0
+      ? [...data.effectStaticDetails]
+      : [];
   } else if (isFullState) {
     // On a full snapshot, absent effect_statics means none are in force.
     update.effects = [];
+    update.effectStaticDetails = [];
   }
   if (isFieldSet(data, field.pendingPrompt) && data.pendingPrompt) {
     update.pendingPrompt = data.pendingPrompt;

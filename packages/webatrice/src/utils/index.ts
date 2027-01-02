@@ -13,9 +13,13 @@ export {
   abilityTextInWords,
   costManaTokens,
   costPartsInWords,
+  costPartsManaTokens,
   costSelectorInWords,
   costTextInWords,
   formatAbilityCost,
+  formatCostParts,
+  nonManaCostPartsText,
+  proseDisplayLines,
 } from '@autotrice/data';
 export { clampUtf8 } from './clampUtf8';
 export { cx } from './cx';
