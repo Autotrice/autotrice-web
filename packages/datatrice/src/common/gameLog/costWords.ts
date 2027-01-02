@@ -156,8 +156,11 @@ function humanizeSelector(selector: string, selfName: () => string): string {
 
 /** Minimal fallback label for a raw `Kind<...>` token when a pre-C2 server, old replay, or offline card omits `costParts`. */
 function fallbackPart(kind: string, content: string, t: Translate, selfName: () => string): string {
-  const [amountRaw = '', selector = '', ...descParts] = content.split('/');
   const replaceSelf = (piece: string) => piece.replace(/\b(?:CARDNAME|NICKNAME|OriginalHost)\b/g, () => selfName());
+  if (kind === 'PayLife') {
+    return `Pay ${replaceSelf(content.trim())} life`;
+  }
+  const [amountRaw = '', selector = '', ...descParts] = content.split('/');
   const amount = amountRaw.trim();
   const description = descParts.join('/').trim();
   const what = description

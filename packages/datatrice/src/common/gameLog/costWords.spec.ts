@@ -90,7 +90,7 @@ describe('pre-C2 and offline fallbacks', () => {
   });
 
   it('humanizes legacy raw <...> tokens in text and selectors', () => {
-    expect(costTextInWords('Pay PayLife<3>', t, 'Beacon')).toBe('Pay Pay life 3');
+    expect(costTextInWords('Pay PayLife<3>', t, 'Beacon')).toBe('Pay Pay 3 life');
     expect(costTextInWords('Sac<1/Creature.Other/another creature>', t, 'Master of Dark Rites'))
       .toBe('Sac another creature');
     expect(costTextInWords('Sac<2/Creature.Other/other creatures>', t, 'Master of Dark Rites'))
