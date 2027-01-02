@@ -711,6 +711,97 @@ describe('useLandTapMana', () => {
         expect(server.tapForMana).toHaveBeenLastCalledWith(1, 1, undefined, expect.any(Function), undefined, 'G:1:79:AnyMana');
       });
 
+      describe('a plain tap of a card with free and paid abilities (#930)', () => {
+        const FREE = { abilityIndex: 0, produces: 'C', taps: true };
+        const PAID = { abilityIndex: 1, produces: 'WUBRG', choose: true, manaCost: '{1}', taps: true };
+        const SWAMP = { abilityIndex: 2, abilityKey: 'basic:Swamp', produces: 'B', taps: true };
+        // Names the client has no text for: only the summary can tell the abilities apart.
+        const shores = makeCard('1', 'Unknown Shores', { serverMana: summary(FREE, PAID) });
+        const cairns = makeCard('2', 'Graven Cairns', { serverMana: summary(FREE, SWAMP, { ...PAID, produces: 'BR', amount: 2 }) });
+        const signet = makeCard('3', 'Rakdos Signet', { serverMana: summary({ ...PAID, abilityIndex: 0, produces: 'BR', choose: false }) });
+        const detail = (abilityIndex: number, mana: string, amount = 1, abilityKey?: string) => ({
+          abilityIndex, mana, amount, selfDamage: 0, lifeCost: 0, sacrificesSelf: false, triggerDamage: 0,
+          ...(abilityKey ? { abilityKey } : {}),
+        });
+
+        it.each(['the Tap option', 'a selection'])('uses the one free ability, from %s', (from) => {
+          const server = makeServer();
+          const { result } = setupServer(server, true);
+          act(() => {
+            if (from === 'a selection') {
+              result.current.onTapCards([shores, makeCard('9', 'Forest', { serverMana: summary({ ...FREE, produces: 'G' }) })]);
+            } else {
+              result.current.tapForChoice(shores);
+            }
+          });
+          expect(server.tapForMana.mock.calls[0].slice(0, 3)).toEqual([1, 0, undefined]);
+          expect(result.current.listsPaidMana(shores)).toBe(true);
+        });
+
+        it('is refused, not turned into the paid one, while the free ability cannot be used', () => {
+          const server = makeServer();
+          const { result } = setupServer(server, true);
+          act(() => {
+            result.current.onTapCards([makeCard('1', 'Unknown Shores', {
+              serverMana: summary({ ...FREE, refusal: ServerInfo_CardMana_Refusal.CONDITION_FALSE }, PAID),
+            })]);
+          });
+          expect(server.tapForMana).toHaveBeenCalledExactlyOnceWith(1, 0, undefined, expect.any(Function));
+        });
+
+        it('asks only between the free colors, and sends the free ability that makes the picked one', () => {
+          const server = makeServer();
+          const { result } = setupServer(server, true);
+          act(() => {
+            result.current.onTapCards([cairns]);
+          });
+          expect(server.tapForMana).toHaveBeenLastCalledWith(2, -1, undefined, expect.any(Function));
+          answer(server, 0, {
+            status: 'needsChoice', abilityIndex: 0, options: ['C', 'B', 'B', 'R'], amount: 1,
+            detailedOptions: [detail(0, 'C'), detail(1, 'B', 2), detail(1, 'R', 2), detail(2, 'B', 1, 'basic:Swamp')],
+          });
+          expect(result.current.activeManaChoice?.options).toEqual(['B', 'C']);
+          act(() => result.current.chooseManaColor('B'));
+          expect(server.tapForMana).toHaveBeenLastCalledWith(2, 2, ['B'], expect.any(Function), undefined, 'basic:Swamp');
+        });
+
+        it('leaves a card with only paid abilities to them', () => {
+          const server = makeServer();
+          const { result } = setupServer(server, true);
+          act(() => {
+            result.current.onTapCards([signet]);
+          });
+          expect(server.tapForMana).toHaveBeenCalledExactlyOnceWith(3, -1, undefined, expect.any(Function));
+          expect(result.current.listsPaidMana(signet)).toBe(false);
+        });
+
+        it('still taps for the paid ability picked in the pop-out', () => {
+          const server = makeServer();
+          const { result } = setupServer(server, true);
+          act(() => {
+            result.current.tapServerMana(shores, 'A:1');
+          });
+          expect(server.tapForMana).toHaveBeenCalledExactlyOnceWith(1, -1, undefined, expect.any(Function), undefined, 'A:1');
+          answer(server, 0, {
+            status: 'needsChoice', abilityIndex: 1, options: ['W', 'U'], amount: 1, detailedOptions: [detail(1, 'W'), detail(1, 'U')],
+          });
+          expect(result.current.activeManaChoice?.options).toEqual(['W', 'U']);
+        });
+
+        it('offers every color where the pop-out cannot list the paid ability', () => {
+          const server = makeServer();
+          const { result } = setupServer(server, false);
+          act(() => {
+            result.current.onTapCards([shores]);
+          });
+          answer(server, 0, {
+            status: 'needsChoice', abilityIndex: 0, options: ['C', 'W'], amount: 1, detailedOptions: [detail(0, 'C'), detail(1, 'W')],
+          });
+          expect(result.current.activeManaChoice?.options).toEqual(['W', 'C']);
+          expect(result.current.listsPaidMana(shores)).toBe(false);
+        });
+      });
+
       it('lists in the pop-out the mana abilities a tap leaves out', () => {
         const ogre = makeCard('1', 'Grizzly Bears', { serverMana: summary(OGRE) });
         const { result } = setupServer(makeServer(), true);

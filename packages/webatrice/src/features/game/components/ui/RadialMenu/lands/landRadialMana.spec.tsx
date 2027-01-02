@@ -682,7 +682,7 @@ describe('rows from the server mana summary', () => {
   type Abilities = NonNullable<MessageInitShape<typeof ServerInfo_CardManaSchema>['abilities']>;
   const served = (abilities: Abilities, name = 'Forest') =>
     makeCard('40', name, { serverMana: create(ServerInfo_CardManaSchema, { abilities }) });
-  const rowsOf = (card: BattlefieldCardViewModel, extra: { serverTaps?: boolean } = { serverTaps: true }) =>
+  const rowsOf = (card: BattlefieldCardViewModel, extra: { serverTaps?: boolean; paidManaApart?: boolean } = { serverTaps: true }) =>
     landManaRadialOptions(card, {
       canAct: true,
       landManaContext: { cardMetaByName: metas, ownBattlefield: [card] } as LandManaContext,
@@ -738,6 +738,14 @@ describe('rows from the server mana summary', () => {
       { abilityIndex: 2, produces: 'R', taps: true, untaps: true },
     ]));
     expect(rows?.map((row) => row.pick.color)).toEqual(['G', 'R']);
+  });
+
+  it('leaves a paid ability to its chip whenever the card has a free one, whatever the client knows of its text', () => {
+    const paid = { abilityIndex: 1, produces: 'WU', choose: true, manaCost: '{1}', taps: true };
+    const extra = { serverTaps: true, paidManaApart: true };
+    expect(rowsOf(served([{ abilityIndex: 0, produces: 'GC', choose: true, taps: true }, paid]), extra)?.map((row) => row.pick.color))
+      .toEqual(['G', 'C']);
+    expect(rowsOf(served([paid]), extra)?.map((row) => row.pick.color)).toEqual(['W', 'U']);
   });
 
   it('omits an ability that does not tap the card', () => {

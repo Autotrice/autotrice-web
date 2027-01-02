@@ -128,14 +128,31 @@ export interface ServerPlainTap {
   only?: ServerTapOption;
 }
 
-export function serverPlainTap(summary: ServerInfo_CardMana): ServerPlainTap {
+/** Costs no mana and sacrifices nothing: what a tap means when the card has such an ability. */
+const isFree = (option: ServerTapOption) => option.manaCost === '' && !option.sacrificesSelf && option.sacrificeCost === '';
+
+/**
+ * `paidApart`: the pop-out lists the abilities that cost mana, with their cost, so a tap leaves them alone when the card has
+ * a free one. A card with only paid ones (a Signet) still taps for them.
+ */
+export function serverPlainTap(summary: ServerInfo_CardMana, paidApart: boolean): ServerPlainTap {
   const options = serverTapOptions(summary);
-  const used = options.filter(usedByTap);
+  const tapping = options.filter(usedByTap);
+  const free = tapping.filter(isFree);
+  const used = paidApart && free.length > 0 ? tapping.filter((option) => option.manaCost === '') : tapping;
   const apart = options.filter((option) => !used.includes(option));
-  const runnable = used.filter((option) => option.refusal === ServerInfo_CardMana_Refusal.NONE);
+  const meant = free.length > 0 ? free : used;
+  const runnable = meant.filter((option) => option.refusal === ServerInfo_CardMana_Refusal.NONE);
   // None can run: the server says why for the first.
-  const only = apart.length > 0 && runnable.length <= 1 ? runnable[0] ?? used[0] : undefined;
+  const only = apart.length > 0 && runnable.length <= 1 ? runnable[0] ?? meant[0] : undefined;
   return { used, apart, ...(only ? { only } : {}) };
+}
+
+/** Whether the abilities that cost mana are a choice of their own: beside a free one, or several of them. */
+export function serverListsPaidMana(summary: ServerInfo_CardMana): boolean {
+  const tapping = serverTapOptions(summary).filter(usedByTap);
+  const paid = tapping.filter((option) => option.manaCost !== '');
+  return paid.length > 1 || (paid.length > 0 && tapping.some(isFree));
 }
 
 /** Whether every tap-usable ability of the card costs mana of its own (a Signet): such a card taps after free sources. */

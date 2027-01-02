@@ -21,7 +21,7 @@ import {
   resolveTapManaEntries,
   type ManaPickCost,
 } from '../../SeatCard/legacyManaFallback';
-import { serverManaIsAuthoritative, serverTapOptions, usedByTap, type ServerTapOption } from '../../SeatCard/serverMana';
+import { serverManaIsAuthoritative, serverPlainTap, type ServerTapOption } from '../../SeatCard/serverMana';
 import { shownFaceName } from '../../../context-menus/CardContextMenu/castFaces';
 import type { RadialOption, RadialStep } from '../radialMenu.types';
 
@@ -162,13 +162,9 @@ function refusalReason(t: TFunction, refusal: ServerInfo_CardMana_Refusal): stri
  */
 function serverRows(
   card: BattlefieldCardViewModel,
-  abilities: readonly ServerTapOption[],
+  listed: readonly ServerTapOption[],
   { t, helpfulColors }: LandManaRadialContext,
-  hidePaid: boolean,
 ): LandManaRadialOption[] | null {
-  const tapAbilities = abilities.filter(usedByTap);
-  const free = tapAbilities.filter((ability) => ability.manaCost === '');
-  const listed = hidePaid && free.length > 0 ? free : tapAbilities;
   if (
     listed.length === 0
     || listed.every((ability) => ability.sacrificesSelf)
@@ -267,7 +263,7 @@ function manaTapOptions(
   // Counter mana (storage lands) is not run through Command_TapForMana, so it keeps the client's rows.
   if (serverTaps && serverManaIsAuthoritative(card)
     && !resolveTapManaEntries(card, meta, landManaContext).some((entry) => entry.counterMana)) {
-    return serverRows(card, serverTapOptions(card.serverMana), context, unpaidMeta !== null);
+    return serverRows(card, serverPlainTap(card.serverMana, !!paidManaApart).used, context);
   }
   if (
     hasUnmodelledTapMana(card, meta, landManaContext)
