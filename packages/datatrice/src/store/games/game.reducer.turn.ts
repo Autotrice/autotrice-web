@@ -58,8 +58,14 @@ export const turnReducers = {
       const order = data.playerList.map((p) => p.properties.playerId);
       // A snapshot inside one running game (a rewind, unconcede, party or turn-control resync) keeps legacy notices
       // only when is_full_state is not true; when is_full_state is true, fields 44-49 replace all six notice fields below.
+      // Keep dismissedNotices throughout a running game so noticeStateSnapshot does not resurrect them on undo/resync.
+      const sameRunningGame = wasStarted && nextStarted;
       run(primitiveReducers.gamePlayersReplaced, {
-        gameId, players, order, resync: !hasNoticeState && wasStarted && nextStarted,
+        gameId,
+        players,
+        order,
+        resync: !hasNoticeState && sameRunningGame,
+        keepDismissedNotices: sameRunningGame,
       });
     }
 

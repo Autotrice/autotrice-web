@@ -224,9 +224,11 @@ describe('is_full_state NoticeState reconnect parity (web#856 C1)', () => {
     state = gamesReducer(state, Actions.commanderReturnDismissed({ gameId: 1, zoneName: 'grave', cardId: 9 }));
     state = gamesReducer(state, Actions.sagaSacrificeDismissed({ gameId: 1, cardId: 11 }));
 
+    const playerList = [create(ServerInfo_PlayerSchema, { properties: { playerId: 1, userInfo: { name: 'Alice' } } })];
     const snapshot = create(Event_GameStateChangedSchema, {
       isFullState: true,
       gameStarted: true,
+      playerList,
       lethalAlerts: [
         { playerId: 1, reason: LethalAlert_Reason.LIFE },
         { playerId: 2, reason: LethalAlert_Reason.POISON },
@@ -236,7 +238,8 @@ describe('is_full_state NoticeState reconnect parity (web#856 C1)', () => {
       commanderReturns: [{ cardId: 9, zoneName: 'grave', cardName: 'Atraxa' }],
       sagaSacrifices: [{ cardId: 11, cardName: 'Urza\'s Saga', chapters: 3 }],
     });
-    // Undo/full-state snapshot must not resurrect any dismissed notice, while still showing new ones.
+    // Undo/full-state snapshot (with playerList, as the server always sends) must not resurrect any dismissed notice,
+    // while still showing new ones.
     let next = play(state, Actions.gameStateChanged({ gameId: 1, data: snapshot, timeReceived: 20 }));
     expect(next.games[1].lethalAlerts).toEqual([{ id: '2:poison', playerId: 2, reason: 'poison', timeReceived: 20 }]);
     expect(next.games[1].gameEndEffects).toBeUndefined();
@@ -264,7 +267,7 @@ describe('is_full_state NoticeState reconnect parity (web#856 C1)', () => {
     // A full snapshot that no longer carries a dismissed notice prunes it, so a later snapshot can show it again.
     next = play(next, Actions.gameStateChanged({
       gameId: 1,
-      data: create(Event_GameStateChangedSchema, { isFullState: true, gameStarted: true }),
+      data: create(Event_GameStateChangedSchema, { isFullState: true, gameStarted: true, playerList }),
       timeReceived: 30,
     }));
     expect(next.games[1].dismissedNotices).toBeUndefined();
