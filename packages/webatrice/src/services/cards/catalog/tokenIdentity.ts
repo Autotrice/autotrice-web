@@ -1,4 +1,5 @@
-import { fetchTokenPrintings } from '../../scryfall/client';
+import { fetchTokenPrintings, isTokenName, tokenPrintingsNamed } from '../../scryfall/client';
+import { peekNameImageId, rememberNameImage } from '../../scryfall/nameImages';
 import type { ScryfallCard } from '../../scryfall/types';
 
 /**
@@ -17,13 +18,14 @@ export interface TokenIdentity {
   /** Server colour: w/u/b/r/g, several letters, `m` for multicoloured, empty for colourless. */
   color?: string;
   annotation?: string;
+  /** Type line from the server ("Creature Shapeshifter"), when it sent one. */
+  types?: string;
 }
-
-const TOKEN_SUFFIX_RE = /\s*\(?\bToken\b\)?\s*$/i;
 
 export function tokenIdentityKey(token: TokenIdentity): string {
   return JSON.stringify([
     token.name.trim().toLowerCase(), token.pt ?? '', (token.color ?? '').toLowerCase(), token.annotation ?? '',
+    token.types ?? '',
   ]);
 }
 
@@ -51,6 +53,22 @@ function colorsMatch(serverColor: string | undefined, colors: readonly string[] 
   return want.size === have.size && [...want].every((c) => have.has(c));
 }
 
+function typeWords(typeLine: string | undefined): string {
+  const words = (typeLine ?? '').toLowerCase().split(/[^\p{L}'-]+/u).filter((w) => w && w !== 'token' && w !== '-');
+  return [...new Set(words)].sort().join(' ');
+}
+
+function ptMatches(token: TokenIdentity, card: ScryfallCard): boolean {
+  const printedPT = card.power != null && card.toughness != null ? `${card.power}/${card.toughness}` : '';
+  return (token.pt ?? '').trim() === printedPT;
+}
+
+function textMatches(token: TokenIdentity, card: ScryfallCard): boolean {
+  const printed = normalizeText(card.oracle_text);
+  const annotation = normalizeText(token.annotation);
+  return !printed || !annotation ? printed === annotation : annotation.includes(printed);
+}
+
 /**
  * True when a Scryfall token printing has the identity the server sent:
  * same name, a single face, P/T, colours, and rules text (a printing
@@ -58,42 +76,47 @@ function colorsMatch(serverColor: string | undefined, colors: readonly string[] 
  * token).
  */
 export function tokenPrintingMatches(token: TokenIdentity, card: ScryfallCard): boolean {
-  if (card.card_faces?.length || (card.layout && card.layout !== 'token')) {
-    return false; // a double-faced token or an emblem is a different object
-  }
-  if (!(card.type_line ?? '').includes('Token')) {
-    return false;
-  }
-  const wantName = token.name.replace(TOKEN_SUFFIX_RE, '').trim().toLowerCase();
-  if (card.name.trim().toLowerCase() !== wantName) {
-    return false;
-  }
-  const printedPT = card.power != null && card.toughness != null ? `${card.power}/${card.toughness}` : '';
-  if ((token.pt ?? '').trim() !== printedPT) {
-    return false;
-  }
-  if (!colorsMatch(token.color, card.colors)) {
-    return false;
-  }
-  const printed = normalizeText(card.oracle_text);
-  const annotation = normalizeText(token.annotation);
-  if (!printed || !annotation) {
-    return printed === annotation;
-  }
-  return annotation.includes(printed);
+  return !card.card_faces?.length
+    && tokenPrintingsNamed([card], token.name).length > 0
+    && ptMatches(token, card)
+    && colorsMatch(token.color, card.colors)
+    && textMatches(token, card);
 }
 
-/** Pick the newest printing matching `token`, or undefined when none does. */
+/**
+ * How much of the token a printing shows. Types and colours are what the picture shows; P/T counts least,
+ * because counters and effects change it (a token first seen after a reconnect has its current P/T).
+ */
+function likeness(token: TokenIdentity, card: ScryfallCard): number {
+  return (token.types && typeWords(token.types) === typeWords(card.type_line) ? 8 : 0)
+    + (colorsMatch(token.color, card.colors) ? 4 : 0)
+    + (textMatches(token, card) ? 2 : 0)
+    + (ptMatches(token, card) ? 1 : 0);
+}
+
+/**
+ * The token printing of that name most like `token`, the newest of equals; undefined when no token
+ * has the name.
+ */
 export function pickTokenPrinting(token: TokenIdentity, printings: readonly ScryfallCard[]): ScryfallCard | undefined {
-  return printings.find((card) => tokenPrintingMatches(token, card));
+  let best: ScryfallCard | undefined;
+  let bestLikeness = -1;
+  for (const card of tokenPrintingsNamed(printings, token.name)) {
+    const score = likeness(token, card);
+    if (score > bestLikeness) {
+      best = card;
+      bestLikeness = score;
+    }
+  }
+  return best;
 }
 
 const resolved = new Map<string, Promise<string | null>>();
 
 /**
- * Scryfall id of a printing whose characteristics match `token`, or null
- * when none does (or Scryfall is unreachable): the caller then draws a
- * plain generated token rather than another token's art. Memoised per
+ * Scryfall id of the token printing most like `token`, or null when no
+ * token has its name (or Scryfall is unreachable): the caller then draws
+ * a plain generated token rather than a real card's art. Memoised per
  * identity for the session.
  */
 export function resolveTokenArt(token: TokenIdentity): Promise<string | null> {
@@ -101,7 +124,14 @@ export function resolveTokenArt(token: TokenIdentity): Promise<string | null> {
   let pending = resolved.get(key);
   if (!pending) {
     pending = fetchTokenPrintings(token.name)
-      .then((printings) => pickTokenPrinting(token, printings)?.id ?? null)
+      .then((printings) => {
+        const id = pickTokenPrinting(token, printings)?.id ?? null;
+        // Places that only know the name (a flight, a prompt) show a token that is in the game.
+        if (id && isTokenName(token.name) && !peekNameImageId(token.name)) {
+          rememberNameImage(token.name, id);
+        }
+        return id;
+      })
       .catch(() => {
         resolved.delete(key); // a failed fetch (rate limit, offline) may succeed later
         return null;

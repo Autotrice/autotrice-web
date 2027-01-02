@@ -5,7 +5,11 @@ import { ZoneName } from '@autotrice/sockatrice';
 
 import { useIsTargetingStackLocked } from '../../../hooks/boardInteractionMode';
 import { useGameId } from '../GameIdContext';
-import { usePlayerSeatContext } from '../PlayerBoard/PlayerSeatContext';
+import {
+  useSeatCommandsContext,
+  useSeatInteractionContext,
+  useSeatZonesContext,
+} from '../PlayerBoard/PlayerSeatContext';
 import { useSeatCardFocus } from '../PlayerBoard/useSeatCardFocus';
 import { cardLabel } from '../SeatCard/cardLabel';
 import { GAME_FOCUS_RING } from '../focusRing';
@@ -25,20 +29,24 @@ export default function StackColumn() {
     CARD_W_PX,
     cardMetaByName,
     resolveFaceImageUri,
-    isDragging,
     isSelf,
     menuOwnerId,
     name,
-    onCardDoubleClick,
-    openSeatCardMenu,
     playerId,
     seatGrid,
-    selection,
     stackDisplayList,
     stackPileOptions,
     stackZoneRef,
+  } = useSeatZonesContext();
+  const {
+    onCardDoubleClick,
+    openSeatCardMenu,
     startSeatCardDrag,
-  } = usePlayerSeatContext();
+  } = useSeatCommandsContext();
+  const {
+    isDragging,
+    selection,
+  } = useSeatInteractionContext();
   const sizeRef = useRef<HTMLDivElement>(null);
   const stackRef = useForkRef(stackZoneRef, sizeRef);
   const [stackSize, setStackSize] = useState({ w: 0, h: 0 });

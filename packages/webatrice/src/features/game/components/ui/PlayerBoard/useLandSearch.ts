@@ -120,7 +120,7 @@ export function useLandSearch({
       const wasTapped = prevTappedRef.current.get(c.id);
       prevTappedRef.current.set(c.id, c.tapped);
       if (wasTapped === false && c.tapped && !c.faceDown) {
-        const spec = resolveFetchlandSpec(c.name, cardMetaByName.get(c.name));
+        const spec = resolveFetchlandSpec(c.name, cardMetaByName.get(c.name), gameId);
         if (spec) {
           if (canCheckServer && queryCardSupport && gameId != null) {
             const cardId = c.id;
@@ -159,7 +159,7 @@ export function useLandSearch({
         continue;
       }
       seenStackIdsRef.current.add(sc.id);
-      const spec = resolveLandRampSpellSpec(sc.name, metaForFace(cardMetaByName.get(sc.name), sc.activeFace, sc.name));
+      const spec = resolveLandRampSpellSpec(sc.name, metaForFace(cardMetaByName.get(sc.name), sc.activeFace, sc.name), gameId);
       if (spec) {
         if (canCheckServer && queryCardSupport && gameId != null) {
           const stackCardId = sc.id;
@@ -228,7 +228,7 @@ export function useLandSearch({
 
   const crackFetchland = useCallback(
     (card: BattlefieldCardViewModel, replaceActive = false) => {
-      const spec = resolveFetchlandSpec(card.name, cardMetaByName.get(card.name));
+      const spec = resolveFetchlandSpec(card.name, cardMetaByName.get(card.name), gameId);
       if (!spec) {
         return;
       }
@@ -241,7 +241,7 @@ export function useLandSearch({
       }
       startLandSearch(spec, undefined, replaceActive);
     },
-    [cardMetaByName, lifeCounter, counterCommands, zoneCommands, startLandSearch],
+    [cardMetaByName, gameId, lifeCounter, counterCommands, zoneCommands, startLandSearch],
   );
 
   const startRampFromStack = useCallback(
@@ -249,6 +249,7 @@ export function useLandSearch({
       const spec = resolveLandRampSpellSpec(
         stackCard.name,
         metaForFace(cardMetaByName.get(stackCard.name), stackCard.activeFace, stackCard.name),
+        gameId,
       );
       // Searching for a ramp spell is how it resolves.
       if (!spec || isResolveLocked(gameId)) {

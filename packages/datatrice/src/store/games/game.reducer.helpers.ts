@@ -134,6 +134,7 @@ export function upsertLethalAlert(
   timeReceived: number,
 ): void {
   const id = `${playerId}:${reason}`;
+  clearNoticeDismissed(game, 'lethalAlerts', id);
   const next: Enriched.LethalAlert = { id, playerId, reason, timeReceived };
   const existing = game.lethalAlerts ?? [];
   const filtered = existing.filter((alert) => alert.id !== id);
@@ -150,11 +151,83 @@ export function upsertGameEndEffect(
   timeReceived: number,
 ): void {
   const id = `${playerId}:${cardName}`;
+  clearNoticeDismissed(game, 'gameEndEffects', id);
   const next: Enriched.GameEndEffect = { id, playerId, cardName, outcome, timeReceived };
   const existing = game.gameEndEffects ?? [];
   const filtered = existing.filter((effect) => effect.id !== id);
   filtered.push(next);
   game.gameEndEffects = filtered;
+}
+
+type DismissedNoticeListKey = Exclude<keyof Enriched.DismissedNotices, 'partialReminder'>;
+
+export function commanderReturnKey(zoneName: string, cardId: number): string {
+  return `${zoneName}:${cardId}`;
+}
+
+export function partialReminderKey(reminder: Enriched.PartialResolveReminder): string {
+  return `${reminder.playerId}:${reminder.cardName}:${reminder.warning}`;
+}
+
+export function markNoticeDismissed(
+  game: Enriched.GameEntry,
+  kind: 'partialReminder',
+  id: string,
+): void;
+export function markNoticeDismissed(
+  game: Enriched.GameEntry,
+  kind: DismissedNoticeListKey,
+  id: string,
+): void;
+export function markNoticeDismissed(
+  game: Enriched.GameEntry,
+  kind: keyof Enriched.DismissedNotices,
+  id: string,
+): void {
+  if (!game.dismissedNotices) {
+    game.dismissedNotices = {};
+  }
+  if (kind === 'partialReminder') {
+    game.dismissedNotices.partialReminder = id;
+    return;
+  }
+  const existing = game.dismissedNotices[kind] ?? [];
+  if (!existing.includes(id)) {
+    game.dismissedNotices[kind] = [...existing, id];
+  }
+}
+
+export function clearNoticeDismissed(
+  game: Enriched.GameEntry,
+  kind: 'partialReminder',
+): void;
+export function clearNoticeDismissed(
+  game: Enriched.GameEntry,
+  kind: DismissedNoticeListKey,
+  id: string,
+): void;
+export function clearNoticeDismissed(
+  game: Enriched.GameEntry,
+  kind: keyof Enriched.DismissedNotices,
+  id?: string,
+): void {
+  const dismissed = game.dismissedNotices;
+  if (!dismissed) {
+    return;
+  }
+  if (kind === 'partialReminder') {
+    delete dismissed.partialReminder;
+  } else if (id !== undefined && dismissed[kind]) {
+    const remaining = dismissed[kind].filter((entry) => entry !== id);
+    if (remaining.length > 0) {
+      dismissed[kind] = remaining;
+    } else {
+      delete dismissed[kind];
+    }
+  }
+  if (Object.keys(dismissed).length === 0) {
+    delete game.dismissedNotices;
+  }
 }
 
 export function clearPlayerAlerts(game: Enriched.GameEntry, playerId: number): void {
@@ -338,7 +411,7 @@ export function resetCardState(
   card: ServerInfo_Card,
   keepAnnotations: boolean = false,
 ): ServerInfo_Card {
-  return cloneWith(ServerInfo_CardSchema, card, {
+  const next = cloneWith(ServerInfo_CardSchema, card, {
     tapped: false,
     attacking: false,
     doesntUntap: false,
@@ -354,6 +427,12 @@ export function resetCardState(
     goadedByPlayerIds: [],
     mustAttack: false,
   });
+  if (!keepAnnotations) {
+    delete next.annotationText;
+    delete next.ownerPlayerId;
+  }
+  delete next.eotSummary;
+  return next;
 }
 
 // Drops a zone's known-card tracking — the revealed identities (`byId`/`order`), any open
@@ -379,9 +458,20 @@ export function parseDamage(attrValue: string): number {
 
 export const NOT_EXILED_BY = { exiledByPlayerId: -1, exiledByCardId: -1, exiledUntilLeaves: false } as const;
 
+// EXILED-BY travels as "<player id>:<card id>:<1 if it returns when that permanent leaves, else 0>"; empty (or
+// anything unreadable) means no permanent holds the card any more. Used as a fallback when typed fields are unset
+// (pre-#4876 replays and older servers).
+export function parseExiledBy(attrValue: string): Pick<ServerInfo_Card, 'exiledByPlayerId' | 'exiledByCardId' | 'exiledUntilLeaves'> {
+  const match = /^(\d+):(\d+):([01])$/.exec(attrValue);
+  if (!match) {
+    return { ...NOT_EXILED_BY };
+  }
+  return { exiledByPlayerId: Number(match[1]), exiledByCardId: Number(match[2]), exiledUntilLeaves: match[3] === '1' };
+}
+
 /**
- * How many triggers an offer stands for on Event_CreateToken (which does not yet carry offer_count).
- * Event_SetCardAttr(AttrAnnotation) and ServerInfo_Card supply typed offer_count directly.
+ * How many triggers an offer stands for on Event_CreateToken (which does not yet carry offer_count) and on legacy
+ * Event_SetCardAttr(AttrAnnotation) events without typed offer_count (pre-#4876 replays and older servers).
  */
 function offerCountFields(annotation: string): Pick<ServerInfo_Card, 'offerCount'> | undefined {
   if (!/^Trigger:/i.test(annotation)) {
@@ -407,14 +497,17 @@ export function cardAttrFields(
     case CardAttribute.AttrPT:
       return { pt: attrValue };
     case CardAttribute.AttrAnnotation: {
+      const msg = data as Event_SetCardAttr;
       const fields: Partial<ServerInfo_Card> = { annotation: attrValue };
-      if (isFieldSet(data as Event_SetCardAttr, field.offerCount)) {
+      if (isFieldSet(msg, field.offerCount)) {
         fields.offerCount = data.offerCount;
+      } else {
+        Object.assign(fields, offerCountFields(attrValue));
       }
-      if (isFieldSet(data as Event_SetCardAttr, field.ownerPlayerId)) {
+      if (isFieldSet(msg, field.ownerPlayerId)) {
         fields.ownerPlayerId = data.ownerPlayerId;
       }
-      fields.annotationText = isFieldSet(data as Event_SetCardAttr, field.annotationText)
+      fields.annotationText = isFieldSet(msg, field.annotationText)
         ? data.annotationText
         : undefined;
       return fields;
@@ -431,17 +524,25 @@ export function cardAttrFields(
       return { summoningSick: attrValue === '1' };
     case CardAttribute.AttrHasHaste:
       return { hasHaste: attrValue === '1' };
-    case CardAttribute.AttrExiledBy:
+    case CardAttribute.AttrExiledBy: {
+      const msg = data as Event_SetCardAttr;
+      const hasTyped = isFieldSet(msg, field.exiledByPlayerId)
+        || isFieldSet(msg, field.exiledByCardId)
+        || isFieldSet(msg, field.exiledUntilLeaves);
+      if (!hasTyped) {
+        return parseExiledBy(attrValue);
+      }
       return {
-        exiledByPlayerId: isFieldSet(data as Event_SetCardAttr, field.exiledByPlayerId)
+        exiledByPlayerId: isFieldSet(msg, field.exiledByPlayerId)
           ? data.exiledByPlayerId ?? -1
           : -1,
-        exiledByCardId: isFieldSet(data as Event_SetCardAttr, field.exiledByCardId)
+        exiledByCardId: isFieldSet(msg, field.exiledByCardId)
           ? data.exiledByCardId ?? -1
           : -1,
-        exiledUntilLeaves: isFieldSet(data as Event_SetCardAttr, field.exiledUntilLeaves)
+        exiledUntilLeaves: isFieldSet(msg, field.exiledUntilLeaves)
           && Boolean(data.exiledUntilLeaves),
       };
+    }
     default:
       return undefined;
   }
@@ -616,8 +717,23 @@ export function resolveRefusalKey(playerId: number, cardId: number): string {
   return `${playerId}:${cardId}`;
 }
 
-/** True when `Event_GameStateChanged` marks itself as a full snapshot (`is_full_state = true`). */
+/**
+ * True when `Event_GameStateChanged` should be treated as a full state for clearing absent fields:
+ * honors explicit `is_full_state` when set, otherwise falls back to `player_list` being present for
+ * pre-#4876 replays and older servers.
+ */
 export function isFullStateEvent(data: Event_GameStateChanged): boolean {
+  if (isFieldSet(data, Event_GameStateChangedSchema.field.isFullState)) {
+    return data.isFullState;
+  }
+  return data.playerList.length > 0;
+}
+
+/**
+ * True only when `Event_GameStateChanged` explicitly marks `is_full_state = true`.
+ * Only those snapshots carry typed NoticeState fields (44-49); pre-#4876 replays and older servers do not.
+ */
+export function hasNoticeStateSnapshot(data: Event_GameStateChanged): boolean {
   return isFieldSet(data, Event_GameStateChangedSchema.field.isFullState) && data.isFullState;
 }
 

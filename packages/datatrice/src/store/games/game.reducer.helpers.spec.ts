@@ -1,4 +1,4 @@
-import { create } from '@bufbuild/protobuf';
+import { create, isFieldSet } from '@bufbuild/protobuf';
 import {
   CardAttribute,
   Event_AttachCardSchema,
@@ -6,6 +6,8 @@ import {
   Event_GameStateChangedSchema,
   Event_SetCardAttrSchema,
   ServerInfo_CardCounterSchema,
+  ServerInfo_CardSchema,
+  ServerInfo_EotSummarySchema,
   ServerInfo_PlayerSchema,
   ServerInfo_ResolveHistoryEntrySchema,
   ServerInfo_UserSchema,
@@ -17,6 +19,8 @@ import {
   carryForwardResyncState,
   gameInfoUpdateFrom,
   gameSecondsNow,
+  hasNoticeStateSnapshot,
+  isFullStateEvent,
   MAX_GAME_MESSAGES,
   mergeCardCounter,
   normalizePlayers,
@@ -188,11 +192,15 @@ describe('resetCardState', () => {
       doesntUntap: true,
       pt: '5/5',
       color: 'r',
-      annotation: 'note',
+      annotation: 'Owner: Bob\n\nnote',
+      annotationText: 'note',
+      ownerPlayerId: 2,
       counterList: [create(ServerInfo_CardCounterSchema, { id: 1, value: 3 })],
       eotBuffs: '+2/+2',
+      eotSummary: create(ServerInfo_EotSummarySchema, { power: 2, toughness: 2 }),
       grantedKeywords: ['Flying'],
       goadedBy: ['Alice'],
+      goadedByPlayerIds: [1],
       mustAttack: true,
     });
 
@@ -204,11 +212,32 @@ describe('resetCardState', () => {
     expect(result.pt).toBe('');
     expect(result.color).toBe('');
     expect(result.annotation).toBe('');
+    expect(isFieldSet(result, ServerInfo_CardSchema.field.annotationText)).toBe(false);
+    expect(isFieldSet(result, ServerInfo_CardSchema.field.ownerPlayerId)).toBe(false);
+    expect(result.eotSummary).toBeUndefined();
     expect(result.counterList).toEqual([]);
     expect(result.eotBuffs).toBe('');
     expect(result.grantedKeywords).toEqual([]);
     expect(result.goadedBy).toEqual([]);
+    expect(result.goadedByPlayerIds).toEqual([]);
     expect(result.mustAttack).toBe(false);
+  });
+
+  it('keeps annotation, annotationText, and ownerPlayerId when keepAnnotations is true, while still clearing eotSummary', () => {
+    const card = makeCard({
+      id: 10,
+      annotation: 'Owner: Bob\n\nnote',
+      annotationText: 'note',
+      ownerPlayerId: 2,
+      eotSummary: create(ServerInfo_EotSummarySchema, { power: 2, toughness: 2 }),
+    });
+
+    const result = resetCardState(card, true);
+
+    expect(result.annotation).toBe('Owner: Bob\n\nnote');
+    expect(result.annotationText).toBe('note');
+    expect(result.ownerPlayerId).toBe(2);
+    expect(result.eotSummary).toBeUndefined();
   });
 
   it('preserves identity/location fields and returns a fresh object', () => {
@@ -268,20 +297,31 @@ describe('cardAttrFields', () => {
     expect(cardAttrFields(attr(99 as CardAttribute, '1'))).toBeUndefined();
   });
 
-  it('reads typed exiled-by fields instead of parsing attr_value', () => {
+  it('reads typed exiled-by fields when set, and falls back to parsing attr_value for legacy events', () => {
     expect(cardAttrFields(attr(CardAttribute.AttrExiledBy, 'ignored', {
       exiledByPlayerId: 2,
       exiledByCardId: 7,
       exiledUntilLeaves: true,
     }))).toEqual({ exiledByPlayerId: 2, exiledByCardId: 7, exiledUntilLeaves: true });
+    expect(cardAttrFields(attr(CardAttribute.AttrExiledBy, '2:7:1', {
+      exiledByPlayerId: -1,
+      exiledByCardId: -1,
+      exiledUntilLeaves: false,
+    }))).toEqual({ exiledByPlayerId: -1, exiledByCardId: -1, exiledUntilLeaves: false });
+    // Pre-#4876 replays and older servers omit the typed fields and encode the link in attr_value.
     expect(cardAttrFields(attr(CardAttribute.AttrExiledBy, '2:7:1'))).toEqual({
+      exiledByPlayerId: 2,
+      exiledByCardId: 7,
+      exiledUntilLeaves: true,
+    });
+    expect(cardAttrFields(attr(CardAttribute.AttrExiledBy, ''))).toEqual({
       exiledByPlayerId: -1,
       exiledByCardId: -1,
       exiledUntilLeaves: false,
     });
   });
 
-  it('reads typed offer_count, owner_player_id, and annotation_text on AttrAnnotation', () => {
+  it('reads typed offer_count, owner_player_id, and annotation_text on AttrAnnotation, falling back to " xN" when unset', () => {
     expect(cardAttrFields(attr(CardAttribute.AttrAnnotation, 'Owner: Alice\n\nTrigger: Draw x3', {
       offerCount: 3,
       ownerPlayerId: 1,
@@ -292,8 +332,21 @@ describe('cardAttrFields', () => {
       ownerPlayerId: 1,
       annotationText: 'Trigger: Draw',
     });
+    // Typed offer_count wins even when it differs from the legacy suffix.
+    expect(cardAttrFields(attr(CardAttribute.AttrAnnotation, 'Trigger: Draw x9', { offerCount: 2 }))).toEqual({
+      annotation: 'Trigger: Draw x9',
+      offerCount: 2,
+      annotationText: undefined,
+    });
+    // Pre-#4876 replays and older servers omit offer_count.
     expect(cardAttrFields(attr(CardAttribute.AttrAnnotation, 'Trigger: Draw x3'))).toEqual({
       annotation: 'Trigger: Draw x3',
+      offerCount: 3,
+      annotationText: undefined,
+    });
+    expect(cardAttrFields(attr(CardAttribute.AttrAnnotation, 'Trigger: Draw'))).toEqual({
+      annotation: 'Trigger: Draw',
+      offerCount: 1,
       annotationText: undefined,
     });
   });
@@ -421,6 +474,21 @@ describe('gameInfoUpdateFrom', () => {
       { gameStarted: true, activePlayerId: 2, activePhase: 3, secondsElapsed: 90 }],
   ])('reads %s', (_label, init, update) => {
     expect(gameInfoUpdateFrom(create(Event_GameStateChangedSchema, init))).toEqual(update);
+  });
+});
+
+describe('isFullStateEvent and hasNoticeStateSnapshot', () => {
+  const player = create(ServerInfo_PlayerSchema, {});
+
+  it.each([
+    ['explicit is_full_state = true without playerList', { isFullState: true }, true, true],
+    ['explicit is_full_state = false even with playerList', { isFullState: false, playerList: [player] }, false, false],
+    ['legacy pre-#4876 snapshot with playerList and unset is_full_state', { playerList: [player] }, true, false],
+    ['partial event without is_full_state or playerList', { activePhase: 3 }, false, false],
+  ])('%s → full=%s, noticeState=%s', (_label, init, expectedFull, expectedNoticeState) => {
+    const event = create(Event_GameStateChangedSchema, init);
+    expect(isFullStateEvent(event)).toBe(expectedFull);
+    expect(hasNoticeStateSnapshot(event)).toBe(expectedNoticeState);
   });
 });
 

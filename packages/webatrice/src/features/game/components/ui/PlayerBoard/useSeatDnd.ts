@@ -74,7 +74,7 @@ export function useSeatDnd({
         return { ...card, ...(pt ? { printedPT: pt } : {}), ...(land !== undefined ? { isLand: land } : {}) };
       });
 
-  const startPileDrag = (
+  const startPileDragImpl = (
     e: React.PointerEvent<HTMLElement>,
     card: HandCard,
     zone: Exclude<DragSourceZone, 'hand' | 'battlefield' | 'stack'>,
@@ -87,6 +87,17 @@ export function useSeatDnd({
       seatDragSources[zone]?.(e, cards);
     }
   };
+  const startPileDragRef = useRef(startPileDragImpl);
+  startPileDragRef.current = startPileDragImpl;
+  const startPileDrag = useCallback(
+    (
+      e: React.PointerEvent<HTMLElement>,
+      card: HandCard,
+      zone: Exclude<DragSourceZone, 'hand' | 'battlefield' | 'stack'>,
+      onRelease?: (event: PointerEvent) => void,
+    ) => startPileDragRef.current(e, card, zone, onRelease),
+    [],
+  );
 
   /** True if this specific card is currently part of an active drag.
    *  Only returns true after the pointer has moved past the threshold —

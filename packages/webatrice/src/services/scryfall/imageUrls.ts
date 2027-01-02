@@ -1,6 +1,6 @@
 import { ScryfallImageSize } from '@autotrice/data';
 
-import { cleanScryfallName, isScryfallId, scryfallCardUrl } from './client';
+import { isScryfallId, scryfallCardUrl } from './client';
 import cardBackUrl from './cardback.svg?inline';
 import { peekNameImageId, requestNameImage } from './nameImages';
 
@@ -51,7 +51,7 @@ export function getScryfallUrlByName(
   size: ScryfallImageSize = ScryfallImageSize.Small,
 ): string {
   // See .github/instructions/webatrice.instructions.md#protocol-quirks.
-  return getScryfallUrlByExactName(cleanScryfallName(name), size);
+  return getScryfallUrlByExactName(name, size);
 }
 
 export function getScryfallUrl(

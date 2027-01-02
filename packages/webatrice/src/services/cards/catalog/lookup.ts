@@ -4,9 +4,11 @@ import {
   fetchCollectionByIds,
   fetchNamedCard,
   fetchPrintings,
+  isTokenName,
 } from '../../scryfall/client';
 import { rememberNameImageFromLookup } from '../../scryfall/nameImages';
 import { throwIfAborted } from '../../scryfall/scheduler';
+import type { ScryfallCard } from '../../scryfall/types';
 import { bulkGetFromDexie, dexieToLookup, getFromDexie } from './dexieCardMapper';
 import {
   bulkGetFromScryfallCache,
@@ -31,6 +33,15 @@ async function fetchForLookup<T>(request: Promise<T>): Promise<T | undefined> {
 }
 
 /**
+ * A token asked for as "Shapeshifter Token" keeps that name: Scryfall's own ("Shapeshifter") is also a real card's,
+ * whose cache row, pinned printing and picture it would take over.
+ */
+function namedLookup(requested: string, card: ScryfallCard): LookupResult {
+  const lookup = scryfallToLookup(card);
+  return isTokenName(requested) ? { ...lookup, name: requested } : lookup;
+}
+
+/**
  * Look up a single card by name. Merges Dexie cards.xml data (if we
  * have the card) with Scryfall data (from persistent cache, else
  * network fetch). Falls back to `{ found: false, source: 'unknown',
@@ -52,7 +63,7 @@ export async function lookupCard(name: string, signal?: AbortSignal): Promise<Lo
   if (!scryfallLookup || !isScryfallCacheFresh(scryfallLookup)) {
     const fetched = await fetchForLookup(fetchNamedCard(name, signal));
     if (fetched) {
-      scryfallLookup = { ...scryfallToLookup(fetched), fetchedAt: Date.now() };
+      scryfallLookup = { ...namedLookup(name, fetched), fetchedAt: Date.now() };
       // Write-through to the persistent cache. Fire-and-forget —
       // a stalled Dexie write shouldn't hold up the caller.
       void putScryfallCache(scryfallLookup);
@@ -361,7 +372,7 @@ async function fetchLookupBatch(hints: LookupHint[], signal?: AbortSignal): Prom
     for (const hint of hints) {
       const hit = collected?.get(hint.name);
       if (hit) {
-        const parsed = { ...scryfallToLookup(hit), fetchedAt: Date.now() };
+        const parsed = { ...namedLookup(hint.name, hit), fetchedAt: Date.now() };
         scryfallLookups.set(hint.name, parsed);
         toCache.push(parsed);
       }

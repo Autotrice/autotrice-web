@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { games, ScryfallImageSize } from '@autotrice/data';
 import { CardImage } from '@app/components';
 import { useArtPacks } from '@app/hooks';
-import { cardImageUrlByIdOrExactName, cleanScryfallName } from '@app/services';
+import { cardImageUrlByIdOrExactName } from '@app/services';
 import { useAppDispatch, useAppSelector } from '@app/store';
 
 import { useCardPreviewActions } from '../../components/ui/CardPreviewContext';
@@ -78,7 +78,7 @@ function DigRevealCard({ gameId, reveal }: { gameId: number; reveal: DigReveal }
             {reveal.cards.map((card) => {
               const isFound = card.id === reveal.foundId;
               const src = cardImageUrlByIdOrExactName(
-                { scryfallId: card.providerId, name: cleanScryfallName(card.name) || card.name },
+                { scryfallId: card.providerId, name: card.name },
                 ScryfallImageSize.Normal,
                 artPacks,
               );

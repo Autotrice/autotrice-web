@@ -17,3 +17,4 @@ export {
   nonManaCostPartsText,
   proseDisplayLines,
 } from './costWords';
+export { isMoveNoticeReason } from './moveNotice';

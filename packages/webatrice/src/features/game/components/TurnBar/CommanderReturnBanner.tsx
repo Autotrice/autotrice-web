@@ -49,6 +49,9 @@ export default function CommanderReturnBanner({ inline = false }: { inline?: boo
     // When the library was shuffled after the commander entered it, the server omits `position` (-1) to avoid
     // leaking its location; disable the one-click move rather than sending cardId -1.
     const unknownLibraryPosition = offer.zoneName === ZoneName.DECK && offer.position < 0;
+    const returnTitle = unknownLibraryPosition
+      ? t('CommanderStatus.returnUnknownPosition', { card: offer.cardName })
+      : t('CommanderStatus.return', { card: offer.cardName });
     return (
       <span
         key={`${offer.zoneName}:${offer.cardId}`}
@@ -69,7 +72,7 @@ export default function CommanderReturnBanner({ inline = false }: { inline?: boo
             GAME_FOCUS_RING,
           )}
           data-testid="commander-return"
-          title={t('CommanderStatus.return', { card: offer.cardName })}
+          title={returnTitle}
           onClick={() => commands.returnCommander(offer)}
         >
           <Crown className="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />

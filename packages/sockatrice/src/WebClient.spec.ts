@@ -178,10 +178,12 @@ describe('WebClient', () => {
     });
 
     it('abandons reconnect when a settlement callback disposes its owner', () => {
+      vi.mocked(clearCardSupportCache).mockClear();
       vi.mocked(client.protobuf.resetCommands).mockImplementationOnce(() => WebClient.dispose());
       client.connect({ host: 'localhost', port: '4748' });
       expect(client.socket.connect).not.toHaveBeenCalled();
       expect(mockResponse.session.connectionAttempted).not.toHaveBeenCalled();
+      expect(clearCardSupportCache).toHaveBeenCalledTimes(1);
       expect(mockResponse.session.updateStatus).toHaveBeenCalledExactlyOnceWith(StatusEnum.DISCONNECTED, 'Connection Closed');
       expect(() => WebClient.instance).toThrow('WebClient has not been initialized');
     });
@@ -288,6 +290,14 @@ describe('WebClient', () => {
       const target: ConnectTarget = { host: 'h', port: '1' };
       client.connect(target);
       expect(client.socket.connect).toHaveBeenCalledWith(target);
+    });
+
+    it('clears the card-support cache when switching servers directly without disconnect or dispose', () => {
+      vi.mocked(clearCardSupportCache).mockClear();
+      client.connect({ host: 'server-a.example', port: '4748' });
+      client.connect({ host: 'server-b.example', port: '4748' });
+      expect(clearCardSupportCache).toHaveBeenCalledTimes(2);
+      expect(client.socket.disconnect).not.toHaveBeenCalled();
     });
   });
 

@@ -21,6 +21,7 @@ import {
   pileEl,
   pointerDrag,
 } from './__test-utils__/seatFixtures';
+import { SEAT_CARD_HEIGHT_PX, SEAT_CARD_WIDTH_PX } from './components/battlefield/Battlefield/battlefieldLayout';
 import Game from './Game';
 
 vi.mock('../../hooks/useSettings');
@@ -169,6 +170,78 @@ describe('Game drag-drop across seats', () => {
         2,
       ],
     ]);
+  });
+
+  // Autotrice/autotrice#4907: dropping a land onto another one stacks them wherever the card was grabbed.
+  describe('dropping a land onto another one', () => {
+    const LAND_ROW = 2;
+    const land = (id: number, x: number, over: object = {}) => makeCard({ id, name: `Land ${id}`, x, y: LAND_ROW, ...over });
+    const px = (el: HTMLElement, side: 'left' | 'top') => parseFloat(el.style[side]);
+
+    /** A point on a drawn card, in fractions of its size from its top-left corner. */
+    function pointOn(cardId: number, playerId: number, across: number, down: number) {
+      const el = cardEl(cardId, 'battlefield');
+      const board = playerId === 1 ? OWN_BF : OPP_BF;
+      return {
+        x: board.left + px(el, 'left') + across * SEAT_CARD_WIDTH_PX,
+        y: board.top + px(el, 'top') + down * SEAT_CARD_HEIGHT_PX,
+      };
+    }
+
+    function renderLands(lands: ReturnType<typeof makeCard>[], playerId = 1) {
+      const preloadedState = buildSeatGameState({
+        localPlayerId: 1,
+        judge: playerId !== 1,
+        seats: [{ playerId: 1, table: playerId === 1 ? lands : [] }, { playerId: 2, table: playerId === 2 ? lands : [] }],
+      });
+      const webClient = createMockWebClient();
+      renderWithProviders(<Game />, { preloadedState, webClient });
+      const own = battlefieldEl(1);
+      const opp = battlefieldEl(2);
+      layoutBoxes([
+        [(el) => el === own || el === own.firstElementChild, OWN_BF],
+        [(el) => el === opp || el === opp.firstElementChild, OPP_BF],
+        ...lands.map((card): Parameters<typeof layoutBoxes>[0][number] => {
+          const el = cardEl(card.id, 'battlefield');
+          const at = pointOn(card.id, playerId, 0, 0);
+          return [(other) => other === el, { left: at.x, top: at.y, width: SEAT_CARD_WIDTH_PX, height: SEAT_CARD_HEIGHT_PX }];
+        }),
+      ]);
+      return webClient.request.game;
+    }
+
+    const sentSlot = (game: ReturnType<typeof renderLands>) =>
+      vi.mocked(game.moveCard).mock.calls.map(([, params]) => ({ x: params.x, y: params.y }));
+
+    it.each([
+      ['its middle', 0.5, 0.5],
+      ['its left edge', 0.05, 0.5],
+      ['its right edge', 0.95, 0.5],
+      ['its top edge', 0.5, 0.05],
+      ['its bottom edge', 0.5, 0.95],
+    ])('stacks it when the card was grabbed at %s', (_where, across, down) => {
+      const game = renderLands([land(30, 0), land(31, 3), land(32, 6)]);
+      pointerDrag(cardEl(32, 'battlefield'), pointOn(32, 1, across, down), pointOn(31, 1, 0.5, 0.5));
+      expect(sentSlot(game)).toEqual([{ x: 4, y: LAND_ROW }]);
+    });
+
+    it('stacks it on a tapped land, and as the third card of a stack', () => {
+      const game = renderLands([land(30, 0), land(31, 3, { tapped: true }), land(33, 4), land(32, 9)]);
+      pointerDrag(cardEl(32, 'battlefield'), pointOn(32, 1, 0.9, 0.9), pointOn(31, 1, 0.1, 0.5));
+      expect(sentSlot(game)).toEqual([{ x: 5, y: LAND_ROW }]);
+    });
+
+    it('puts it in the next column when the stack already holds three cards', () => {
+      const game = renderLands([land(30, 0), land(31, 1), land(33, 2), land(32, 9)]);
+      pointerDrag(cardEl(32, 'battlefield'), pointOn(32, 1, 0.9, 0.9), pointOn(30, 1, 0.2, 0.5));
+      expect(sentSlot(game)).toEqual([{ x: 3, y: LAND_ROW }]);
+    });
+
+    it('stacks it on a mirrored board', () => {
+      const game = renderLands([land(30, 0), land(31, 3), land(32, 6)], 2);
+      pointerDrag(cardEl(32, 'battlefield'), pointOn(32, 2, 0.95, 0.95), pointOn(31, 2, 0.5, 0.5));
+      expect(vi.mocked(game.moveCard).mock.calls.map(([, params]) => [Math.floor(params.x / 3), params.y])).toEqual([[1, LAND_ROW]]);
+    });
   });
 
   describe('a card attached across seats', () => {

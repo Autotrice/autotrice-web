@@ -9,7 +9,12 @@ import { useAnimationPreference, usePreference, useSnapGridVisible } from '@app/
 
 import ContextMenu from '../../context-menus/ContextMenu/ContextMenu';
 import { PlaymatArt, usePlayerPlaymat } from '../../PlayerPlaymat';
-import { useBattlefieldSeatContext, usePlayerSeatContext } from '../../ui/PlayerBoard/PlayerSeatContext';
+import {
+  useBattlefieldSeatContext,
+  useSeatMenusContext,
+  useSeatZonesContext,
+} from '../../ui/PlayerBoard/PlayerSeatContext';
+import { tokenArtProps } from '../../ui/PlayerBoard/useSeatCardMetadata';
 import type { BattlefieldCardViewModel } from '../../ui/PlayerBoard/playerBoard.types';
 import { useSeatCardFocus } from '../../ui/PlayerBoard/useSeatCardFocus';
 import { cardLabel } from '../../ui/SeatCard/cardLabel';
@@ -81,7 +86,8 @@ function BattlefieldContextMenu({
   wrapperStyle?: CSSProperties;
   children: ReactNode;
 }) {
-  const { isSelf, battlefieldMenuItems, opponentBattlefieldMenuItems } = usePlayerSeatContext();
+  const { isSelf } = useSeatZonesContext();
+  const { battlefieldMenuItems, opponentBattlefieldMenuItems } = useSeatMenusContext();
   return (
     <ContextMenu
       items={isSelf ? battlefieldMenuItems : opponentBattlefieldMenuItems}
@@ -264,13 +270,15 @@ const BattlefieldContent = memo(function BattlefieldContent() {
     seatPlayerId: seatId,
     acceptsOtherSeats: true,
     priority: SEAT_DROP_PRIORITY.battlefield,
-    resolve: ({ cardOrigin }) => {
+    resolve: ({ pointer, cardOrigin }) => {
       const content = battlefieldRef.current;
       if (!content) {
         return null;
       }
       const rect = content.getBoundingClientRect();
-      const snap = snapPxToSlot(cardOrigin.x - rect.left, cardOrigin.y - rect.top, cellWidths, battlefieldLayout);
+      // The slot under the pointer, as on desktop (TableZone::closestGridPoint): going by the dragged card's corner,
+      // a card grabbed near its right or bottom edge missed the card it was dropped on (Autotrice/autotrice#4907).
+      const snap = snapPxToSlot(pointer.x - rect.left, pointer.y - rect.top, cellWidths, battlefieldLayout);
       return {
         zone: 'battlefield',
         playerId: seatId,
@@ -362,7 +370,7 @@ const BattlefieldContent = memo(function BattlefieldContent() {
   const battlefieldArt = (c: BattlefieldCardViewModel) => {
     const tokenArt = tokenArtFor(c);
     if (tokenArt) {
-      return tokenArt.scryfallId ? { scryfallId: tokenArt.scryfallId } : { generated: true };
+      return tokenArtProps(tokenArt);
     }
     return {
       scryfallId: c.scryfallId || cardMetaFor(c, cardMetaByName)?.scryfallId,

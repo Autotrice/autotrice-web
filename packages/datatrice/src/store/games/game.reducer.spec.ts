@@ -2787,6 +2787,13 @@ describe('2K: Log-only actions', () => {
     expect(lineText(refuse('', 'plot: the top card of the library cannot be plotted', true).messages[0]))
       .toMatch(/^Card move: plot: the top card of the library cannot be plotted$/);
     expect(lineText(refuse('Shock', 'plotting something else', false).messages[0])).toMatch(/wasn't resolved/);
+    // Pre-#4876 replays and older servers omit moveNotice and encode the kind at the start of reason.
+    const legacyPlot = refuse('Shock', 'plot: this card has no plot cost');
+    expect(lineText(legacyPlot.messages[0])).toMatch(/Shock: plot: this card has no plot cost$/);
+    expect(legacyPlot.resolveRefusals).toBeUndefined();
+    const legacyForetell = refuse('', 'foretold: pay {2} by hand');
+    expect(lineText(legacyForetell.messages[0])).toMatch(/^Card move: foretold: pay \{2\} by hand$/);
+    expect(legacyForetell.resolveRefusals).toBeUndefined();
   });
 
   it('GAME_LOG_NOTICE ABILITY_ACTIVATED (40) → names the source, not a created token', () => {

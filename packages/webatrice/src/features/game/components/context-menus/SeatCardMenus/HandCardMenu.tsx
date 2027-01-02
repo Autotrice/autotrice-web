@@ -7,7 +7,11 @@ import { useAppSelector } from '@app/store';
 
 import { useCanActFor } from '../../ui/CardVisualStateContext';
 import { EMPTY_CARD_KEYS } from '../../ui/GameSelectionContext';
-import { usePlayerSeatContext } from '../../ui/PlayerBoard/PlayerSeatContext';
+import {
+  useSeatCommandsContext,
+  useSeatInteractionContext,
+  useSeatZonesContext,
+} from '../../ui/PlayerBoard/PlayerSeatContext';
 import { toRecipient } from '../../ui/PlayerBoard/revealRecipient';
 import { resolveHandOrZoneCardMenu } from '../CardContextMenu/handCardMenu.actions';
 import { useCardSupportTokens } from './useCardSupportTokens';
@@ -30,27 +34,31 @@ export default function HandCardMenu() {
   const playToStack = usePreference('playToStack');
   const {
     battlefieldDisplayList,
-    cardCommands,
     cardMetaByName,
-    closeSeatCardMenu,
     deckCount,
-    gameSelection,
-    handCardMenu,
     handDisplayList,
     isSelf,
     menuOwnerId,
-    openMoveXFromTopPrompt,
-    relatedViewItemsFor,
     revealTargets,
     seat,
-    selection,
-    startDrawArrow,
-    setSelection,
-    menuShortcut,
     tokenMetaByName,
+  } = useSeatZonesContext();
+  const {
+    cardCommands,
+    closeSeatCardMenu,
+    menuShortcut,
+    openMoveXFromTopPrompt,
+    relatedViewItemsFor,
+    startDrawArrow,
     zoneCommands,
+  } = useSeatCommandsContext();
+  const {
+    gameSelection,
+    handCardMenu,
+    selection,
+    setSelection,
     zoneViewCardMenu,
-  } = usePlayerSeatContext();
+  } = useSeatInteractionContext();
   const annotateTokens = usePreference('annotateTokens');
   const canModify = useCanActFor()(menuOwnerId);
   const gameId = useGameId();
