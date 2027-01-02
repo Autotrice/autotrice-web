@@ -14,8 +14,8 @@ export function registerCardsListeners(mw: ListenerMiddlewareInstance<unknown>):
     actionCreator: Actions.cardAttrChanged,
     effect: (action, api) => {
       const { gameId, playerId, data } = action.payload;
-      const { zoneName, cardId, attribute, attrValue } = data;
-      if (!isFieldSet(data, Event_SetCardAttrSchema.field.cardId) || !cardAttrFields(attribute, attrValue)) {
+      const { zoneName, cardId, attribute } = data;
+      if (!isFieldSet(data, Event_SetCardAttrSchema.field.cardId) || !cardAttrFields(data)) {
         return;
       }
       const preState = api.getOriginalState() as { games: GamesState };

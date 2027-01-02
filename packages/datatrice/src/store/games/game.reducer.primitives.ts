@@ -53,6 +53,7 @@ function keepResyncNotices(game: Enriched.GameEntry): void {
       return false;
     }
     // The library is hidden: the offer holds a position, which must still be in the deck.
+    // A negative position means the library was shuffled and the offer remains open without a position.
     return zoneName === ZoneName.DECK ? (position ?? 0) < zone.cardCount : zone.byId[cardId] != null;
   };
   const commanderReturns = game.commanderReturns?.filter((offer) => keepOffer(offer.zoneName, offer.cardId, offer.position));
@@ -334,10 +335,20 @@ export const primitiveReducers = {
       return;
     }
 
+    const sourceCard = fromCardId >= 0 ? sourceZone.byId[fromCardId] : undefined;
+    const ownerFromCard = (c: ServerInfo_Card | undefined): number | undefined => {
+      if (!c) {
+        return undefined;
+      }
+      if (isFieldSet(c, ServerInfo_CardSchema.field.ownerPlayerId)) {
+        return c.ownerPlayerId >= 0 ? c.ownerPlayerId : undefined;
+      }
+      return parseOwnerAnnotation(c.annotation, game.players);
+    };
     const resolvedOwner =
       (fromCardId >= 0 ? sourceZone.cardOwners?.[fromCardId] : undefined)
-      ?? (fromCardId >= 0 ? parseOwnerAnnotation(sourceZone.byId[fromCardId]?.annotation, game.players) : undefined)
-      ?? parseOwnerAnnotation(card.annotation, game.players)
+      ?? ownerFromCard(sourceCard)
+      ?? ownerFromCard(card)
       ?? fromPlayerId;
 
     if (fromCardId >= 0) {
@@ -462,11 +473,20 @@ export const primitiveReducers = {
     if (!game || !zone || !card) {
       return;
     }
-    zone.byId[cardId] = cloneWith(ServerInfo_CardSchema, card, fields);
-    if (fields.annotation && zone.cardOwners?.[cardId] === undefined) {
-      const parsed = parseOwnerAnnotation(fields.annotation, game.players);
-      if (parsed != null && parsed !== playerId) {
-        setZoneCardOwner(zone, playerId, cardId, parsed);
+    const next = cloneWith(ServerInfo_CardSchema, card, fields);
+    if ('annotationText' in fields && fields.annotationText === undefined) {
+      delete next.annotationText;
+    }
+    if ('eotSummary' in fields && fields.eotSummary === undefined) {
+      delete next.eotSummary;
+    }
+    zone.byId[cardId] = next;
+    if (zone.cardOwners?.[cardId] === undefined) {
+      const ownerId = 'ownerPlayerId' in fields
+        ? (fields.ownerPlayerId != null && fields.ownerPlayerId >= 0 ? fields.ownerPlayerId : undefined)
+        : (fields.annotation ? parseOwnerAnnotation(fields.annotation, game.players) : undefined);
+      if (ownerId != null && ownerId !== playerId) {
+        setZoneCardOwner(zone, playerId, cardId, ownerId);
       }
     }
   }) as CaseReducer<GamesState, PayloadAction<{
@@ -523,7 +543,10 @@ export const primitiveReducers = {
     zone.order.push(card.id);
     zone.byId[card.id] = card;
     zone.cardCount++;
-    const resolvedOwner = ownerPlayerId ?? parseOwnerAnnotation(card.annotation, game.players);
+    const resolvedOwner = ownerPlayerId
+      ?? (isFieldSet(card, ServerInfo_CardSchema.field.ownerPlayerId)
+        ? (card.ownerPlayerId >= 0 ? card.ownerPlayerId : undefined)
+        : parseOwnerAnnotation(card.annotation, game.players));
     if (resolvedOwner !== undefined) {
       setZoneCardOwner(zone, playerId, card.id, resolvedOwner);
     }

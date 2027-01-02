@@ -145,30 +145,42 @@ export const playerReducers = {
   }),
 
   // The server's seating order changed (host/judge reorder or shuffle before the game starts).
-  // Names are the wire identity: map each to its player, ignore unknown names and repeats, and
-  // keep unmentioned players at the end in their current order. Stale seat ids are dropped.
+  // Prefer typed player_ids; fall back to player_names only for legacy events without ids.
+  // Ignore unknown entries and duplicates, and keep unmentioned players at the end in their current order.
   playerOrderChanged: ((state, action) => {
-    const { gameId, playerNames } = action.payload;
+    const { gameId, playerNames, playerIds } = action.payload;
     const game = state.games[gameId];
-    if (!game || playerNames.length === 0) {
+    if (!game) {
       return;
-    }
-    const idByName = new Map<string, number>();
-    for (const [idStr, player] of Object.entries(game.players)) {
-      const name = player.properties.userInfo?.name;
-      if (name && !idByName.has(name)) {
-        idByName.set(name, Number(idStr));
-      }
     }
     const mentioned = new Set<number>();
     const ordered: number[] = [];
-    for (const name of playerNames) {
-      const id = idByName.get(name);
-      if (id === undefined || mentioned.has(id)) {
-        continue;
+    if (playerIds && playerIds.length > 0) {
+      for (const id of playerIds) {
+        if (game.players[id] == null || mentioned.has(id)) {
+          continue;
+        }
+        mentioned.add(id);
+        ordered.push(id);
       }
-      mentioned.add(id);
-      ordered.push(id);
+    } else if (playerNames.length > 0) {
+      const idByName = new Map<string, number>();
+      for (const [idStr, player] of Object.entries(game.players)) {
+        const name = player.properties.userInfo?.name;
+        if (name && !idByName.has(name)) {
+          idByName.set(name, Number(idStr));
+        }
+      }
+      for (const name of playerNames) {
+        const id = idByName.get(name);
+        if (id === undefined || mentioned.has(id)) {
+          continue;
+        }
+        mentioned.add(id);
+        ordered.push(id);
+      }
+    } else {
+      return;
     }
     const rest = game.seatOrder.filter((id) => !mentioned.has(id) && game.players[id] != null);
     game.seatOrder = [...ordered, ...rest];
@@ -176,5 +188,6 @@ export const playerReducers = {
     gameId: number;
     playerNames: string[];
     randomized?: boolean;
+    playerIds?: number[];
   }>>,
 };

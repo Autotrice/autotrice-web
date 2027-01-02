@@ -4,7 +4,6 @@ import { makeCard } from '@autotrice/data/testing';
 
 import { act, screen, waitFor } from '@testing-library/react';
 import { createMockWebClient, renderWithProviders } from '../../../../../__test-utils__';
-import { lookupCard } from '../../../../../services/cards/catalog/lookup';
 import GameBoardCell from '../../ui/GameBoardCell/GameBoardCell';
 import { GameReadOnlyProvider } from '../../ui/GameReadOnlyContext';
 import { resetClientRules } from '../../ui/SeatCard/clientCardRules';
@@ -459,7 +458,6 @@ describe('BattlefieldCardMenu Cast prepared spell', () => {
 
 describe('BattlefieldCardMenu pay to ignore a search ban', () => {
   const ENTRY = 'Pay {2} to ignore this effect this turn';
-  const TEXT = 'Players can\'t search libraries. Any player may pay {2} for that player to ignore this effect until end of turn.';
   const OWN = makeCard({ id: 50, name: 'Leonin Arbiter', x: 0, y: 0 });
   const THEIRS = makeCard({ id: 51, name: 'Leonin Arbiter', x: 0, y: 0 });
   const PLAIN = makeCard({ id: 52, name: 'Bear', x: 3, y: 0 });
@@ -467,28 +465,34 @@ describe('BattlefieldCardMenu pay to ignore a search ban', () => {
   const ARBITER_SPEC: SeatGameSpec = {
     localPlayerId: 1,
     automateCardEffects: true,
+    rulesCapabilities: 1n << 10n,
     seats: [{ playerId: 1, table: [OWN] }, { playerId: 2, table: [THEIRS, PLAIN, HIDDEN] }],
   };
-  const unknownCard = vi.mocked(lookupCard).getMockImplementation()!;
-
-  beforeEach(() => {
-    vi.mocked(lookupCard).mockImplementation(async (name) => ({
-      ...await unknownCard(name), ...(name === 'Leonin Arbiter' ? { typeLine: 'Creature \u2014 Cat Cleric', text: TEXT } : {}),
-    }));
-  });
-
-  afterEach(() => {
-    vi.mocked(lookupCard).mockImplementation(unknownCard);
-  });
 
   async function renderArbiter(playerId: number, cardId: number, spec: Partial<SeatGameSpec> = {}) {
-    const utils = renderMenu(playerId, cardId, { ...ARBITER_SPEC, ...spec });
-    // The card's text arrives after the first render.
-    await waitFor(() => expect(lookupCard).toHaveBeenCalledWith('Leonin Arbiter'));
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0));
+    const closeSeatCardMenu = vi.fn();
+    const utils = renderSeatCell({ ...ARBITER_SPEC, ...spec }, playerId, {
+      gameDialogs: { seatCardMenu: { kind: 'battlefield', playerId, cardId: String(cardId), x: 10, y: 10 }, closeSeatCardMenu },
+      setupGame: (g) => {
+        vi.mocked(g.queryCardSupport).mockImplementation((_id, args) => Promise.resolve({
+          status: 'automated',
+          reasons: [],
+          summary: '',
+          faceNames: [],
+          abilities: [],
+          altCosts: [],
+          tokens: [],
+          ...(args.cardName === 'Leonin Arbiter' ? { ignoreEffectCost: 2 } : {}),
+        } as never));
+      },
     });
-    return utils;
+    if (cardId !== HIDDEN.id) {
+      await waitFor(() => expect(utils.game.queryCardSupport).toHaveBeenCalled());
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+    }
+    return { ...utils, closeSeatCardMenu };
   }
 
   it.each([

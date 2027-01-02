@@ -14,11 +14,13 @@ import { cloneWith } from '../../common';
 import { GamesState } from './game.interfaces';
 import {
   MAX_GAME_MESSAGES,
+  type NoticeStateSnapshot,
   clearZoneKnownCards,
   gameSecondsNow,
   invalidateCommanderReturns,
   pushEventMessage,
   pushRefusal,
+  resolveRefusalKey,
   upsertGameEndEffect,
   upsertLethalAlert,
 } from './game.reducer.helpers';
@@ -87,7 +89,6 @@ import {
   formatZoneDumped,
   formatZoneShuffled,
 } from './messageLog';
-import { isMoveNoticeReason } from '../../common/gameLog/moveNotice';
 
 export const TRIGGER_OFFERED_NOTICE_TYPE = Event_GameLogNotice_NoticeType.TRIGGER_OFFERED;
 
@@ -244,8 +245,11 @@ export const chatReducers = {
       case Event_GameLogNotice_NoticeType.CARD_RESOLVED: {
         const cardName = details?.cardName ?? '';
         game.lastResolve = { cardName, playerId };
-        if (details?.cardId != null && game.resolveRefusals) {
-          delete game.resolveRefusals[details.cardId];
+        if (details?.cardId != null && details.cardId >= 0 && game.resolveRefusals) {
+          delete game.resolveRefusals[resolveRefusalKey(playerId, details.cardId)];
+          if (Object.keys(game.resolveRefusals).length === 0) {
+            delete game.resolveRefusals;
+          }
         }
         pushEventMessage(game, resolvedBy, formatCardResolved(game, resolvedBy, cardName), time);
         break;
@@ -261,16 +265,26 @@ export const chatReducers = {
         pushEventMessage(game, resolvedBy, formatCardPartiallyResolved(game, resolvedBy, cardName, reason), time);
         break;
       }
-      case Event_GameLogNotice_NoticeType.RESOLVE_REFUSED:
-        if (details?.cardId != null && !isMoveNoticeReason(details.reason ?? '')) {
+      case Event_GameLogNotice_NoticeType.RESOLVE_REFUSED: {
+        const isMoveNotice = Boolean(details?.moveNotice);
+        if (details?.cardId != null && details.cardId >= 0 && !isMoveNotice) {
           game.resolveRefusals = {
             ...game.resolveRefusals,
-            [details.cardId]: { cardName: details.cardName ?? '', reason: details.reason ?? '' },
+            [resolveRefusalKey(playerId, details.cardId)]: {
+              playerId,
+              cardName: details.cardName ?? '',
+              reason: details.reason ?? '',
+            },
           };
         }
         pushEventMessage(
-          game, resolvedBy, formatResolveRefused(game, resolvedBy, details?.cardName ?? '', details?.reason ?? ''), time);
+          game,
+          resolvedBy,
+          formatResolveRefused(game, resolvedBy, details?.cardName ?? '', details?.reason ?? '', isMoveNotice),
+          time,
+        );
         break;
+      }
       case TRIGGER_OFFERED_NOTICE_TYPE:
         pushEventMessage(game, playerId, formatTriggerOffered(game, playerId, details?.cardName ?? ''), time);
         break;
@@ -654,4 +668,46 @@ export const chatReducers = {
     GamesState,
     PayloadAction<{ gameId: number; hold?: { playerId: number; handSize: number; limit?: number }; timeReceived: number }>
   >,
+
+  /**
+   * The full state snapshot's typed NoticeState (Event_GameStateChanged fields 44-49): replaces all six
+   * notice fields wholesale so reconnecting or dropping a notice matches the server state.
+   */
+  noticeStateSnapshot: ((state, action) => {
+    const { gameId, snapshot } = action.payload;
+    const game = state.games[gameId];
+    if (!game) {
+      return;
+    }
+    if (snapshot.lethalAlerts) {
+      game.lethalAlerts = snapshot.lethalAlerts;
+    } else {
+      delete game.lethalAlerts;
+    }
+    if (snapshot.gameEndEffects) {
+      game.gameEndEffects = snapshot.gameEndEffects;
+    } else {
+      delete game.gameEndEffects;
+    }
+    if (snapshot.partialReminder) {
+      game.partialReminder = snapshot.partialReminder;
+    } else {
+      delete game.partialReminder;
+    }
+    if (snapshot.resolveRefusals) {
+      game.resolveRefusals = snapshot.resolveRefusals;
+    } else {
+      delete game.resolveRefusals;
+    }
+    if (snapshot.commanderReturns) {
+      game.commanderReturns = snapshot.commanderReturns;
+    } else {
+      delete game.commanderReturns;
+    }
+    if (snapshot.sagaSacrifices) {
+      game.sagaSacrifices = snapshot.sagaSacrifices;
+    } else {
+      delete game.sagaSacrifices;
+    }
+  }) as CaseReducer<GamesState, PayloadAction<{ gameId: number; snapshot: NoticeStateSnapshot }>>,
 };

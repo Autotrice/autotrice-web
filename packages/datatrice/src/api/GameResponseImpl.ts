@@ -196,8 +196,8 @@ export class GameResponseImpl implements WebsocketTypes.IGameResponse {
     this.store.dispatch(GameActions.turnReversed({ gameId, reversed, playerId }));
   }
 
-  playerOrderChanged(gameId: number, playerNames: string[], randomized?: boolean): void {
-    this.store.dispatch(GameActions.playerOrderChanged({ gameId, playerNames, randomized }));
+  playerOrderChanged(gameId: number, playerNames: string[], randomized?: boolean, playerIds?: number[]): void {
+    this.store.dispatch(GameActions.playerOrderChanged({ gameId, playerNames, randomized, playerIds }));
   }
 
   zoneDumped(gameId: number, playerId: number, data: Event_DumpZone): void {

@@ -50,19 +50,21 @@ describe('server prompt reducers', () => {
   });
 
   it('a resync carrying pending_prompt restores it, and one without clears it', () => {
-    const player = create(ServerInfo_PlayerSchema, {});
-    const withPrompt = gameInfoUpdateFrom(create(Event_GameStateChangedSchema, { playerList: [player], pendingPrompt: prompt(7) }));
+    const withPrompt = gameInfoUpdateFrom(create(Event_GameStateChangedSchema, { isFullState: true, pendingPrompt: prompt(7) }));
     let state = gamesReducer(stateWith(), Actions.gameInfoUpdated({ gameId: 1, ...withPrompt!, timeReceived: 5 }));
     expect(pending(state, 1)).toEqual({ prompt: prompt(7), timeReceived: 5 });
 
-    const without = gameInfoUpdateFrom(create(Event_GameStateChangedSchema, { playerList: [player] }));
+    const without = gameInfoUpdateFrom(create(Event_GameStateChangedSchema, { isFullState: true }));
     state = gamesReducer(state, Actions.gameInfoUpdated({ gameId: 1, ...without! }));
     expect(pending(state, 1)).toBeUndefined();
   });
 
-  it('a delta update without a player list leaves a pending prompt alone', () => {
+  it('a delta update without is_full_state leaves a pending prompt alone', () => {
     const state = gamesReducer(stateWith(), Actions.serverPromptReceived({ gameId: 1, prompt: prompt(4) }));
-    const update = gameInfoUpdateFrom(create(Event_GameStateChangedSchema, { activePhase: 2 }));
+    const update = gameInfoUpdateFrom(create(Event_GameStateChangedSchema, {
+      playerList: [create(ServerInfo_PlayerSchema, {})],
+      activePhase: 2,
+    }));
     expect(update?.pendingPrompt).toBeUndefined();
     const next = gamesReducer(state, Actions.gameInfoUpdated({ gameId: 1, ...update! }));
     expect(pending(next, 1)?.prompt.promptId).toBe(4);

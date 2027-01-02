@@ -13,4 +13,3 @@ export {
   costTextInWords,
   formatAbilityCost,
 } from './costWords';
-export { isMoveNoticeReason } from './moveNotice';

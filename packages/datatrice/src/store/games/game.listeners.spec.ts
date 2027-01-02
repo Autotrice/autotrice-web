@@ -185,6 +185,7 @@ describe('the hand size hold on game state events', () => {
   it('clears the hold on a full snapshot without one', () => {
     const recording = makeRecordingStore(held());
     recording.effects(stateChanged({
+      isFullState: true,
       gameStarted: true,
       playerList: [create(ServerInfo_PlayerSchema, { properties: create(ServerInfo_PlayerPropertiesSchema, { playerId: 1 }) })],
     }));

@@ -239,9 +239,14 @@ export function formatCardPartiallyResolved(
 }
 
 export function formatResolveRefused(
-  game: Enriched.GameEntry, playerId: number, cardName: string, reason: string,
+  game: Enriched.GameEntry, playerId: number, cardName: string, reason: string, moveNotice?: boolean,
 ): LogDescriptor {
-  return entry('resolveRefused', { actor: logPlayer(game, playerId), cardName, reason });
+  return entry('resolveRefused', {
+    actor: logPlayer(game, playerId),
+    cardName,
+    reason,
+    ...(moveNotice !== undefined ? { moveNotice } : {}),
+  });
 }
 
 export function formatResolveUndone(game: Enriched.GameEntry, playerId: number, cardName: string): LogDescriptor {

@@ -13,6 +13,7 @@ import type {
   ServerInfo_Combat,
   ServerInfo_CommanderParty,
   ServerInfo_Counter,
+  ServerInfo_EotSummary,
   ServerInfo_Game,
   ServerInfo_PlayerProperties,
   ServerInfo_Prompt,
@@ -135,9 +136,10 @@ export interface GameEntry {
   // Automated card effects: the server's last COMBAT_REFUSED notice for the local player's own
   // combat command. Cleared by the next combat change or when dismissed.
   combatRefusal?: CombatRefusal;
-  // Automated card effects: stack objects the server refused to resolve (RESOLVE_REFUSED), by card id. An entry is
-  // dropped when that card resolves; the UI offers a manual "Handled" for the ones still on the stack.
-  resolveRefusals?: { [cardId: number]: ResolveRefusal };
+  // Automated card effects: stack objects the server refused to resolve (RESOLVE_REFUSED), keyed by
+  // resolveRefusalKey(playerId, cardId). An entry is dropped when that card resolves or on a full snapshot;
+  // the UI offers a manual "Handled" for the ones still on the stack.
+  resolveRefusals?: { [key: string]: ResolveRefusal };
   // Automated card effects: the latest refusal notices (newest last, at most MAX_GAME_REFUSALS), for the UI that
   // reacts to one; the log lines in `messages` are for reading only. Absent until the server refuses something.
   refusals?: RefusalEntry[];
@@ -187,10 +189,15 @@ export interface GameEntry {
 export interface CardEffectsUpdate {
   playerId: number;
   cardId: number;
+  /** The until-end-of-turn summary; '' = none. */
   eotBuffs: string;
+  /** Structured until-end-of-turn summary; absent when none. */
+  eotSummary?: ServerInfo_EotSummary;
   grantedKeywords: readonly string[];
   /** Names of the players goading the permanent (#4306); [] = not goaded. */
   goadedBy?: readonly string[];
+  /** Ids of the players goading the permanent, matching `goadedBy` in order. */
+  goadedByPlayerIds?: readonly number[];
   /** The permanent must attack if able (MustAttack static, MustAttackPlayer$ buff or goad); absent/false = no. */
   mustAttack?: boolean;
 }
@@ -318,6 +325,7 @@ export interface PartialResolveReminder {
 }
 
 export interface ResolveRefusal {
+  playerId?: number;
   cardName: string;
   reason: string;
 }

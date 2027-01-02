@@ -18,4 +18,4 @@ export type { AttachedChild, ExiledTuck } from './game.selectors';
 export * from './game.interfaces';
 export { DEFAULT_PLAYMAT_PARAMS, clampPlaymatParams, playmatFromParams } from './playmat';
 export type { Playmat, PlaymatParams } from './playmat';
-export { isMoveNoticeReason } from '../../common/gameLog/moveNotice';
+export { resolveRefusalKey, isFullStateEvent } from './game.reducer.helpers';

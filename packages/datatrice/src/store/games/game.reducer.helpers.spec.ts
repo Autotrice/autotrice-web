@@ -4,6 +4,7 @@ import {
   Event_AttachCardSchema,
   Event_CreateTokenSchema,
   Event_GameStateChangedSchema,
+  Event_SetCardAttrSchema,
   ServerInfo_CardCounterSchema,
   ServerInfo_PlayerSchema,
   ServerInfo_ResolveHistoryEntrySchema,
@@ -234,6 +235,12 @@ describe('resetCardState', () => {
 });
 
 describe('cardAttrFields', () => {
+  const attr = (
+    attribute: CardAttribute,
+    attrValue: string,
+    extra: Partial<Parameters<typeof create<typeof Event_SetCardAttrSchema>>[1]> = {},
+  ) => create(Event_SetCardAttrSchema, { attribute, attrValue, ...extra });
+
   it.each([
     [CardAttribute.AttrTapped, '1', { tapped: true }],
     [CardAttribute.AttrTapped, '0', { tapped: false }],
@@ -241,7 +248,7 @@ describe('cardAttrFields', () => {
     [CardAttribute.AttrFaceDown, '1', { faceDown: true }],
     [CardAttribute.AttrColor, 'r', { color: 'r' }],
     [CardAttribute.AttrPT, '3/3', { pt: '3/3' }],
-    [CardAttribute.AttrAnnotation, 'note', { annotation: 'note' }],
+    [CardAttribute.AttrAnnotation, 'note', { annotation: 'note', annotationText: undefined }],
     [CardAttribute.AttrDoesntUntap, '1', { doesntUntap: true }],
     [CardAttribute.AttrActiveFace, 'Back Face', { activeFace: 'Back Face' }],
     [CardAttribute.AttrDamage, '3', { damage: 3 }],
@@ -253,13 +260,42 @@ describe('cardAttrFields', () => {
     [CardAttribute.AttrHasHaste, '0', { hasHaste: false }],
     [CardAttribute.AttrPhasedOut, '1', { phasedOut: true }],
     [CardAttribute.AttrPhasedOut, '0', { phasedOut: false }],
-    [CardAttribute.AttrExiledBy, '2:7:1', { exiledByPlayerId: 2, exiledByCardId: 7, exiledUntilLeaves: true }],
-    [CardAttribute.AttrExiledBy, '0:12:0', { exiledByPlayerId: 0, exiledByCardId: 12, exiledUntilLeaves: false }],
-    [CardAttribute.AttrExiledBy, '', { exiledByPlayerId: -1, exiledByCardId: -1, exiledUntilLeaves: false }],
-    [CardAttribute.AttrExiledBy, 'junk', { exiledByPlayerId: -1, exiledByCardId: -1, exiledUntilLeaves: false }],
-    [CardAttribute.AttrNone, '1', undefined],
   ])('maps attribute %s = %j to %o', (attribute, value, fields) => {
-    expect(cardAttrFields(attribute, value)).toEqual(fields);
+    expect(cardAttrFields(attr(attribute, value))).toEqual(fields);
+  });
+
+  it('returns undefined for an unknown attribute', () => {
+    expect(cardAttrFields(attr(99 as CardAttribute, '1'))).toBeUndefined();
+  });
+
+  it('reads typed exiled-by fields instead of parsing attr_value', () => {
+    expect(cardAttrFields(attr(CardAttribute.AttrExiledBy, 'ignored', {
+      exiledByPlayerId: 2,
+      exiledByCardId: 7,
+      exiledUntilLeaves: true,
+    }))).toEqual({ exiledByPlayerId: 2, exiledByCardId: 7, exiledUntilLeaves: true });
+    expect(cardAttrFields(attr(CardAttribute.AttrExiledBy, '2:7:1'))).toEqual({
+      exiledByPlayerId: -1,
+      exiledByCardId: -1,
+      exiledUntilLeaves: false,
+    });
+  });
+
+  it('reads typed offer_count, owner_player_id, and annotation_text on AttrAnnotation', () => {
+    expect(cardAttrFields(attr(CardAttribute.AttrAnnotation, 'Owner: Alice\n\nTrigger: Draw x3', {
+      offerCount: 3,
+      ownerPlayerId: 1,
+      annotationText: 'Trigger: Draw',
+    }))).toEqual({
+      annotation: 'Owner: Alice\n\nTrigger: Draw x3',
+      offerCount: 3,
+      ownerPlayerId: 1,
+      annotationText: 'Trigger: Draw',
+    });
+    expect(cardAttrFields(attr(CardAttribute.AttrAnnotation, 'Trigger: Draw x3'))).toEqual({
+      annotation: 'Trigger: Draw x3',
+      annotationText: undefined,
+    });
   });
 });
 

@@ -1,9 +1,10 @@
-import { create } from '@bufbuild/protobuf';
+import { create, isFieldSet } from '@bufbuild/protobuf';
 import {
   Command_QueryCardSupport_ext,
   Command_QueryCardSupportSchema,
   Response_CardSupport_ext,
   Response_CardSupport_SupportStatus,
+  Response_CardSupportSchema,
   type Response_CardSupport,
 } from '../../generated';
 import { WebClient } from '../../WebClient';
@@ -31,6 +32,11 @@ export interface CardSupport {
    * card with none, one the server cannot tell, a multi-face card queried without a face, or an older server.
    */
   tokens?: CardSupportToken[];
+  /**
+   * Generic mana any player may pay to ignore the card's effect for a turn (Response_CardSupport.ignore_effect_cost);
+   * absent when the card has no such line.
+   */
+  ignoreEffectCost?: number;
 }
 
 /** One token a card's scripts can make. `script` is what Command_CreateToken `tokenScript` takes. */
@@ -133,6 +139,9 @@ export function toCardSupport(resp: Response_CardSupport): CardSupport {
         annotation: tok.annotation ?? '',
         types: tok.types ?? '',
       })),
+    ...(isFieldSet(resp, Response_CardSupportSchema.field.ignoreEffectCost)
+      ? { ignoreEffectCost: resp.ignoreEffectCost }
+      : {}),
   };
 }
 

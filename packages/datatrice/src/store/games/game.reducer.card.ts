@@ -170,8 +170,11 @@ export const cardReducers = {
       providerId: cardProviderId || card.providerId,
       foil: faceDown ? '' : cardName ? cardFoil : card.foil,
       // A face-down card must not keep the identity of the face it hid, nor keywords or markers that could hint at it.
-      ...(faceDown ? { tokenScript: '', types: '', grantedKeywords: [], goadedBy: [], mustAttack: false } : {}),
+      ...(faceDown ? { tokenScript: '', types: '', grantedKeywords: [], goadedBy: [], goadedByPlayerIds: [], mustAttack: false } : {}),
     });
+    if (faceDown) {
+      delete zone.byId[cardId].eotSummary;
+    }
     appendGameLog(state, gameId, playerId, message, timeReceived);
   }),
 
@@ -693,14 +696,14 @@ function applyCardMoved(state: GamesState, payload: CardMovedPayload): void {
 
 function applyCardAttrChanged(state: GamesState, payload: CardEventPayload<Event_SetCardAttr>): void {
   const { gameId, playerId, data, timeReceived } = payload;
-  const { zoneName, cardId, attribute, attrValue } = data;
+  const { zoneName, cardId } = data;
   const game = state.games[gameId];
   const zone = game?.players[playerId]?.zones[zoneName];
   if (!game) {
     return;
   }
   const run = stepRunner(state, 'games/cardAttrChanged');
-  const fields = cardAttrFields(attribute, attrValue);
+  const fields = cardAttrFields(data);
 
   if (!isFieldSet(data, Event_SetCardAttrSchema.field.cardId)) {
     // Cockatrice bulk sentinel: server omits card_id when applying to every card in the zone.
