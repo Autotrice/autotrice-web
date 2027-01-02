@@ -19,7 +19,8 @@ import {
 import { useHorizontalWheelScroll } from '../../../hooks/useHorizontalWheelScroll';
 import { useSeatCardFocus } from '../PlayerBoard/useSeatCardFocus';
 import { cardLabel } from '../SeatCard/cardLabel';
-import { resolveCardManaCost, resolveLandMana } from '../SeatCard/manaIndicators';
+import { resolveCardManaCost } from '../SeatCard/manaIndicators';
+import { resolveLandMana } from '../SeatCard/legacyManaFallback';
 import { CARD_BACK_URL, CARD_CORNER_RADIUS, CARD_HEIGHT, CARD_WIDTH } from '../SeatCard/cardSize';
 import type { PlayerCardViewModel } from '../PlayerBoard/playerBoard.types';
 import HandCardTile from './HandCardTile';

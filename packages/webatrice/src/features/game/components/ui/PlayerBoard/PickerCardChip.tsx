@@ -5,10 +5,10 @@ import { anchorOf, useCardPreviewActions } from '../CardPreviewContext';
 import { LandManaCircle } from '../SeatCard/ManaIndicator';
 import {
   isLandCard,
-  resolveLandMana,
   type LandManaIndicator,
   type WubrgColor,
 } from '../SeatCard/manaIndicators';
+import { resolveLandMana } from '../SeatCard/legacyManaFallback';
 import { GAME_FOCUS_RING } from '../focusRing';
 import type { SeatCardMeta } from './useSeatCardMetadata';
 

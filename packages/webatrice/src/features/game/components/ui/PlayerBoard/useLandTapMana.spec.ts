@@ -5,7 +5,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { getSettings, settingsStore } from '../../../../../hooks/useSettings';
 import type { BattlefieldCardViewModel, ManaSymbol, PlayerCounterCommands } from './playerBoard.types';
 import type { SeatCardMeta } from './useSeatCardMetadata';
-import { manaGrantsOffBattlefield, type ManaColorCode } from '../SeatCard/manaIndicators';
+import type { ManaColorCode } from '../SeatCard/manaIndicators';
+import { manaGrantsOffBattlefield } from '../SeatCard/legacyManaFallback';
 import { useLandTapMana, type ServerManaCommands } from './useLandTapMana';
 
 const MANA_COUNTERS: Partial<Record<ManaSymbol, { id: number; count: number }>> = {

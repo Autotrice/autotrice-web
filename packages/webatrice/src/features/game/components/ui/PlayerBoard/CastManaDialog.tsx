@@ -16,13 +16,17 @@ import { planHasX } from './usePayCost';
 import {
   EMPTY_MANA_POOL,
   MANA_POOL_KEYS,
-  planManaPayment,
   totalMana,
-  validateManualPayment,
   type CastableFaceCost,
   type ManaPool,
   type ManaPoolKey,
 } from './manaPayment';
+// Fallback for stock servers lacking Command_PayCost, needsChoice plans with zero suggested spend,
+// per-color shortfall display, and manual spend/life slider edits before submitting to the server.
+import {
+  planManaPayment,
+  validateManualPayment,
+} from './legacyManaPaymentFallback';
 import {
   initialKickerChoice,
   hasActiveKickerChoice,
@@ -255,23 +259,30 @@ export default function CastManaDialog({
     return effectiveManaCost;
   }, [hasServerCost, serverPlan, typedX, effectiveManaCost]);
   const effectivePlanTax = hasServerCost ? 0 : effectiveTax;
-  const plan = useMemo(
-    () => (activeFace.isLand || needsServerPay
-      ? planManaPayment('', pool)
-      : planManaPayment(effectivePlanCost, pool, { commanderTax: effectivePlanTax, life: availableLife })),
-    [activeFace.isLand, needsServerPay, effectivePlanCost, pool, effectivePlanTax, availableLife],
-  );
   const serverSpend = useMemo(
     () => (hasServerCost && serverPlan ? fromWireMana(serverPlan.spend) : null),
     [hasServerCost, serverPlan],
   );
+  const serverHasSuggestedSpend = Boolean(serverSpend && totalMana(serverSpend) > 0);
+  const serverNeedsFallbackPlan = Boolean(
+    hasServerCost
+    && serverPlan
+    && (serverPlan.status === 'insufficient' || (serverPlan.status === 'needsChoice' && !serverHasSuggestedSpend)),
+  );
+  const useClientPlan = !activeFace.isLand && !needsServerPay && (!hasServerCost || serverNeedsFallbackPlan);
+  const plan = useMemo(
+    () => (useClientPlan
+      ? planManaPayment(effectivePlanCost, pool, { commanderTax: effectivePlanTax, life: availableLife })
+      : null),
+    [useClientPlan, effectivePlanCost, pool, effectivePlanTax, availableLife],
+  );
   const preferServerSpend = Boolean(
     serverSpend
     && serverPlan
-    && (serverPlan.status === 'forced' || (serverPlan.status === 'needsChoice' && totalMana(serverSpend) > 0)),
+    && (serverPlan.status === 'forced' || (serverPlan.status === 'needsChoice' && serverHasSuggestedSpend)),
   );
-  const initialSpend = preferServerSpend && serverSpend ? serverSpend : plan.spend;
-  const initialLife = hasServerCost && serverPlan ? serverPlan.life : plan.life;
+  const initialSpend = preferServerSpend && serverSpend ? serverSpend : (plan?.spend ?? EMPTY_MANA_POOL);
+  const initialLife = hasServerCost && serverPlan ? serverPlan.life : (plan?.life ?? 0);
 
   const [spend, setSpend] = useState<ManaPool>(initialSpend);
   const [life, setLife] = useState<number>(initialLife);
@@ -302,28 +313,52 @@ export default function CastManaDialog({
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [onCancel]);
 
+  const matchesForcedServerPlan = Boolean(
+    hasServerCost
+    && serverPlan
+    && serverSpend
+    && serverPlan.status === 'forced'
+    && life === serverPlan.life
+    && MANA_POOL_KEYS.every((key) => spend[key] === serverSpend[key]),
+  );
   const validation = useMemo(
-    () => (activeFace.isLand || needsServerPay
-      ? { complete: true, overpaid: 0, xValue: null, shortfall: 0 }
-      : validateManualPayment(effectivePlanCost, pool, spend, life, effectivePlanTax)),
-    [activeFace.isLand, needsServerPay, effectivePlanCost, pool, spend, life, effectivePlanTax],
+    () => {
+      if (activeFace.isLand || needsServerPay) {
+        return { complete: true, overpaid: 0, xValue: null, shortfall: 0 };
+      }
+      if (matchesForcedServerPlan && serverPlan) {
+        return {
+          complete: serverPlan.shortfall === 0,
+          overpaid: 0,
+          xValue: serverPlan.xPaid ?? null,
+          shortfall: serverPlan.shortfall,
+        };
+      }
+      return validateManualPayment(effectivePlanCost, pool, spend, life, effectivePlanTax);
+    },
+    [activeFace.isLand, needsServerPay, matchesForcedServerPlan, serverPlan, effectivePlanCost, pool, spend, life, effectivePlanTax],
   );
 
+  const serverCostPips = useMemo(
+    () => (hasServerCost && serverPlan ? parseManaCostPips(effectivePlanCost) : null),
+    [hasServerCost, serverPlan, effectivePlanCost],
+  );
+  const displayPips = serverCostPips ?? plan?.pips ?? [];
   const hasX = !activeFace.isLand
     && !needsServerPay
     && (
-      plan.xCount > 0
+      (plan?.xCount ?? 0) > 0
       || parseManaCostPips(effectiveManaCost).some((pip) => pip.kind === 'generic' && pip.label === 'X')
       || (serverPlan != null && (planHasX(serverPlan) || serverPlan.xPaid != null))
     );
+  const hasPhyrexian = plan
+    ? plan.hasPhyrexian
+    : displayPips.some((pip) => pip.kind === 'phyrexian');
   const resolvedX = !activeFace.isLand && !needsServerPay
     ? (hasX && typedX != null
       ? typedX
       : (hasServerCost && serverPlan?.xPaid != null ? serverPlan.xPaid : validation.xValue))
     : null;
-  const displayPips = hasServerCost && serverPlan
-    ? parseManaCostPips(effectivePlanCost)
-    : plan.pips;
   const displayParts = hasServerCost && serverPlan
     ? (serverPlan.costParts?.length
       ? nonManaCostPartsText(serverPlan.costParts)
@@ -348,7 +383,9 @@ export default function CastManaDialog({
 
   const title = t('CastManaDialog.title', { card: cardName });
   const totalSelected = totalMana(spend);
-  const missingColorsText = formatMissingColors(plan.missingColors);
+  const missingColorsText = formatMissingColors(plan?.missingColors ?? EMPTY_MANA_POOL);
+  const planStatus = plan?.status ?? (hasServerCost && serverPlan ? serverPlan.status : 'free');
+  const planShortfall = plan?.shortfall ?? (hasServerCost && serverPlan ? serverPlan.shortfall : 0);
 
   let statusText: string;
   let statusTone: 'ready' | 'warn' | 'info' = 'info';
@@ -363,11 +400,11 @@ export default function CastManaDialog({
     statusText = resolvedX != null
       ? t('CastManaDialog.readyWithX', { x: resolvedX })
       : t('CastManaDialog.ready');
-  } else if (plan.status === 'insufficient') {
+  } else if (planStatus === 'insufficient') {
     statusTone = 'warn';
     statusText = missingColorsText
       ? t('CastManaDialog.insufficientMissingColors', { missing: missingColorsText })
-      : t('CastManaDialog.insufficientShortfall', { shortfall: plan.shortfall });
+      : t('CastManaDialog.insufficientShortfall', { shortfall: planShortfall });
   } else if (validation.overpaid > 0) {
     statusTone = 'warn';
     statusText = t('CastManaDialog.overpaid', { amount: validation.overpaid });
@@ -621,7 +658,7 @@ export default function CastManaDialog({
             }}
           />
 
-          {plan.hasPhyrexian && (
+          {hasPhyrexian && (
             <CostPanelLife
               label={t('CastManaDialog.payLife')}
               life={life}

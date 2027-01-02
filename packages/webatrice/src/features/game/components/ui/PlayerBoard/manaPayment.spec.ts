@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   EMPTY_MANA_POOL,
   extractCastableCosts,
-  planManaPayment,
-  validateManualPayment,
   type ManaPool,
 } from './manaPayment';
+import {
+  planManaPayment,
+  validateManualPayment,
+} from './legacyManaPaymentFallback';
 import type { SeatCardMeta } from './useSeatCardMetadata';
 
 const pool = (overrides: Partial<ManaPool> = {}): ManaPool => ({ ...EMPTY_MANA_POOL, ...overrides });

@@ -6,7 +6,8 @@ import type { TFunction } from 'i18next';
 import { ZoneName } from '@autotrice/sockatrice';
 
 import { ALTAR_TWO, PETAL, PINGER_TWO, ROWS, type Row } from '../../../__test-utils__/tapDecisionFixtures';
-import { metaWithoutPaidMana, type LandManaContext } from '../SeatCard/manaIndicators';
+import type { LandManaContext } from '../SeatCard/manaIndicators';
+import { metaWithoutPaidMana } from '../SeatCard/legacyManaFallback';
 import { createRadialSourceRegistry, type RadialSource } from '../RadialMenu/activation/radialSources';
 import { createManaRadialSource, UNDO_MANA_OPTION_ID } from '../RadialMenu/lands/manaRadialSource';
 import { landManaRadialOptions } from '../RadialMenu/lands/landManaOptions';
