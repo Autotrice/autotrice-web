@@ -66,14 +66,14 @@ export function decideCardTap(card: RadialCardRef, resolved: ResolvedRadialSourc
 
 /**
  * Whether a click on the card opens an ability pop-out: its text reads like an activated ability, or it is untapped and
- * has mana abilities that cost mana. `listsPaidMana` is only asked when the text alone does not settle it.
+ * has mana abilities the pop-out lists. `listsMana` is only asked when the text alone does not settle it.
  */
 export function abilityPopOutApplies(
   card: BattlefieldCardViewModel,
   meta: SeatCardMeta | undefined,
-  listsPaidMana: () => boolean,
+  listsMana: () => boolean,
 ): boolean {
-  return !card.faceDown && (mayHaveActivatedAbility(meta) || (!card.tapped && listsPaidMana()));
+  return !card.faceDown && (mayHaveActivatedAbility(meta) || (!card.tapped && listsMana()));
 }
 
 /** Whether tapping the card may be a choice between that pop-out's abilities. */

@@ -56,6 +56,8 @@ export interface UseAbilityRadialSourceArgs {
    * Grotto). They are listed here with their cost and picked like a sacrifice one. Read when the pop-out opens.
    */
   listsPaidMana?: (card: BattlefieldCardViewModel) => boolean;
+  /** `useLandTapMana().listsUntappedMana`: the card has mana abilities that do not tap it (Treasonous Ogre), listed here too. */
+  listsUntappedMana?: (card: BattlefieldCardViewModel) => boolean;
 }
 
 /** Id of the Tap/Untap chip, the first in an ability pop-out. */
@@ -76,6 +78,7 @@ export function useAbilityRadialSource({
   soleManaOf,
   onTapForMana,
   listsPaidMana,
+  listsUntappedMana,
 }: UseAbilityRadialSourceArgs): void {
   const { t } = useTranslation();
   const gameId = useGameId();
@@ -131,7 +134,8 @@ export function useAbilityRadialSource({
           const card = cardFor(ref);
           // Only a card whose text reads like an activated ability: a click on anything else is left alone.
           // Tapped, its mana abilities are no choice, so a click untaps it at once.
-          return !!card && abilityPopOutApplies(card, cardMetaByName.get(card.name), () => !!listsPaidMana?.(card));
+          return !!card && abilityPopOutApplies(card, cardMetaByName.get(card.name),
+            () => !!listsPaidMana?.(card) || !!listsUntappedMana?.(card));
         },
         asksOnTap: (ref) => {
           const card = cardFor(ref);
@@ -180,6 +184,7 @@ export function useAbilityRadialSource({
           const options = abilityRadialOptions(support?.abilities ?? [], t, {
             sacrifice: !!onTapForMana,
             paid: !!onTapForMana && !!listsPaidMana?.(card),
+            untapped: !!onTapForMana && !!listsUntappedMana?.(card),
           }, card.tapped, card.name);
           if (options.length === 0) {
             return null;
@@ -239,7 +244,7 @@ export function useAbilityRadialSource({
     };
   }, [
     active, queryCardSupport, gameId, cardFor, cardMetaByName, activate, openPrompt, onToggleTapped, soleManaOf,
-    onTapForMana, listsPaidMana, doubleClickToPlay, pushToast, t,
+    onTapForMana, listsPaidMana, listsUntappedMana, doubleClickToPlay, pushToast, t,
   ]);
   useRegisterRadialSource(source);
 }

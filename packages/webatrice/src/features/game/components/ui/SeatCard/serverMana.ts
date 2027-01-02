@@ -103,8 +103,60 @@ export function serverTapOption(
     : option.abilityKey === '' && option.abilityIndex === abilityIndex);
 }
 
+/** `sacrificeCost` also carries these other costs, in the server's words: "untapped Elf", "card to discard: ...", "cards to exile: ...". */
+const NOT_A_SACRIFICE = /^(?:untapped |cards? to )/;
+
+/**
+ * Whether tapping the card uses this ability: its cost taps the card, or is only a sacrifice (Ashnod's Altar, Gold).
+ * Any other ability (life, mana, loyalty, {Q}) is the player's to pick by itself.
+ */
+export function usedByTap(
+  ability: Pick<ServerTapOption, 'taps' | 'untaps' | 'sacrificesSelf' | 'sacrificeCost' | 'manaCost' | 'lifeCost'>,
+): boolean {
+  return ability.taps || (!ability.untaps && ability.manaCost === '' && ability.lifeCost === 0
+    && (ability.sacrificeCost ? !NOT_A_SACRIFICE.test(ability.sacrificeCost) : ability.sacrificesSelf));
+}
+
+/** What a tap that names no ability may run, and the abilities it must leave alone. */
+export interface ServerPlainTap {
+  used: readonly ServerTapOption[];
+  apart: readonly ServerTapOption[];
+  /**
+   * The ability to name, when there is something to leave alone and only one can run: a tap that names none would have the
+   * server run another one in its place.
+   */
+  only?: ServerTapOption;
+}
+
+/** Costs no mana and sacrifices nothing: what a tap means when the card has such an ability. */
+const isFree = (option: ServerTapOption) => option.manaCost === '' && !option.sacrificesSelf && option.sacrificeCost === '';
+
+/**
+ * `paidApart`: the pop-out lists the abilities that cost mana, with their cost, so a tap leaves them alone when the card has
+ * a free one. A card with only paid ones (a Signet) still taps for them.
+ */
+export function serverPlainTap(summary: ServerInfo_CardMana, paidApart: boolean): ServerPlainTap {
+  const options = serverTapOptions(summary);
+  const tapping = options.filter(usedByTap);
+  const free = tapping.filter(isFree);
+  const used = paidApart && free.length > 0 ? tapping.filter((option) => option.manaCost === '') : tapping;
+  const apart = options.filter((option) => !used.includes(option));
+  const meant = free.length > 0 ? free : used;
+  const runnable = meant.filter((option) => option.refusal === ServerInfo_CardMana_Refusal.NONE);
+  // None can run: the server says why for the first.
+  const only = apart.length > 0 && runnable.length <= 1 ? runnable[0] ?? meant[0] : undefined;
+  return { used, apart, ...(only ? { only } : {}) };
+}
+
+/** Whether the abilities that cost mana are a choice of their own: beside a free one, or several of them. */
+export function serverListsPaidMana(summary: ServerInfo_CardMana): boolean {
+  const tapping = serverTapOptions(summary).filter(usedByTap);
+  const paid = tapping.filter((option) => option.manaCost !== '');
+  return paid.length > 1 || (paid.length > 0 && tapping.some(isFree));
+}
+
 /** Whether every tap-usable ability of the card costs mana of its own (a Signet): such a card taps after free sources. */
 export function serverTapsOnlyForMana(summary: ServerInfo_CardMana): boolean {
-  const tapAbilities = summary.abilities.filter((ability) => !(ability.untaps && !ability.taps));
+  const tapAbilities = summary.abilities.filter(usedByTap);
   return tapAbilities.length > 0 && tapAbilities.every((ability) => ability.manaCost !== '');
 }

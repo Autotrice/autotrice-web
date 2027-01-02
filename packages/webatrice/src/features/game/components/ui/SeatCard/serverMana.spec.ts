@@ -85,10 +85,12 @@ describe('serverTapOption', () => {
 
 describe('serverTapsOnlyForMana', () => {
   it('is true only when every tap-usable ability has a mana cost', () => {
-    expect(serverTapsOnlyForMana(summary({ abilities: [{ manaCost: '{1}' }] }))).toBe(true);
-    expect(serverTapsOnlyForMana(summary({ abilities: [{ manaCost: '{1}' }, { untaps: true }] }))).toBe(true);
+    expect(serverTapsOnlyForMana(summary({ abilities: [{ manaCost: '{1}', taps: true }] }))).toBe(true);
+    expect(serverTapsOnlyForMana(summary({ abilities: [{ manaCost: '{1}', taps: true }, { untaps: true }] }))).toBe(true);
     expect(serverTapsOnlyForMana(summary({ abilities: [{ untaps: true }] }))).toBe(false);
-    expect(serverTapsOnlyForMana(summary({ abilities: [{ manaCost: '{1}' }, {}] }))).toBe(false);
+    expect(serverTapsOnlyForMana(summary({ abilities: [{ manaCost: '{1}', taps: true }, { taps: true }] }))).toBe(false);
+    expect(serverTapsOnlyForMana(summary({ abilities: [{ manaCost: '{1}', taps: true }, { lifeCost: 3 }] }))).toBe(true);
+    expect(serverTapsOnlyForMana(summary({ abilities: [{ manaCost: '{G}' }] }))).toBe(false);
     expect(serverTapsOnlyForMana(summary({}))).toBe(false);
   });
 });

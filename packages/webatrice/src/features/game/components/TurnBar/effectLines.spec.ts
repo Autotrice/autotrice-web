@@ -262,3 +262,52 @@ describe('parseEffectLine with EffectStaticInfo', () => {
     expect(parsed.every((line) => line.kind === undefined && !line.emblem)).toBe(true);
   });
 });
+
+describe('lines that name the affected creature, as the server writes them', () => {
+  const GOADED = 'goaded (attacks each combat if able, and not the goader if able)';
+  const goad = (subjectCardName: string) => create(EffectStaticInfoSchema, {
+    kind: EffectStaticInfo_Kind.GOAD, sourceCardName: 'Disrupt Decorum', sourcePlayerId: 2, subjectCardName,
+  });
+  const duty = (subjectCardName: string) => create(EffectStaticInfoSchema, {
+    kind: EffectStaticInfo_Kind.END_STEP_DUTY,
+    sourceCardName: 'Sneak Attack',
+    subjectCardName,
+    dutyWhen: EffectStaticInfo_DutyWhen.WHEN_NEXT_END_STEP,
+  });
+  const dutyText = (name: string) => `${name} (from Sneak Attack) is sacrificed at the beginning of the next end step`;
+  /** What a row shows: its header, the card it previews, and its texts. */
+  const rows = (lines: string[], details?: ReturnType<typeof goad>[]) => groupEffectLines(parseEffectLines(lines, details))
+    .map((group) => [group.source, group.lookupName ?? group.source, group.lines.map((line) => line.description)]);
+
+  it('names every creature one spell goaded, with its own preview', () => {
+    const lines = [`Grizzly Bears: ${GOADED}`, `Llanowar Elves: ${GOADED}`];
+    const expected = [
+      ['Grizzly Bears', 'Grizzly Bears', [GOADED]],
+      ['Llanowar Elves', 'Llanowar Elves', [GOADED]],
+    ];
+    expect(rows(lines, [goad('Grizzly Bears'), goad('Llanowar Elves')])).toEqual(expected);
+    expect(rows(lines)).toEqual(expected);
+  });
+
+  it('puts each creature from Sneak Attack under its own name', () => {
+    const lines = [`Serra Angel: ${dutyText('Serra Angel')}`, `Shivan Dragon: ${dutyText('Shivan Dragon')}`];
+    const expected = [
+      ['Serra Angel', 'Serra Angel', [dutyText('Serra Angel')]],
+      ['Shivan Dragon', 'Shivan Dragon', [dutyText('Shivan Dragon')]],
+    ];
+    expect(rows(lines, [duty('Serra Angel'), duty('Shivan Dragon')])).toEqual(expected);
+    expect(rows(lines)).toEqual(expected);
+  });
+
+  it('keeps a creature name with ": " in it whole', () => {
+    expect(rows([`Ach! Hans: Run: ${GOADED}`], [goad('Ach! Hans: Run')])).toEqual([['Ach! Hans: Run', 'Ach! Hans: Run', [GOADED]]]);
+  });
+
+  it('still puts the lines of one planeswalker in one row', () => {
+    const detail = create(EffectStaticInfoSchema, { kind: EffectStaticInfo_Kind.STATIC, sourceCardName: 'Elspeth, Sun\'s Champion' });
+    expect(rows(
+      ['Elspeth, Sun\'s Champion: Creatures you control get +2/+2.', 'Elspeth, Sun\'s Champion: Creatures you control have flying.'],
+      [detail, detail],
+    )).toHaveLength(1);
+  });
+});

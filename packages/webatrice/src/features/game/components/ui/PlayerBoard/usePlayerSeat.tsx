@@ -275,6 +275,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     paidManaApart,
     serverTaps,
     listsPaidMana,
+    listsUntappedMana,
     lastServerMana,
     undoServerMana,
     activeManaChoice,
@@ -715,6 +716,9 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
   const listsPaidManaRef = useRef(listsPaidMana);
   listsPaidManaRef.current = listsPaidMana;
   const listsPaidManaOf = useCallback((card: BattlefieldCardViewModel) => listsPaidManaRef.current(card), []);
+  const listsUntappedManaRef = useRef(listsUntappedMana);
+  listsUntappedManaRef.current = listsUntappedMana;
+  const listsUntappedManaOf = useCallback((card: BattlefieldCardViewModel) => listsUntappedManaRef.current(card), []);
   useAbilityRadialSource({
     playerId,
     enabled: isSelf && model.permissions.canAct,
@@ -724,6 +728,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     soleManaOf,
     onTapForMana: tapServerMana,
     listsPaidMana: listsPaidManaOf,
+    listsUntappedMana: listsUntappedManaOf,
   });
 
   const { onCardClick, onCardDoubleClick, onCardActivate, toggleTapped } = useSeatClickToPlay({
