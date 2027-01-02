@@ -1,3 +1,9 @@
+import { create } from '@bufbuild/protobuf';
+import {
+  EffectStaticInfoSchema,
+  EffectStaticInfo_DutyWhen,
+  EffectStaticInfo_Kind,
+} from '@autotrice/sockatrice/generated';
 import { groupEffectLines, parseEffectLine, parseEffectLines } from './effectLines';
 
 describe('parseEffectLine', () => {
@@ -41,7 +47,7 @@ describe('parseEffectLine', () => {
 describe('parseEffectLines', () => {
   it('keeps every line in order', () => {
     const lines = ['B: two.', 'A: one.', 'no separator'];
-    expect(parseEffectLines(lines)).toEqual(lines.map(parseEffectLine));
+    expect(parseEffectLines(lines)).toEqual(lines.map((line) => parseEffectLine(line)));
     expect(parseEffectLines(lines).map((line) => line.source)).toEqual(['B', 'A', 'no separator']);
   });
 });
@@ -113,5 +119,146 @@ describe('groupEffectLines', () => {
     const groups = groupEffectLines(parseEffectLines(['A: one: two.', 'B: three.', 'A: four.']));
     expect(groups.flatMap((group) => group.lines.map((line) => line.description)))
       .toEqual(['one: two.', 'four.', 'three.']);
+  });
+
+  it('keeps an emblem and a non-emblem with the same source text in separate groups', () => {
+    const groups = groupEffectLines(parseEffectLines(
+      ['Test: card effect.', 'Test: emblem effect.'],
+      [
+        create(EffectStaticInfoSchema, { kind: EffectStaticInfo_Kind.STATIC, sourceCardName: 'Test' }),
+        create(EffectStaticInfoSchema, { kind: EffectStaticInfo_Kind.EMBLEM, sourceCardName: 'Test' }),
+      ],
+    ));
+    expect(groups.map((group) => [group.emblem, group.source, group.lines[0].description])).toEqual([
+      [true, 'Test', 'emblem effect.'],
+      [false, 'Test', 'card effect.'],
+    ]);
+  });
+});
+
+describe('parseEffectLine with EffectStaticInfo', () => {
+  it('uses sourceCardName to split card names containing ": "', () => {
+    const detail = create(EffectStaticInfoSchema, {
+      kind: EffectStaticInfo_Kind.STATIC,
+      sourceCardName: 'Circle of Protection: Red',
+    });
+    expect(parseEffectLine('Circle of Protection: Red: Prevent the next 1 damage.', detail)).toEqual({
+      source: 'Circle of Protection: Red',
+      description: 'Prevent the next 1 damage.',
+      emblem: false,
+      kind: 'static',
+    });
+  });
+
+  it('uses kind to classify emblems authoritatively instead of prefix matching', () => {
+    const nonEmblem = create(EffectStaticInfoSchema, {
+      kind: EffectStaticInfo_Kind.STATIC,
+      sourceCardName: 'Emblem Maker',
+    });
+    expect(parseEffectLine('Emblem Maker: Creatures get +1/+1.', nonEmblem)).toMatchObject({
+      source: 'Emblem Maker',
+      emblem: false,
+      kind: 'static',
+    });
+
+    const emblem = create(EffectStaticInfoSchema, {
+      kind: EffectStaticInfo_Kind.EMBLEM,
+      sourceCardName: 'Elspeth',
+    });
+    expect(parseEffectLine('Elspeth: Creatures you control get +2/+2.', emblem)).toMatchObject({
+      source: 'Elspeth',
+      emblem: true,
+      kind: 'emblem',
+    });
+  });
+
+  it('keeps line source text and exposes sourceCardName as lookupName when they differ', () => {
+    const detail = create(EffectStaticInfoSchema, {
+      kind: EffectStaticInfo_Kind.COMBAT_FOG,
+      sourceCardName: 'Fog',
+    });
+    expect(parseEffectLine('Combat fog: Prevent all combat damage.', detail)).toEqual({
+      source: 'Combat fog',
+      description: 'Prevent all combat damage.',
+      emblem: false,
+      kind: 'combatFog',
+      lookupName: 'Fog',
+    });
+  });
+
+  it('groups lines that share the same lookupName even if their line prefixes differ', () => {
+    const groups = groupEffectLines(parseEffectLines(
+      ['Fog: Prevent all combat damage.', 'Combat fog: Creatures deal no combat damage.'],
+      [
+        create(EffectStaticInfoSchema, { kind: EffectStaticInfo_Kind.COMBAT_FOG, sourceCardName: 'Fog' }),
+        create(EffectStaticInfoSchema, { kind: EffectStaticInfo_Kind.COMBAT_FOG, sourceCardName: 'Fog' }),
+      ],
+    ));
+    expect(groups).toHaveLength(1);
+    expect(groups[0].lines).toHaveLength(2);
+    expect(groups[0].source).toBe('Fog');
+  });
+
+  it('falls back to detail.cardText only when the line has no description', () => {
+    const detail = create(EffectStaticInfoSchema, {
+      kind: EffectStaticInfo_Kind.STATIC,
+      sourceCardName: 'Glorious Anthem',
+      cardText: 'Creatures you control get +1/+1.',
+    });
+    expect(parseEffectLine('Glorious Anthem', detail).description).toBe('Creatures you control get +1/+1.');
+    expect(parseEffectLine('Glorious Anthem: Your Bears get +1/+1.', detail).description)
+      .toBe('Your Bears get +1/+1.');
+  });
+
+  it('maps END_STEP_DUTY dutyWhen only when explicitly set', () => {
+    const combatDuty = create(EffectStaticInfoSchema, {
+      kind: EffectStaticInfo_Kind.END_STEP_DUTY,
+      sourceCardName: 'Ball Lightning',
+      dutyWhen: EffectStaticInfo_DutyWhen.WHEN_END_OF_COMBAT,
+    });
+    expect(parseEffectLine('Ball Lightning: Sacrifice it.', combatDuty).duration).toBe('endOfCombat');
+
+    const endStepDuty = create(EffectStaticInfoSchema, {
+      kind: EffectStaticInfo_Kind.END_STEP_DUTY,
+      sourceCardName: 'Sneak Attack',
+      dutyWhen: EffectStaticInfo_DutyWhen.WHEN_NEXT_END_STEP,
+    });
+    expect(parseEffectLine('Sneak Attack: Sacrifice Bear.', endStepDuty).duration).toBe('endOfTurn');
+
+    const cleanupDuty = create(EffectStaticInfoSchema, {
+      kind: EffectStaticInfo_Kind.END_STEP_DUTY,
+      sourceCardName: 'Act of Treason',
+      dutyWhen: EffectStaticInfo_DutyWhen.WHEN_CLEANUP,
+    });
+    expect(parseEffectLine('Act of Treason: Return Bear.', cleanupDuty).duration).toBe('endOfTurn');
+
+    // proto2 optional enum defaults to WHEN_NEXT_END_STEP when unset; must not add a duration pill.
+    const unsetDuty = create(EffectStaticInfoSchema, {
+      kind: EffectStaticInfo_Kind.END_STEP_DUTY,
+      sourceCardName: 'Mystery Card',
+    });
+    expect(parseEffectLine('Mystery Card: Do something.', unsetDuty).duration).toBeUndefined();
+
+    const staticDetail = create(EffectStaticInfoSchema, {
+      kind: EffectStaticInfo_Kind.STATIC,
+      sourceCardName: 'Glorious Anthem',
+    });
+    expect(parseEffectLine('Glorious Anthem: Creatures you control get +1/+1.', staticDetail).duration).toBeUndefined();
+
+    const upkeepDuty = create(EffectStaticInfoSchema, {
+      kind: EffectStaticInfo_Kind.END_STEP_DUTY,
+      sourceCardName: 'Pact of Negation',
+      dutyWhen: EffectStaticInfo_DutyWhen.WHEN_YOUR_UPKEEP,
+    });
+    expect(parseEffectLine('Pact of Negation: Pay {3}{U}{U}.', upkeepDuty).duration).toBeUndefined();
+  });
+
+  it('ignores details when length does not match effects lines', () => {
+    const details = [create(EffectStaticInfoSchema, {
+      kind: EffectStaticInfo_Kind.EMBLEM,
+      sourceCardName: 'Elspeth',
+    })];
+    const parsed = parseEffectLines(['Giant Growth: +3/+3.', 'Fog: prevent.'], details);
+    expect(parsed.every((line) => line.kind === undefined && !line.emblem)).toBe(true);
   });
 });
