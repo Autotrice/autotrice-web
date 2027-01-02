@@ -102,15 +102,73 @@ export function proseDisplayLines(
   return details?.length ? details.map((detail) => detail.text) : fallback;
 }
 
-/** Minimal fallback label for a raw `Kind<...>` token when a pre-C2 server or offline card omits `costParts`. */
+const hasServerCostText = (parts?: readonly CostPart[]): parts is readonly CostPart[] =>
+  Boolean(parts?.some((part) => part.text !== ''));
+
+const LOWER_CASE_TYPES = new Set([
+  'artifact', 'battle', 'card', 'creature', 'enchantment', 'instant', 'land', 'permanent', 'planeswalker', 'sorcery', 'spell',
+]);
+const SELECTOR_ADJECTIVES: Readonly<Record<string, string>> = {
+  White: 'white', Blue: 'blue', Black: 'black', Red: 'red', Green: 'green', Colorless: 'colorless',
+  MultiColor: 'multicolored', Legendary: 'legendary', Snow: 'snow', Basic: 'basic', Historic: 'historic',
+  tapped: 'tapped', untapped: 'untapped', attacking: 'attacking', blocking: 'blocking',
+  modified: 'modified', faceDown: 'face-down', '!token': 'nontoken',
+};
+const SILENT_SELECTOR_QUALIFIER = /^(?:YouCtrl|YouOwn|OppCtrl|OppOwn|YouDontCtrl|Other|StrictlyOther|inZone.*)$/;
+
+function humanizeSelector(selector: string, selfName: () => string): string {
+  const trimmed = selector.trim();
+  if (SELF.test(trimmed)) {
+    return selfName();
+  }
+  if (!/^[A-Z][A-Za-z0-9_]*(?:[.+;!][\s\S]*)?$/.test(trimmed) || /\s/.test(trimmed)) {
+    return trimmed.replace(/\b(?:CARDNAME|NICKNAME|OriginalHost)\b/g, () => selfName());
+  }
+  const alternatives = trimmed.split(';').filter(Boolean);
+  const other = alternatives.length > 0 && alternatives.every((alt) => /[.+](?:Strictly)?Other\b/.test(alt));
+  const words = alternatives.map((alt) => {
+    const dot = alt.indexOf('.');
+    const base = (dot < 0 ? alt : alt.slice(0, dot)).split('+');
+    const qualifiers = [...base.slice(1), ...(dot < 0 ? [] : alt.slice(dot + 1).split('+'))];
+    const nounLower = base[0].toLowerCase();
+    const noun = LOWER_CASE_TYPES.has(nounLower) ? nounLower : (/^[A-Z][a-z]+$/.test(base[0]) ? base[0] : spaced(base[0]));
+    const adjectives: string[] = [];
+    for (const qualifier of qualifiers) {
+      if (!qualifier || SILENT_SELECTOR_QUALIFIER.test(qualifier)) {
+        continue;
+      }
+      if (qualifier in SELECTOR_ADJECTIVES) {
+        adjectives.push(SELECTOR_ADJECTIVES[qualifier]);
+      } else {
+        const negated = /^non([A-Z][a-z]+)$/.exec(qualifier);
+        if (negated) {
+          const inner = negated[1].toLowerCase();
+          adjectives.push(LOWER_CASE_TYPES.has(inner) ? `non${inner}` : `non-${inner}`);
+        } else if (/^[A-Z][a-z]+$/.test(qualifier)) {
+          adjectives.push(LOWER_CASE_TYPES.has(qualifier.toLowerCase()) ? qualifier.toLowerCase() : qualifier);
+        }
+      }
+    }
+    return [...adjectives, noun].join(' ');
+  }).join(' or ');
+  return other ? `another ${words}` : words;
+}
+
+/** Minimal fallback label for a raw `Kind<...>` token when a pre-C2 server, old replay, or offline card omits `costParts`. */
 function fallbackPart(kind: string, content: string, t: Translate, selfName: () => string): string {
-  const words = content
-    .split('/')
-    .filter(Boolean)
-    .map((piece) => piece.replace(/\b(?:CARDNAME|NICKNAME|OriginalHost)\b/g, () => selfName()))
-    .join(' ')
-    .trim();
-  return t(COST_KEYS.unknown, { kind: upperFirst(spaced(kind)), what: words }).trim();
+  const [amountRaw = '', selector = '', ...descParts] = content.split('/');
+  const replaceSelf = (piece: string) => piece.replace(/\b(?:CARDNAME|NICKNAME|OriginalHost)\b/g, () => selfName());
+  const amount = amountRaw.trim();
+  const description = descParts.join('/').trim();
+  const what = description
+    ? replaceSelf(description)
+    : selector
+      ? humanizeSelector(selector.trim(), selfName)
+      : '';
+  const pieces = description
+    ? [amount && amount !== '1' && !what.toLowerCase().startsWith(amount.toLowerCase()) ? amount : '', what]
+    : [replaceSelf(amount), what];
+  return t(COST_KEYS.unknown, { kind: upperFirst(spaced(kind)), what: pieces.filter(Boolean).join(' ').trim() }).trim();
 }
 
 /** Minimal fallback formatter for raw cost tokens when `costParts` is absent. */
@@ -144,7 +202,7 @@ export function formatAbilityCost(
   cardName?: string,
   costParts?: readonly CostPart[],
 ): string {
-  if (costParts?.length) {
+  if (hasServerCostText(costParts)) {
     return formatCostParts(costParts);
   }
   const tokens = costTokens(cost);
@@ -175,7 +233,7 @@ export function costPartsInWords(
   cardName?: string,
   costParts?: readonly CostPart[],
 ): string {
-  if (costParts?.length) {
+  if (hasServerCostText(costParts)) {
     return nonManaCostPartsText(costParts);
   }
   return fallbackCostParts(costTokens(cost).filter((token) => token.includes('<')), t, cardName).join(', ');
@@ -199,15 +257,27 @@ export function costTextInWords(text: string, t: Translate, cardName?: string): 
 }
 
 /**
- * Displays a mana ability's sacrifice selector/description. C2+ servers already send words for `sacrifice_cost`;
- * this only replaces self-reference placeholders and falls back cleanly for plain selector strings.
+ * Displays a mana ability's sacrifice selector/description. When a script has no description, `pickCostText`
+ * (`server_mana.cpp`) falls back to the raw selector (e.g. `Creature.Other`), so prefer worded text from
+ * `sacrificeCostParts` when supplied and humanize raw selectors otherwise.
  */
-export function costSelectorInWords(text: string, t: Translate, cardName?: string): string {
-  const selfName = () => cardName || t(COST_KEYS.self);
-  if (SELF.test(text.trim())) {
-    return selfName();
+export function costSelectorInWords(
+  text: string,
+  t: Translate,
+  cardName?: string,
+  costParts?: readonly CostPart[],
+): string {
+  if (costParts?.length) {
+    const fromParts = formatCostParts(costParts).replace(/^Sacrifice\s+/i, '').trim();
+    if (fromParts) {
+      return fromParts;
+    }
   }
-  return text.replace(/\b(?:CARDNAME|NICKNAME|OriginalHost)\b/g, () => selfName());
+  const selfName = () => cardName || t(COST_KEYS.self);
+  const match = /^((?:cards? to \w+: |untapped )?)([\s\S]*)$/.exec(text);
+  const lead = match?.[1] ?? '';
+  const what = match?.[2] ?? text;
+  return lead + humanizeSelector(what, selfName);
 }
 
 interface AbilityWords {

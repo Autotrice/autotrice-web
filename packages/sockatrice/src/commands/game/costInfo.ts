@@ -84,6 +84,155 @@ const COST_PART_KIND: Record<ServerInfo_CostPart_Kind, CostPartKind> = {
   [ServerInfo_CostPart_Kind.EXERT]: 'exert',
 };
 
+const RAW_PART_RE = /^([A-Za-z]+)<([\s\S]*?)>?$/;
+const PLAIN_MANA_RE = /^(?:\d+|[WUBRGCSXYZ])$/;
+const CHOICE_MANA_RE = /^[2WUBRGCP](?:\/?[WUBRGCP]){1,2}$/;
+const BRACED_MANA_RE = /^(?:\{[^{}]+\})+$/;
+const HIDDEN_MARKER_RE = /^(?:Mandatory|XMin\d+|XCantBe0)$/;
+
+const RAW_PART_KIND: Readonly<Record<string, CostPartKind>> = {
+  Sac: 'sacrifice',
+  AddCounter: 'addCounter',
+  SubCounter: 'subCounter',
+  Discard: 'discard',
+  PayLife: 'payLife',
+  PayEnergy: 'payEnergy',
+  GainLife: 'gainLife',
+  Return: 'returnToHand',
+  Exile: 'exile',
+  ExileFromGrave: 'exileFromGrave',
+  ExileFromHand: 'exileFromHand',
+  tapXType: 'tapType',
+  untapYType: 'untapType',
+  Reveal: 'reveal',
+  RevealHand: 'revealHand',
+  Behold: 'behold',
+  Unattach: 'unattach',
+  Mill: 'mill',
+  Exert: 'exert',
+};
+
+function makeCostPart(overrides: Partial<CostPart> & Pick<CostPart, 'kind' | 'raw'>): CostPart {
+  return {
+    amount: 0,
+    amountIsX: false,
+    manaShards: [],
+    selector: '',
+    description: '',
+    text: '',
+    ...overrides,
+  };
+}
+
+function isChoiceManaToken(token: string): boolean {
+  if (!CHOICE_MANA_RE.test(token)) {
+    return false;
+  }
+  const letters = token.replace(/\//g, '').split('');
+  const sides = letters.filter((letter) => letter !== 'P');
+  const phyrexian = letters.length - sides.length;
+  return phyrexian === 1 ? sides.join('') !== '2' : phyrexian === 0 && sides.length === 2;
+}
+
+function splitRawCostTokens(cost: string): string[] {
+  const tokens: string[] = [];
+  let token = '';
+  let depth = 0;
+  for (const ch of cost) {
+    if (ch === '<') {
+      depth += 1;
+    } else if (ch === '>') {
+      depth = Math.max(0, depth - 1);
+    }
+    if (depth === 0 && /\s/.test(ch)) {
+      if (token) {
+        tokens.push(token);
+      }
+      token = '';
+    } else {
+      token += ch;
+    }
+  }
+  if (token) {
+    tokens.push(token);
+  }
+  return tokens;
+}
+
+/**
+ * Minimal pre-C2 fallback that derives structured `CostPart` entries from a raw Forge `Cost$` string when an
+ * older server omits `cost_parts`. Leaves `text` empty so display helpers still localize via `costWords`.
+ */
+export function costPartsFromRawCost(cost: string): CostPart[] | undefined {
+  const trimmed = cost.trim();
+  if (!trimmed) {
+    return undefined;
+  }
+  const parts: CostPart[] = [];
+  for (const token of splitRawCostTokens(trimmed)) {
+    if (HIDDEN_MARKER_RE.test(token)) {
+      continue;
+    }
+    if (token === 'T' || token === '{T}') {
+      parts.push(makeCostPart({ kind: 'tap', raw: token }));
+    } else if (token === 'Q' || token === '{Q}') {
+      parts.push(makeCostPart({ kind: 'untap', raw: token }));
+    } else if (BRACED_MANA_RE.test(token)) {
+      const shards = [...token.matchAll(/\{([^{}]+)\}/g)].map((m) => m[1]);
+      for (const shard of shards) {
+        if (shard === 'T') {
+          parts.push(makeCostPart({ kind: 'tap', raw: `{${shard}}` }));
+        } else if (shard === 'Q') {
+          parts.push(makeCostPart({ kind: 'untap', raw: `{${shard}}` }));
+        } else {
+          parts.push(makeCostPart({
+            kind: 'mana',
+            raw: `{${shard}}`,
+            manaShards: [shard],
+            amount: /^\d+$/.test(shard) ? Number(shard) : 0,
+            amountIsX: shard === 'X',
+          }));
+        }
+      }
+    } else if (PLAIN_MANA_RE.test(token) || isChoiceManaToken(token)) {
+      parts.push(makeCostPart({
+        kind: 'mana',
+        raw: token,
+        manaShards: [token],
+        amount: /^\d+$/.test(token) ? Number(token) : 0,
+        amountIsX: token === 'X',
+      }));
+    } else {
+      const match = RAW_PART_RE.exec(token);
+      if (match) {
+        const [amountRaw = '', selector = '', ...descParts] = match[2].split('/');
+        parts.push(makeCostPart({
+          kind: RAW_PART_KIND[match[1]] ?? 'other',
+          raw: token,
+          amount: /^\d+$/.test(amountRaw) ? Number(amountRaw) : 0,
+          amountIsX: amountRaw === 'X',
+          selector,
+          description: descParts.join('/'),
+        }));
+      } else {
+        parts.push(makeCostPart({ kind: 'other', raw: token }));
+      }
+    }
+  }
+  return parts.length > 0 ? parts : [makeCostPart({ kind: 'other', raw: trimmed })];
+}
+
+/**
+ * Returns server-supplied `costParts` when present, otherwise derives minimal fallback parts from `cost` so
+ * pre-C2 responses (or direct callers without `costParts`) never treat a non-empty cost as free.
+ */
+export function resolveCostParts(ability: { cost?: string; costParts?: readonly CostPart[] }): readonly CostPart[] {
+  if (ability.costParts?.length) {
+    return ability.costParts;
+  }
+  return (ability.cost ? costPartsFromRawCost(ability.cost) : undefined) ?? [];
+}
+
 /** Maps repeated `ServerInfo_CostPart` messages to plain objects; returns undefined when empty/absent. */
 export function toCostParts(parts: readonly ServerInfo_CostPart[] | undefined): CostPart[] | undefined {
   if (!parts?.length) {

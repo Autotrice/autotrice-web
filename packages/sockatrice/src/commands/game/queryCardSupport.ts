@@ -9,7 +9,7 @@ import {
   type Response_CardSupport,
 } from '../../generated';
 import { WebClient } from '../../WebClient';
-import { toCostParts, type CostPart } from './costInfo';
+import { costPartsFromRawCost, toCostParts, type CostPart } from './costInfo';
 
 export type CardSupportStatus = 'automated' | 'partial' | 'manual' | 'no_script';
 
@@ -118,11 +118,12 @@ export function toCardSupport(resp: Response_CardSupport): CardSupport {
     summary: resp.summary ?? '',
     faceNames: [...resp.faceNames],
     abilities: resp.abilities.map((a) => {
-      const costParts = toCostParts(a.costParts);
+      const cost = a.cost ?? '';
+      const costParts = toCostParts(a.costParts) ?? costPartsFromRawCost(cost);
       return {
         index: a.abilityIndex ?? 0,
         text: a.text ?? '',
-        cost: a.cost ?? '',
+        cost,
         isManaAbility: a.isManaAbility ?? false,
         isCycling: a.isCycling ?? false,
         // Empty from an older server.

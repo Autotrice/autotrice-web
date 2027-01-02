@@ -91,8 +91,39 @@ describe('pre-C2 and offline fallbacks', () => {
 
   it('humanizes legacy raw <...> tokens in text and selectors', () => {
     expect(costTextInWords('Pay PayLife<3>', t, 'Beacon')).toBe('Pay Pay life 3');
+    expect(costTextInWords('Sac<1/Creature.Other/another creature>', t, 'Master of Dark Rites'))
+      .toBe('Sac another creature');
+    expect(costTextInWords('Sac<2/Creature.Other/other creatures>', t, 'Master of Dark Rites'))
+      .toBe('Sac 2 other creatures');
+    expect(costTextInWords('Sac<1/Creature.Other>', t, 'Master of Dark Rites'))
+      .toBe('Sac 1 another creature');
     expect(costSelectorInWords('CARDNAME', t, 'Beacon')).toBe('Beacon');
+    expect(costSelectorInWords('Creature.Other', t, 'Master of Dark Rites')).toBe('another creature');
+    expect(costSelectorInWords('Artifact;Creature', t, 'Altar')).toBe('artifact or creature');
+    expect(costSelectorInWords('Card.Blue+Other', t, 'Force')).toBe('another blue card');
+    expect(costSelectorInWords('untapped Creature.Other', t, 'Altar')).toBe('untapped another creature');
     expect(costSelectorInWords('another creature or artifact', t, 'Beacon')).toBe('another creature or artifact');
+    expect(costSelectorInWords(
+      'Creature.Other',
+      t,
+      'Master of Dark Rites',
+      [part({ kind: 'sacrifice', amount: 1, selector: 'Creature.Other', text: 'Sacrifice another creature' })],
+    )).toBe('another creature');
+    expect(costSelectorInWords(
+      'Creature.Other',
+      t,
+      'Master of Dark Rites',
+      [part({ kind: 'sacrifice', amount: 1, selector: 'Creature.Other', text: '' })],
+    )).toBe('another creature');
+  });
+
+  it('falls back to raw cost formatting when costParts carry no server text', () => {
+    const emptyTextParts = [
+      part({ kind: 'mana', manaShards: ['2'], raw: '2', text: '' }),
+      part({ kind: 'tap', raw: 'T', text: '' }),
+    ];
+    expect(formatAbilityCost('2 T', t, 'Beacon', emptyTextParts)).toBe('{2}, {T}');
+    expect(costPartsInWords('2', t, 'Beacon', [part({ kind: 'mana', manaShards: ['2'], raw: '2', text: '{2}' })])).toBe('');
   });
 
   it('handles ability text with costParts and legacy scripted descriptions', () => {

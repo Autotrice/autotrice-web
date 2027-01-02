@@ -53,7 +53,7 @@ vi.mock('../activation/RadialGestureContext', () => ({
 }));
 vi.mock('../../../../hooks/dialogs/seatPrompts', () => ({ xCostPrompt: (_t: unknown, args: unknown) => ({ xPrompt: args }) }));
 
-import { abilityRadialOptions } from './abilityRadialOptions';
+import { abilityRadialOptions, isPaidManaAbility, isSacrificeManaAbility } from './abilityRadialOptions';
 import { TAP_TOGGLE_OPTION_ID, useAbilityRadialSource } from './useAbilityRadialSource';
 
 const part = (overrides: Partial<CostPart>): CostPart => ({
@@ -294,6 +294,43 @@ describe('useAbilityRadialSource', () => {
       const deferred = setup(true, [card('12', { name: 'Card 8', tapped: true })])!.deferred!;
       expect(deferred.applies(ref(12))).toBe(false);
     });
+  });
+
+  it('keeps sacrifice mana, paid mana, and non-tap cost detection working when costParts is absent', async () => {
+    expect(isSacrificeManaAbility(ability({
+      index: 0, cost: 'Sac<1/Creature>', costParts: undefined, hasSacrificeCost: undefined, isManaAbility: true,
+    }))).toBe(true);
+    expect(isPaidManaAbility(ability({
+      index: 1, cost: 'RW T', costParts: undefined, isManaAbility: true,
+    }))).toBe(true);
+    expect(isPaidManaAbility(ability({
+      index: 2, cost: 'X T', costParts: undefined, isManaAbility: true,
+    }))).toBe(false);
+
+    h.query.mockResolvedValue({
+      abilities: [
+        ability({ index: 0, cost: '4', costParts: undefined, text: 'Put a +1/+1 counter on it.' }),
+        ability({
+          index: 1,
+          cost: 'Sac<1/Creature>',
+          costParts: undefined,
+          hasSacrificeCost: undefined,
+          isManaAbility: true,
+          automated: false,
+        }),
+      ],
+      faceNames: [],
+    });
+    const deferred = setup()!.deferred!;
+    const options = (await deferred.load(ref(5))) as AbilityRadialOption[];
+    expect(options.map((o) => o.ability.index)).toEqual([0, 1]);
+    deferred.onCommit(ref(5), options[0]);
+    expect(h.activateAbility).toHaveBeenCalledWith(
+      { cardId: 5, abilityIndex: 0, payCost: true },
+      expect.any(Function),
+    );
+    deferred.onCommit(ref(5), options[1]);
+    expect(onTapForMana).toHaveBeenCalledWith(expect.objectContaining({ id: '5' }), 'A:1');
   });
 
   it('has nothing for a card with no abilities', async () => {

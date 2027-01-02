@@ -263,3 +263,74 @@ describe('useActivateEntries payCost', () => {
     }
   });
 });
+
+describe('pre-#4890 fallback when costParts is absent', () => {
+  beforeEach(() => {
+    activateAbility.mockClear();
+    openPrompt.mockClear();
+  });
+
+  const legacy = (cost: string, over: Partial<CardAbility> = {}): CardAbility => ({
+    index: 1,
+    text: 'Put a +1/+1 counter on this creature.',
+    cost,
+    costParts: undefined,
+    isManaAbility: false,
+    isCycling: false,
+    zone: 'table',
+    abilityKey: '',
+    automated: true,
+    reason: '',
+    ...over,
+  });
+
+  it('offers paid and unpaid entries for cost "4" without costParts', () => {
+    abilities = [legacy('4')];
+    const items = entries();
+    expect(items).toHaveLength(2);
+    items[0].onClick?.();
+    expect(activateAbility.mock.calls[0][0]).toEqual({ cardId: 5, abilityIndex: 1, payCost: true });
+    items[1].onClick?.();
+    expect(activateAbility.mock.calls[1][0]).toEqual({ cardId: 5, abilityIndex: 1 });
+  });
+
+  it('detects tap, X mana, loyalty-only, loyalty -X, and sacrifice costs without costParts', () => {
+    expect(abilityHasXMana({ cost: 'X T', costParts: undefined })).toBe(true);
+    expect(abilityHasXMana({ cost: '{X}', costParts: undefined })).toBe(true);
+    expect(abilityHasXMana({ cost: 'Sac<X/Creature>', costParts: undefined })).toBe(false);
+    expect(abilityHasXMana({ cost: 'SubCounter<X/LOYALTY>', costParts: undefined })).toBe(false);
+    expect(abilityAsksForX({ cost: 'X T', costParts: undefined })).toBe(true);
+    expect(abilityAsksForX({ cost: '{X}', costParts: undefined })).toBe(true);
+    expect(abilityAsksForX({ cost: 'SubCounter<X/LOYALTY>', costParts: undefined })).toBe(true);
+    expect(isLoyaltyOnlyCost({ cost: 'AddCounter<1/LOYALTY>', costParts: undefined })).toBe(true);
+    expect(isLoyaltyOnlyCost({ cost: 'SubCounter<X/LOYALTY>', costParts: undefined })).toBe(true);
+    expect(maxXForAbility({ cost: 'SubCounter<X/LOYALTY>', costParts: undefined }, [{ value: 5, counterType: 'loyalty' }]))
+      .toBe(5);
+    expect(maxXForAbility({ cost: 'X T', costParts: undefined }, [{ value: 5, counterType: 'loyalty' }]))
+      .toBeUndefined();
+
+    abilities = [legacy('T')];
+    expect(entries()).toHaveLength(1);
+    entries()[0].onClick?.();
+    expect(activateAbility.mock.calls[0][0]).toEqual({ cardId: 5, abilityIndex: 1 });
+
+    abilities = [legacy('X T')];
+    entries()[0].onClick?.();
+    openedPrompt().onSubmit('3');
+    expect(activateAbility.mock.calls[1][0]).toEqual({ cardId: 5, abilityIndex: 1, payCost: true, x: 3 });
+
+    abilities = [legacy('SubCounter<X/LOYALTY>')];
+    const walkerItems = entries([{ value: 4, counterType: 'loyalty' }]);
+    expect(walkerItems).toHaveLength(1);
+    walkerItems[0].onClick?.();
+    expect(openedPrompt().validate?.('5')).not.toBeNull();
+    openedPrompt().onSubmit('2');
+    expect(activateAbility.mock.calls[2][0]).toEqual({ cardId: 5, abilityIndex: 1, x: 2 });
+
+    abilities = [legacy('Sac<1/Creature>')];
+    const sacItems = entries();
+    expect(sacItems).toHaveLength(2);
+    sacItems[0].onClick?.();
+    expect(activateAbility.mock.calls[3][0]).toEqual({ cardId: 5, abilityIndex: 1, payCost: true });
+  });
+});

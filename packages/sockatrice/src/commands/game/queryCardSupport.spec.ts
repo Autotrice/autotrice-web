@@ -11,6 +11,7 @@ import {
   ServerInfo_CostPart_Kind,
 } from '../../generated';
 import { clearCardSupportCache, peekCardSupport, queryCardSupport, toCardSupport } from './queryCardSupport';
+import { costPartsFromRawCost, resolveCostParts } from './costInfo';
 
 type Options = { responseExt: unknown; onSuccess: (resp: unknown) => void; onError: (code: number) => void };
 
@@ -62,8 +63,19 @@ describe('queryCardSupport', () => {
     });
     expect(toCardSupport(r).abilities).toEqual([
       {
-        index: 1, text: 'Draw a card.', cost: '2 T', isManaAbility: false, isCycling: false,
-        zone: 'table', abilityKey: '', automated: true, reason: '',
+        index: 1,
+        text: 'Draw a card.',
+        cost: '2 T',
+        costParts: [
+          { kind: 'mana', amount: 2, amountIsX: false, manaShards: ['2'], selector: '', description: '', raw: '2', text: '' },
+          { kind: 'tap', amount: 0, amountIsX: false, manaShards: [], selector: '', description: '', raw: 'T', text: '' },
+        ],
+        isManaAbility: false,
+        isCycling: false,
+        zone: 'table',
+        abilityKey: '',
+        automated: true,
+        reason: '',
       },
       {
         index: 3, text: 'Add G.', cost: '', isManaAbility: true, isCycling: false,
@@ -316,5 +328,92 @@ describe('queryCardSupport', () => {
         text: 'Pay 1 life',
       },
     ]);
+  });
+
+  it('populates fallback costParts from raw cost when an older server omits costParts', () => {
+    const r = create(Response_CardSupportSchema, {
+      status: Response_CardSupport_SupportStatus.AUTOMATED,
+      abilities: [
+        { abilityIndex: 0, text: 'Add a counter.', cost: '4', automated: true },
+        { abilityIndex: 1, text: 'Ping.', cost: '{T}', automated: true },
+        { abilityIndex: 2, text: 'Draw X.', cost: 'X T', automated: true },
+        { abilityIndex: 3, text: 'Drain X.', cost: '{X}', automated: true },
+        { abilityIndex: 4, text: 'Ultimate.', cost: 'SubCounter<X/LOYALTY>', automated: true },
+        { abilityIndex: 5, text: 'Plus one.', cost: 'AddCounter<1/LOYALTY>', automated: true },
+        { abilityIndex: 6, text: 'Add {C}{C}.', cost: 'Sac<1/Creature>', isManaAbility: true },
+        { abilityIndex: 7, text: 'Filter.', cost: 'RW T', isManaAbility: true },
+        { abilityIndex: 8, text: 'Zero cost.', cost: '0', automated: true },
+        { abilityIndex: 9, text: 'Hidden flag.', cost: 'Mandatory', automated: true },
+        { abilityIndex: 10, text: 'Free.', cost: '', automated: true },
+      ],
+    });
+    const abilities = toCardSupport(r).abilities;
+    expect(abilities[0].costParts).toEqual([
+      { kind: 'mana', amount: 4, amountIsX: false, manaShards: ['4'], selector: '', description: '', raw: '4', text: '' },
+    ]);
+    expect(abilities[1].costParts).toEqual([
+      { kind: 'tap', amount: 0, amountIsX: false, manaShards: [], selector: '', description: '', raw: '{T}', text: '' },
+    ]);
+    expect(abilities[2].costParts).toEqual([
+      { kind: 'mana', amount: 0, amountIsX: true, manaShards: ['X'], selector: '', description: '', raw: 'X', text: '' },
+      { kind: 'tap', amount: 0, amountIsX: false, manaShards: [], selector: '', description: '', raw: 'T', text: '' },
+    ]);
+    expect(abilities[3].costParts).toEqual([
+      { kind: 'mana', amount: 0, amountIsX: true, manaShards: ['X'], selector: '', description: '', raw: '{X}', text: '' },
+    ]);
+    expect(abilities[4].costParts).toEqual([
+      {
+        kind: 'subCounter',
+        amount: 0,
+        amountIsX: true,
+        manaShards: [],
+        selector: 'LOYALTY',
+        description: '',
+        raw: 'SubCounter<X/LOYALTY>',
+        text: '',
+      },
+    ]);
+    expect(abilities[5].costParts).toEqual([
+      {
+        kind: 'addCounter',
+        amount: 1,
+        amountIsX: false,
+        manaShards: [],
+        selector: 'LOYALTY',
+        description: '',
+        raw: 'AddCounter<1/LOYALTY>',
+        text: '',
+      },
+    ]);
+    expect(abilities[6].costParts).toEqual([
+      {
+        kind: 'sacrifice',
+        amount: 1,
+        amountIsX: false,
+        manaShards: [],
+        selector: 'Creature',
+        description: '',
+        raw: 'Sac<1/Creature>',
+        text: '',
+      },
+    ]);
+    expect(abilities[7].costParts).toEqual([
+      { kind: 'mana', amount: 0, amountIsX: false, manaShards: ['RW'], selector: '', description: '', raw: 'RW', text: '' },
+      { kind: 'tap', amount: 0, amountIsX: false, manaShards: [], selector: '', description: '', raw: 'T', text: '' },
+    ]);
+    expect(abilities[8].costParts).toEqual([
+      { kind: 'mana', amount: 0, amountIsX: false, manaShards: ['0'], selector: '', description: '', raw: '0', text: '' },
+    ]);
+    expect(abilities[9].costParts).toEqual([
+      { kind: 'other', amount: 0, amountIsX: false, manaShards: [], selector: '', description: '', raw: 'Mandatory', text: '' },
+    ]);
+    expect(abilities[10].costParts).toBeUndefined();
+    expect(costPartsFromRawCost('   ')).toBeUndefined();
+    const serverParts = [{
+      kind: 'tap' as const, amount: 0, amountIsX: false, manaShards: [], selector: '', description: '', raw: 'T', text: '{T}',
+    }];
+    expect(resolveCostParts({ cost: '4', costParts: serverParts })).toBe(serverParts);
+    expect(resolveCostParts({ cost: '4' })).toHaveLength(1);
+    expect(resolveCostParts({ cost: '4', costParts: [] })).toHaveLength(1);
   });
 });

@@ -6,6 +6,8 @@ import { setTargetingMode } from '../../../hooks/boardInteractionMode';
 import type { ActivateAbilityCommands } from '../GameBoardCell/useActivateAbilityCommands';
 import type { BattlefieldCardViewModel } from './playerBoard.types';
 import {
+  abilityCostRequiresTap,
+  abilityHasNonTapCost,
   tapActivatedAbilities,
   useTapActivatedAbility,
 } from './useTapActivatedAbility';
@@ -73,6 +75,44 @@ describe('useTapActivatedAbility', () => {
       makeAbility({ index: 5, cost: 'SubCounter<1/TIME>', costParts: [TIME_PART], text: 'Time counter cost' }),
     ];
     expect(tapActivatedAbilities(abilities).map((a) => a.index)).toEqual([0, 1]);
+  });
+
+  it('falls back to raw cost when costParts is absent (pre-#4890 server)', async () => {
+    expect(abilityHasNonTapCost({ cost: '4', costParts: undefined })).toBe(true);
+    expect(abilityHasNonTapCost({ cost: '0', costParts: undefined })).toBe(true);
+    expect(abilityHasNonTapCost({ cost: 'T', costParts: undefined })).toBe(false);
+    expect(abilityHasNonTapCost({ cost: '{T}', costParts: undefined })).toBe(false);
+    expect(abilityHasNonTapCost({ cost: '', costParts: undefined })).toBe(false);
+    expect(abilityCostRequiresTap({ cost: 'T', costParts: undefined })).toBe(true);
+    expect(abilityCostRequiresTap({ cost: '{T}', costParts: undefined })).toBe(true);
+    expect(abilityCostRequiresTap({ cost: '4', costParts: undefined })).toBe(false);
+
+    const legacyAbilities = [
+      makeAbility({ index: 0, cost: '4 T', costParts: undefined, text: 'Paid tap' }),
+      makeAbility({ index: 1, cost: 'T', costParts: undefined, text: 'Free tap' }),
+      makeAbility({ index: 2, cost: '4', costParts: undefined, text: 'No tap' }),
+    ];
+    expect(tapActivatedAbilities(legacyAbilities).map((a) => a.index)).toEqual([0, 1]);
+
+    const queryCardSupport = vi.fn().mockResolvedValue(makeSupport([legacyAbilities[0]]));
+    const activateAbility = vi.fn();
+    const { result } = renderHook(() => useTapActivatedAbility({
+      isSelf: true,
+      enabled: true,
+      gameId: 7,
+      queryCardSupport,
+      activateAbilityCommands: { activateAbility },
+    }));
+
+    act(() => {
+      result.current.onTapCards([makeCard('42', 'Legacy Artifact')]);
+    });
+    await waitFor(() => expect(result.current.activeTapAbilityChoice).not.toBeNull());
+    act(() => result.current.chooseTapAbility(0));
+    expect(activateAbility).toHaveBeenCalledWith(
+      { cardId: 42, abilityIndex: 0, payCost: true },
+      expect.any(Function),
+    );
   });
 
   it('prompts on tap when a permanent has server-automated tap abilities and activates the chosen one', async () => {

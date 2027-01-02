@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import type { CardAbility, GameCommands } from '@autotrice/sockatrice';
+import { resolveCostParts, type CardAbility, type GameCommands } from '@autotrice/sockatrice';
 import { useMountedRef } from '@app/hooks';
 
 import { isTargetingStackLocked } from '../../../hooks/boardInteractionMode';
@@ -14,14 +14,16 @@ export interface TapAbilityChoiceRequest {
   abilities: readonly CardAbility[];
 }
 
-/** True when the server's structured cost parts include `{T}`. */
-export function abilityCostRequiresTap(ability: Pick<CardAbility, 'costParts'>): boolean {
-  return ability.costParts?.some((part) => part.kind === 'tap') ?? false;
+type AbilityCostInput = Pick<CardAbility, 'costParts'> & Partial<Pick<CardAbility, 'cost'>>;
+
+/** True when the server's structured cost parts (or fallback raw cost) include `{T}`. */
+export function abilityCostRequiresTap(ability: AbilityCostInput): boolean {
+  return resolveCostParts(ability).some((part) => part.kind === 'tap');
 }
 
-/** True when the server's structured cost parts include anything beyond tapping (`{T}`). */
-export function abilityHasNonTapCost(ability: Pick<CardAbility, 'costParts'>): boolean {
-  return ability.costParts?.some((part) => part.kind !== 'tap') ?? false;
+/** True when the server's structured cost parts (or fallback raw cost) include anything beyond tapping (`{T}`). */
+export function abilityHasNonTapCost(ability: AbilityCostInput): boolean {
+  return resolveCostParts(ability).some((part) => part.kind !== 'tap');
 }
 
 /** Automated non-mana, non-cycling activated abilities whose cost includes `{T}`. */

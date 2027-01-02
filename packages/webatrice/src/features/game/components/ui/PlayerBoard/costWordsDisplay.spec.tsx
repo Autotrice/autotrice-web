@@ -105,20 +105,51 @@ describe('costs in words where they are shown', () => {
     }), t, 'Yuriko')).toBe('Ninjutsu ({1}{U}, Pay 1 life)');
   });
 
-  it('shows server-worded sacrifice descriptions for mana abilities', () => {
+  it('humanizes raw sacrifice selectors and prefers sacrificeCostParts text when present', () => {
     const handlers = {
       onChoose: vi.fn(), onChooseForAll: vi.fn(), onUnpick: vi.fn(), onChooseX: vi.fn(), onChooseSacrifice: vi.fn(),
       onChooseSpend: vi.fn(), onDismiss: vi.fn(), onDismissAll: vi.fn(),
     };
-    const base = { cardId: '5', cardName: 'Altar', options: ['B' as const], amount: 1 };
+    const base = { cardId: '5', cardName: 'Master of Dark Rites', options: ['B' as const], amount: 1 };
     const pick = manaChoiceDecision(
-      { ...base, sacrifice: { candidates: [{ cardId: 1, name: 'Bear' }], cost: 'another creature' } }, 1, 1, handlers, t,
+      { ...base, sacrifice: { candidates: [{ cardId: 1, name: 'Bear' }], cost: 'Creature.Other' } }, 1, 1, handlers, t,
     );
-    expect(pick.step.caption).toBe('Altar · choose what to sacrifice (another creature)');
+    expect(pick.step.caption).toBe('Master of Dark Rites · choose what to sacrifice (another creature)');
+    const pickFromParts = manaChoiceDecision(
+      {
+        ...base,
+        sacrifice: {
+          candidates: [{ cardId: 1, name: 'Bear' }],
+          cost: 'Creature.Other',
+          costParts: [part({ kind: 'sacrifice', amount: 1, selector: 'Creature.Other', text: 'Sacrifice a non-Vampire creature' })],
+        },
+      },
+      1,
+      1,
+      handlers,
+      t,
+    );
+    expect(pickFromParts.step.caption).toBe('Master of Dark Rites · choose what to sacrifice (a non-Vampire creature)');
     const color = manaChoiceDecision(
-      { ...base, options: ['B', 'G'], optionDetails: [{ color: 'B', sacrificeCost: 'artifact or creature' }] }, 1, 1, handlers, t,
+      { ...base, options: ['B', 'G'], optionDetails: [{ color: 'B', sacrificeCost: 'Artifact;Creature' }] }, 1, 1, handlers, t,
     );
     expect(color.step.options[0].label).toContain('Sacrifice: artifact or creature');
+    const colorFromParts = manaChoiceDecision(
+      {
+        ...base,
+        options: ['B', 'G'],
+        optionDetails: [{
+          color: 'B',
+          sacrificeCost: 'Creature.Other',
+          sacrificeCostParts: [part({ kind: 'sacrifice', amount: 1, selector: 'Creature.Other', text: 'Sacrifice another creature' })],
+        }],
+      },
+      1,
+      1,
+      handlers,
+      t,
+    );
+    expect(colorFromParts.step.options[0].label).toContain('Sacrifice: another creature');
   });
 
   it('words the cost, coded issues, and alternative cost in the pay panel', () => {

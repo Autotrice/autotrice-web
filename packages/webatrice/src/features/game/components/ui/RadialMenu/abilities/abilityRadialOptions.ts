@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next';
 import { createElement } from 'react';
 
-import type { CardAbility } from '@autotrice/sockatrice';
+import { resolveCostParts, type CardAbility } from '@autotrice/sockatrice';
 
 import { ManaSymbols, SymbolText } from '@app/components';
 import { abilityEffectInWords, costTextInWords, formatAbilityCost } from '@app/utils';
@@ -20,7 +20,7 @@ export interface AbilityRadialOption extends RadialOption {
  * a tap for mana and declines these, so they are listed as ability chips instead of being left with nothing.
  */
 export function isSacrificeManaAbility(a: CardAbility): boolean {
-  return a.isManaAbility && (a.hasSacrificeCost === true || Boolean(a.costParts?.some((part) => part.kind === 'sacrifice')));
+  return a.isManaAbility && (a.hasSacrificeCost === true || resolveCostParts(a).some((part) => part.kind === 'sacrifice'));
 }
 
 /**
@@ -28,7 +28,7 @@ export function isSacrificeManaAbility(a: CardAbility): boolean {
  * a tap for mana has no X.
  */
 export function isPaidManaAbility(a: CardAbility): boolean {
-  const parts = a.costParts ?? [];
+  const parts = resolveCostParts(a);
   return a.isManaAbility
     && parts.some((part) => part.kind !== 'tap')
     && parts.every((part) => part.kind === 'tap' || (part.kind === 'mana' && !part.amountIsX));
