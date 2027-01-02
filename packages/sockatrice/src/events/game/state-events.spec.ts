@@ -268,6 +268,19 @@ describe('cardEffectsChanged event', () => {
     ]);
   });
 
+  it('forwards the mana summary over the wire, and leaves it absent when the server clears it', () => {
+    const sent = create(Event_CardEffectsChangedSchema, {
+      cards: [
+        { playerId: 1, cardId: 4, mana: { abilities: [{ abilityKey: 'a', produces: 'G' }] } },
+        { playerId: 1, cardId: 5 },
+      ],
+    });
+    cardEffectsChanged(fromBinary(Event_CardEffectsChangedSchema, toBinary(Event_CardEffectsChangedSchema, sent)), meta);
+    const [, cards] = vi.mocked(WebClient.instance.response.game.cardEffectsChanged!).mock.calls.at(-1)!;
+    expect(cards[0].mana?.abilities[0]).toMatchObject({ abilityKey: 'a', produces: 'G' });
+    expect(cards[1]).not.toHaveProperty('mana');
+  });
+
   it('is in the game event registry', () => {
     expect(GameEvents.map(([ext]) => ext)).toContain(Event_CardEffectsChanged_ext);
   });

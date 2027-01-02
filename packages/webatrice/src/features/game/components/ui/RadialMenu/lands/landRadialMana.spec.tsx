@@ -1,6 +1,9 @@
+import { create, type MessageInitShape } from '@bufbuild/protobuf';
 import { act, renderHook } from '@testing-library/react';
 import type { TFunction } from 'i18next';
 import { describe, expect, it, vi } from 'vitest';
+
+import { ServerInfo_CardMana_Refusal, ServerInfo_CardManaSchema } from '@autotrice/sockatrice/generated';
 
 import type { BattlefieldCardViewModel, ManaSymbol, PlayerCounterCommands } from '../../PlayerBoard/playerBoard.types';
 import { useLandTapMana, type ServerManaCommands } from '../../PlayerBoard/useLandTapMana';
@@ -672,5 +675,62 @@ describe('committing a radial pick', () => {
       expect(vi.mocked(pop.counterCommands.setCardCounters).mock.calls).toEqual(vi.mocked(dock.counterCommands.setCardCounters).mock.calls);
       expect(pop.counterCommands.setCardCounters).toHaveBeenCalledTimes(2);
     });
+  });
+});
+
+describe('rows from the server mana summary', () => {
+  type Abilities = NonNullable<MessageInitShape<typeof ServerInfo_CardManaSchema>['abilities']>;
+  const served = (abilities: Abilities, name = 'Forest') =>
+    makeCard('40', name, { serverMana: create(ServerInfo_CardManaSchema, { abilities }) });
+  const rowsOf = (card: BattlefieldCardViewModel, extra: { serverTaps?: boolean } = { serverTaps: true }) =>
+    landManaRadialOptions(card, {
+      canAct: true,
+      landManaContext: { cardMetaByName: metas, ownBattlefield: [card] } as LandManaContext,
+      t,
+      ...extra,
+    });
+
+  it('offers one row per ability and colour, naming the ability', () => {
+    const rows = rowsOf(served([{ abilityIndex: 0, produces: 'C' }, { abilityKey: 'grant', produces: 'WU', choose: true }]));
+    expect(rows?.map((row) => [row.pick.color, row.pick.ability])).toEqual([
+      ['C', { index: 0, key: '' }],
+      ['W', { index: -1, key: 'grant' }],
+      ['U', { index: -1, key: 'grant' }],
+    ]);
+  });
+
+  it('shows a refused ability disabled, with the reason', () => {
+    const rows = rowsOf(served([
+      { abilityIndex: 0, produces: 'G' },
+      { abilityIndex: 1, produces: 'R', refusal: ServerInfo_CardMana_Refusal.SUMMONING_SICK },
+    ]));
+    expect(rows?.[0].disabled).toBeUndefined();
+    expect(rows?.[1]).toMatchObject({ disabled: true, disabledReason: 'LandRadialMana.refusedSummoningSick' });
+  });
+
+  it('asks one colour per mana of a split', () => {
+    const rows = rowsOf(served([{ abilityIndex: 0, produces: 'WU', choose: true, combination: true, amount: 2 }]));
+    const second = rows?.[0].next?.().options as LandManaRadialOption[];
+    expect(second[1].pick).toMatchObject({ picks: ['W', 'U'], ability: { index: 0, key: '' } });
+  });
+
+  it('leaves colours that must differ, or a sacrifice to pick, to the server', () => {
+    expect(rowsOf(served([{ produces: 'B', choose: true, amount: 2, differentColors: true }, { produces: 'C' }]))).toBeNull();
+    expect(rowsOf(served([{ produces: 'C', sacrificeCost: 'a creature' }, { produces: 'W' }]))).toBeNull();
+  });
+
+  it('keeps the client rows where the server does not run the tap', () => {
+    const card = served([{ produces: 'C' }], 'Hallowed Fountain');
+    expect(rowsOf(card, {})?.map((row) => row.pick.color)).toEqual(['W', 'U']);
+    expect(rowsOf(card)).toBeNull();
+  });
+
+  it('omits {Q}-only abilities from tap options on an untapped permanent', () => {
+    const rows = rowsOf(served([
+      { abilityIndex: 0, produces: 'G', taps: true },
+      { abilityIndex: 1, produces: 'U', untaps: true },
+      { abilityIndex: 2, produces: 'R', taps: true, untaps: true },
+    ]));
+    expect(rows?.map((row) => row.pick.color)).toEqual(['G', 'R']);
   });
 });

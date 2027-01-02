@@ -7,6 +7,7 @@
     "chooseXValue": "Add {value} mana",
     "dealsDamage": "Deals {amount} damage",
     "payLife": "Pay {amount} life",
+    "payMana": "Pay {cost}",
     "payEnergy": "Pay {amount} energy",
     "triggersDamage": "Triggers {amount} damage",
     "sacrificesSelf": "Sacrifices permanent",

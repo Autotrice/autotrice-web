@@ -409,6 +409,9 @@ describe('queryCardSupport', () => {
     ]);
     expect(abilities[10].costParts).toBeUndefined();
     expect(costPartsFromRawCost('   ')).toBeUndefined();
+    expect(costPartsFromRawCost('3RG')).toEqual([
+      { kind: 'mana', amount: 0, amountIsX: false, manaShards: ['3RG'], selector: '', description: '', raw: '3RG', text: '' },
+    ]);
     const serverParts = [{
       kind: 'tap' as const, amount: 0, amountIsX: false, manaShards: [], selector: '', description: '', raw: 'T', text: '{T}',
     }];

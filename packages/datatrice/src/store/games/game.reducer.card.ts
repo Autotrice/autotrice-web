@@ -174,6 +174,7 @@ export const cardReducers = {
     });
     if (faceDown) {
       delete zone.byId[cardId].eotSummary;
+      delete zone.byId[cardId].mana;
     }
     appendGameLog(state, gameId, playerId, message, timeReceived);
   }),

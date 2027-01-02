@@ -1,4 +1,6 @@
+import { create, type MessageInitShape } from '@bufbuild/protobuf';
 import { act, renderHook } from '@testing-library/react';
+import { ServerInfo_CardManaSchema } from '@autotrice/sockatrice/generated';
 import { describe, expect, it, vi } from 'vitest';
 import { getSettings, settingsStore } from '../../../../../hooks/useSettings';
 import type { BattlefieldCardViewModel, ManaSymbol, PlayerCounterCommands } from './playerBoard.types';
@@ -626,6 +628,76 @@ describe('useLandTapMana', () => {
         expect(counterCommands.increment).toHaveBeenCalledTimes(2);
         expect(counterCommands.increment).toHaveBeenCalledWith(MANA_COUNTERS.G!.id, 1);
         expect(counterCommands.increment).toHaveBeenCalledWith(MANA_COUNTERS.U!.id, 1);
+      });
+    });
+
+    describe('with the server mana summary', () => {
+      const summary = (...abilities: NonNullable<MessageInitShape<typeof ServerInfo_CardManaSchema>['abilities']>) =>
+        create(ServerInfo_CardManaSchema, { abilities });
+
+      it('asks the server for a card the client reads as making nothing', () => {
+        const { result, serverMana } = setupServer();
+        act(() => {
+          result.current.onTapCards([makeCard('1', 'Grizzly Bears', { serverMana: summary({ produces: 'G' }) })]);
+        });
+        expect((serverMana as ReturnType<typeof makeServer>).tapForMana).toHaveBeenCalledWith(1, -1, undefined, expect.any(Function));
+      });
+
+      it('taps by hand a card the server lists no ability for, whatever its name says', () => {
+        const { result, serverMana, counterCommands } = setupServer();
+        act(() => {
+          result.current.onTapCards([makeCard('1', 'Forest', { serverMana: summary() })]);
+        });
+        expect((serverMana as ReturnType<typeof makeServer>).tapForMana).not.toHaveBeenCalled();
+        expect(counterCommands.increment).not.toHaveBeenCalled();
+      });
+
+      it('does not route a {Q}-only summary to the server on tap', () => {
+        const { result, serverMana, counterCommands } = setupServer();
+        act(() => {
+          result.current.onTapCards([makeCard('1', 'Forest', { serverMana: summary({ produces: 'G', untaps: true }) })]);
+        });
+        expect((serverMana as ReturnType<typeof makeServer>).tapForMana).not.toHaveBeenCalled();
+        expect(counterCommands.increment).not.toHaveBeenCalled();
+      });
+
+      it('taps free sources before a source whose abilities all cost mana', () => {
+        const { result, serverMana } = setupServer();
+        act(() => {
+          result.current.onTapCards([
+            makeCard('1', 'Signet', { serverMana: summary({ produces: 'WU', manaCost: '{1}' }) }),
+            makeCard('2', 'Forest', { serverMana: summary({ produces: 'G' }) }),
+          ]);
+        });
+        const server = serverMana as ReturnType<typeof makeServer>;
+        expect(server.tapForMana.mock.calls.map((call) => call[0])).toEqual([2, 1]);
+      });
+
+      it.each([
+        // The tap asks for fewer picks than the summary's amount (Mana Reflection doubles each one).
+        ['each pick is multiplied', { produces: 'WUG', choose: true, amount: 4, differentColors: true }, ['W', 'U', 'G']],
+        // A replacement leaves one letter in the summary; the tap still asks for different colors.
+        ['the color is replaced', { produces: 'B', choose: true, amount: 2, differentColors: true }, ['W', 'U']],
+      ])('picks different colors one mana at a time when %s', (_name, ability, options) => {
+        const server = makeServer();
+        const { result } = setupServer(server);
+        act(() => {
+          result.current.onTapCards([makeCard('1', 'Odd Rock', { serverMana: summary({ abilityIndex: 0, ...ability }) })]);
+        });
+        answer(server, 0, { status: 'needsChoice', abilityIndex: 0, options, amount: 2 });
+        expect(result.current.activeManaChoice).toMatchObject({ amount: 2, combination: true, distinct: true });
+      });
+
+      it('asks for one color of several mana when the ability allows no split', () => {
+        const server = makeServer();
+        const { result } = setupServer(server);
+        act(() => {
+          result.current.onTapCards([makeCard('1', 'Odd Rock', {
+            serverMana: summary({ abilityIndex: 0, produces: 'WU', choose: true, amount: 2 }),
+          })]);
+        });
+        answer(server, 0, { status: 'needsChoice', abilityIndex: 0, options: ['W', 'U'], amount: 2 });
+        expect(result.current.activeManaChoice).not.toHaveProperty('combination');
       });
     });
 

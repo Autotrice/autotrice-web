@@ -7,6 +7,7 @@ import type {
   EffectStaticInfo,
   ServerInfo_Arrow,
   ServerInfo_Card,
+  ServerInfo_CardMana,
   ServerInfo_ChatMessage,
   Event_MatchScore,
   Event_PrereleasePairings,
@@ -207,6 +208,8 @@ export interface CardEffectsUpdate {
   goadedByPlayerIds?: readonly number[];
   /** The permanent must attack if able (MustAttack static, MustAttackPlayer$ buff or goad); absent/false = no. */
   mustAttack?: boolean;
+  /** What the server says this card can tap for; absent = no mana abilities, or not an automated game. */
+  mana?: ServerInfo_CardMana;
 }
 
 export interface StackOrderRef {

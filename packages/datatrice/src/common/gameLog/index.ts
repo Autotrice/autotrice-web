@@ -7,7 +7,6 @@ export { phaseLabel } from './phaseLabels';
 export {
   abilityEffectInWords,
   abilityTextInWords,
-  costManaTokens,
   costPartsInWords,
   costPartsManaTokens,
   costSelectorInWords,

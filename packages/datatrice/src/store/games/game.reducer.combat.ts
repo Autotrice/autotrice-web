@@ -57,7 +57,7 @@ export const combatReducers = {
     if (!players) {
       return;
     }
-    for (const { playerId, cardId, eotBuffs, eotSummary, grantedKeywords, goadedBy, goadedByPlayerIds, mustAttack } of cards) {
+    for (const { playerId, cardId, eotBuffs, eotSummary, grantedKeywords, goadedBy, goadedByPlayerIds, mustAttack, mana } of cards) {
       const table = players[playerId]?.zones[ZoneName.TABLE];
       const card = table?.byId[cardId];
       if (!table || !card) {
@@ -75,6 +75,11 @@ export const combatReducers = {
         next.eotSummary = eotSummary;
       } else {
         delete next.eotSummary;
+      }
+      if (mana && !card.faceDown) {
+        next.mana = mana;
+      } else {
+        delete next.mana;
       }
       table.byId[cardId] = next;
     }

@@ -8,7 +8,7 @@
 
 import type { FoilFinish } from '@app/types';
 import type { ZoneNameValue } from '@autotrice/sockatrice';
-import type { Command_MoveCard_Intent, MoveCardParams } from '@autotrice/sockatrice/generated';
+import type { Command_MoveCard_Intent, MoveCardParams, ServerInfo_CardMana } from '@autotrice/sockatrice/generated';
 import type { ColorRGBA } from '@app/types';
 
 import type { BattlefieldSlot } from '../../battlefield/Battlefield/battlefieldLayout';
@@ -57,6 +57,8 @@ export interface BattlefieldCardViewModel extends PlayerCardViewModel {
   counters?: readonly { id: number; value: number; counterType?: string }[];
   /** Server `eot_buffs`: until-end-of-turn buffs such as "+2/+2, Trample"; undefined when none. */
   eotBuffs?: string;
+  /** The server's mana summary of the permanent; absent in manual games and for cards without mana abilities. */
+  serverMana?: ServerInfo_CardMana;
   /** Server `granted_keywords`: keywords the server grants the permanent, never its
    *  printed ones; undefined when none. */
   grantedKeywords?: readonly string[];

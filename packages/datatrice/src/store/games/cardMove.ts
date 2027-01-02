@@ -67,7 +67,14 @@ export function buildMovedCard(move: MoveIdentity, data: Event_MoveCard): Server
     });
 
   const leavesBattlefield = data.startZone === ZoneName.TABLE && move.targetZone !== ZoneName.TABLE;
-  return leavesBattlefield ? resetCardState(card, move.targetZone === ZoneName.STACK) : card;
+  if (leavesBattlefield) {
+    return resetCardState(card, move.targetZone === ZoneName.STACK);
+  }
+  // The server clears the mana summary under the card's old player and id, which can arrive after the move.
+  if (faceDown || data.startPlayerId !== data.targetPlayerId) {
+    delete card.mana;
+  }
+  return card;
 }
 
 const POSITIONAL_REORDER_ZONES: readonly string[] = [ZoneName.HAND, ZoneName.STACK, ZoneName.GRAVE, ZoneName.EXILE];

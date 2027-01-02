@@ -8,7 +8,6 @@ import type { Translate } from './translate';
  * sentence and `cost_parts` entry. The small fallback helpers below exist strictly for:
  * - Pre-C2 servers or unqueried/offline cards that omit `cost_parts`.
  * - Sentences that still carry raw `<...>` tokens from a pre-C2 server.
- * - `costManaTokens`: retained only for `ManaCastGateContext.tsx` (owned outside this change).
  */
 
 const PART = /^([A-Za-z]+)<([\s\S]*?)>?$/;
@@ -213,17 +212,6 @@ export function formatAbilityCost(
     return costTextInWords(cost, t, cardName);
   }
   return fallbackCostParts(tokens, t, cardName).join(', ');
-}
-
-/**
- * @deprecated Retained only for `ManaCastGateContext.tsx` (out of scope for W3) and pre-C2 fallback in
- * `CastManaDialog.tsx`. Prefer `costPartsManaTokens(plan.costParts)` wherever `costParts` is available.
- */
-export function costManaTokens(cost: string): string {
-  return costTokens(cost)
-    .filter((token) => !token.includes('<'))
-    .map((token) => choiceSymbol(token) ?? token)
-    .join(' ');
 }
 
 /**

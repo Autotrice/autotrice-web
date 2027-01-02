@@ -4,7 +4,6 @@ import type { CostPart } from '@autotrice/sockatrice';
 import {
   abilityEffectInWords,
   abilityTextInWords,
-  costManaTokens,
   costPartsInWords,
   costPartsManaTokens,
   costSelectorInWords,
@@ -68,6 +67,5 @@ describe('the built-in game log wording, through the package exports', () => {
   it('retains minimal pre-C2 fallback helpers', () => {
     expect(costTextInWords('Pay 3 life', t)).toBe('Pay 3 life');
     expect(costSelectorInWords('CARDNAME', t, 'Beacon')).toBe('Beacon');
-    expect(costManaTokens('3 B BP')).toBe('3 B {B/P}');
   });
 });

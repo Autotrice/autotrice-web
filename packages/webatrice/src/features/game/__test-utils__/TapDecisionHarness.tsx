@@ -169,8 +169,10 @@ function TapDecisionInner({
     [automated, manaCommands, cardCommands],
   );
 
-  const { onTapCards: onLandTapCards, tapForPick, tapForChoice, tapServerMana, paidManaApart, listsPaidMana, lastServerMana, undoServerMana,
-    pendingManaChoiceCount } =
+  const {
+    onTapCards: onLandTapCards, tapForPick, tapForChoice, tapServerMana, paidManaApart, serverTaps, listsPaidMana,
+    lastServerMana, undoServerMana, pendingManaChoiceCount,
+  } =
     useLandTapMana({
       isSelf: true,
       manaCounters: HARNESS_MANA_COUNTERS,
@@ -205,6 +207,7 @@ function TapDecisionInner({
     manaChoicePending: pendingManaChoiceCount > 0,
     landManaContext,
     paidManaApart,
+    serverTaps,
     tapForPick,
     tapForChoice,
     tapByHand: tapLandsByHand,

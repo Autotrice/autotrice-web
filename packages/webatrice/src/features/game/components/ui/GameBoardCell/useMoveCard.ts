@@ -226,12 +226,17 @@ export function useMoveCard(
           annotation: targetZone === ZoneName.STACK ? sourceCard.annotation : '',
           counterList: [],
           eotBuffs: '',
+          mana: undefined,
           grantedKeywords: [],
           goadedBy: [],
           mustAttack: false,
           ...free,
         }
-        : { ...sourceCard, activeFace, x, y, ...(moved.faceDown ? { faceDown: true } : {}), ...free };
+        : {
+          ...sourceCard, activeFace, x, y, ...(moved.faceDown ? { faceDown: true } : {}), ...free,
+          // The server clears the mana summary under the old player and id, which can arrive after the move.
+          ...(moved.faceDown || startPlayerId !== targetPlayerId ? { mana: undefined } : {}),
+        };
       const opKey = games.moveOpKey(gameId, startPlayerId, cardId);
 
       if (sameZone && isPositionalReorderZone) {

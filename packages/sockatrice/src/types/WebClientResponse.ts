@@ -62,6 +62,7 @@ import type {
   ServerInfo_DeckStorage_TreeItem,
   ServerInfo_ReplayMatch,
   ServerInfo_Card,
+  ServerInfo_CardMana,
   ServerInfo_DeckShareSummary,
   ServerInfo_ModeratorLogin,
   ServerInfo_Report,
@@ -271,6 +272,8 @@ export interface CardEffectsUpdate {
   goadedByPlayerIds?: readonly number[];
   /** It must attack if able (a MustAttack static, a MustAttackPlayer$ buff or a goad). */
   mustAttack?: boolean;
+  /** What the server says this card can tap for; absent = no mana abilities, or not an automated game. */
+  mana?: ServerInfo_CardMana;
 }
 
 export interface IGameResponse {
