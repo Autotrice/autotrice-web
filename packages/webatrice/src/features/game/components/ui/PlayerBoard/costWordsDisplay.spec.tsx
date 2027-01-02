@@ -150,6 +150,52 @@ describe('costs in words where they are shown', () => {
       t,
     );
     expect(colorFromParts.step.options[0].label).toContain('Sacrifice: another creature');
+    const nounPhrasePick = manaChoiceDecision(
+      {
+        ...base,
+        sacrifice: {
+          candidates: [{ cardId: 1, name: 'Bear' }],
+          cost: '',
+          costParts: [part({ kind: 'sacrifice', amount: 1, selector: 'Creature.Other', text: 'a non-Vampire creature' })],
+        },
+      },
+      1,
+      1,
+      handlers,
+      t,
+    );
+    expect(nounPhrasePick.step.caption).toBe('Master of Dark Rites · choose what to sacrifice (a non-Vampire creature)');
+    const emptyPartsPick = manaChoiceDecision(
+      {
+        ...base,
+        sacrifice: {
+          candidates: [{ cardId: 1, name: 'Bear' }],
+          cost: '',
+          costParts: [part({ kind: 'sacrifice', amount: 1, selector: 'Creature.Other', text: '' })],
+        },
+      },
+      1,
+      1,
+      handlers,
+      t,
+    );
+    expect(emptyPartsPick.step.caption).toBe('Master of Dark Rites · choose what to sacrifice (permanent)');
+    const emptyPartsColor = manaChoiceDecision(
+      {
+        ...base,
+        options: ['B'],
+        optionDetails: [{
+          color: 'B',
+          sacrificeCost: '',
+          sacrificeCostParts: [part({ kind: 'sacrifice', amount: 1, selector: 'Creature.Other', text: '' })],
+        }],
+      },
+      1,
+      1,
+      handlers,
+      t,
+    );
+    expect(emptyPartsColor.step.options[0].label).toBe('Black');
   });
 
   it('words the cost, coded issues, and alternative cost in the pay panel', () => {

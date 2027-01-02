@@ -1,5 +1,12 @@
+import { create } from '@bufbuild/protobuf';
 import { fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import {
+  EffectStaticInfoSchema,
+  EffectStaticInfo_DutyWhen,
+  EffectStaticInfo_Kind,
+  type EffectStaticInfo,
+} from '@autotrice/sockatrice/generated';
 
 import { createMockWebClient, renderWithProviders } from '../../../../__test-utils__';
 import { buildSeatGameState, type SeatGameSpec } from '../../__test-utils__/seatFixtures';
@@ -15,9 +22,10 @@ const SPEC: SeatGameSpec = {
   ],
 };
 
-function renderEffects(effects?: string[], previewStore?: CardPreviewStore) {
+function renderEffects(effects?: string[], previewStore?: CardPreviewStore, effectStaticDetails?: EffectStaticInfo[]) {
   const preloadedState = buildSeatGameState(SPEC);
   preloadedState.games.games[1].effects = effects;
+  preloadedState.games.games[1].effectStaticDetails = effectStaticDetails;
   return renderWithProviders(
     <GameIdProvider value={1}>
       <EffectsStatus />
@@ -184,5 +192,66 @@ describe('EffectsStatus', () => {
     expect(pump.querySelector('[data-effect-duration]')).toHaveTextContent('End of turn');
     const anthem = source('Emblem — Elspeth').closest<HTMLElement>('[role="menuitem"]')!;
     expect(anthem.querySelector('[data-effect-duration]')).toBeNull();
+  });
+
+  it('uses typed effect_static_details for colon names, lookupName, authoritative emblem state, and duty timing', async () => {
+    const preview = createCardPreviewStore();
+    renderEffects(
+      [
+        'Circle of Protection: Red: Prevent the next 1 damage.',
+        'Combat fog: Prevent all combat damage.',
+        'Emblem Maker: Creatures get +1/+1.',
+        'Elspeth: Creatures you control get +2/+2.',
+        'Sneak Attack: Sacrifice Bear.',
+      ],
+      preview,
+      [
+        create(EffectStaticInfoSchema, {
+          kind: EffectStaticInfo_Kind.STATIC,
+          sourceCardName: 'Circle of Protection: Red',
+        }),
+        create(EffectStaticInfoSchema, {
+          kind: EffectStaticInfo_Kind.COMBAT_FOG,
+          sourceCardName: 'Fog',
+        }),
+        create(EffectStaticInfoSchema, {
+          kind: EffectStaticInfo_Kind.STATIC,
+          sourceCardName: 'Emblem Maker',
+        }),
+        create(EffectStaticInfoSchema, {
+          kind: EffectStaticInfo_Kind.EMBLEM,
+          sourceCardName: 'Elspeth',
+        }),
+        create(EffectStaticInfoSchema, {
+          kind: EffectStaticInfo_Kind.END_STEP_DUTY,
+          sourceCardName: 'Sneak Attack',
+          dutyWhen: EffectStaticInfo_DutyWhen.WHEN_NEXT_END_STEP,
+        }),
+      ],
+    );
+    await openEffects();
+    expect([...document.querySelectorAll('[data-effect-source]')].map((element) => element.textContent))
+      .toEqual(['Elspeth', 'Circle of Protection: Red', 'Combat fog', 'Emblem Maker', 'Sneak Attack']);
+
+    fireEvent.mouseEnter(source('Elspeth'));
+    expect(preview.getPreviewCard()).toBeNull();
+
+    fireEvent.mouseEnter(source('Circle of Protection: Red'));
+    expect(preview.getPreviewCard()).toEqual({ name: 'Circle of Protection: Red' });
+
+    fireEvent.mouseEnter(source('Combat fog'));
+    expect(preview.getPreviewCard()).toEqual({ name: 'Fog' });
+    expect(source('Combat fog')).toHaveAttribute('title', 'Look up Fog');
+
+    fireEvent.mouseEnter(source('Emblem Maker'));
+    expect(preview.getPreviewCard()).toEqual({ name: 'Emblem Maker' });
+
+    const dutyRow = source('Sneak Attack').closest<HTMLElement>('[role="menuitem"]')!;
+    expect(dutyRow.querySelector('[data-effect-duration]')).toHaveTextContent('End of turn');
+    expect(dutyRow.querySelector('[data-effect-kind="endStepDuty"]')).toBeInTheDocument();
+
+    const staticRow = source('Circle of Protection: Red').closest<HTMLElement>('[role="menuitem"]')!;
+    expect(staticRow.querySelector('[data-effect-duration]')).toBeNull();
+    expect(staticRow.querySelector('[data-effect-kind="static"]')).toBeInTheDocument();
   });
 });

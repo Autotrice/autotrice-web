@@ -55,9 +55,10 @@ function effectsOf(
       effects.push(t('ManaChoice.sacrificesSelf'));
     }
     if (detail.sacrificeCost || detail.sacrificeCostParts?.length) {
-      effects.push(t('ManaChoice.sacrificesOther', {
-        what: costSelectorInWords(detail.sacrificeCost ?? '', t, cardName, detail.sacrificeCostParts),
-      }));
+      const what = costSelectorInWords(detail.sacrificeCost ?? '', t, cardName, detail.sacrificeCostParts);
+      if (what) {
+        effects.push(t('ManaChoice.sacrificesOther', { what }));
+      }
     }
     return effects;
   }
@@ -139,9 +140,9 @@ export function manaChoiceStep(choice: ManaChoiceRequest, remaining: number, t: 
       });
     }
   } else if (choice.sacrifice) {
-    const what = choice.sacrifice.cost || choice.sacrifice.costParts?.length
+    const what = (choice.sacrifice.cost || choice.sacrifice.costParts?.length
       ? costSelectorInWords(choice.sacrifice.cost ?? '', t, card, choice.sacrifice.costParts)
-      : t('ManaChoice.permanent');
+      : '') || t('ManaChoice.permanent');
     caption = t('ManaChoice.chooseSacrifice', { card, what });
     for (const candidate of choice.sacrifice.candidates) {
       options.push({ id: `${SACRIFICE}${candidate.cardId}`, chip: true, label: candidate.name, icon: null });

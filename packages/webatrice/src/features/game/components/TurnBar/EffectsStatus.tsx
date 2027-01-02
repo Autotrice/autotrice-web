@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { ChevronDown, Sparkles } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
+import type { EffectStaticInfo } from '@autotrice/sockatrice/generated';
 import { games } from '@autotrice/data';
 import { useAppSelector } from '@app/store';
 import { Menu, type MenuAnchor } from '@app/components';
@@ -13,6 +14,7 @@ import { GAME_FOCUS_RING } from '../ui/focusRing';
 import { groupEffectLines, parseEffectLines, type EffectGroup } from './effectLines';
 
 const NONE: readonly string[] = [];
+const NO_DETAILS: readonly EffectStaticInfo[] = [];
 
 const chipClass = cx(
   'flex h-7 shrink-0 items-center gap-1 rounded-ui-sm border border-border-subtle bg-bg-elevated px-1.5 coarse:h-10',
@@ -45,7 +47,8 @@ function EffectGroupItem({ group }: { group: EffectGroup }) {
   const { setHoveredCard, showCardInfo } = useCardPreviewActions();
   // Whether this row put the preview up, so leaving it never clears another card's preview.
   const previewing = useRef(false);
-  const card = { name: group.source };
+  const lookupName = group.lookupName ?? group.source;
+  const card = { name: lookupName };
   // The first description keeps the ": " separator; later ones are continuation lines.
   const firstDescription = group.lines.findIndex((line) => line.description);
 
@@ -89,7 +92,7 @@ function EffectGroupItem({ group }: { group: EffectGroup }) {
           data-effect-source
           role={group.emblem ? undefined : 'button'}
           tabIndex={group.emblem ? undefined : 0}
-          title={group.emblem ? undefined : t('EffectsStatus.lookup', { source: group.source })}
+          title={group.emblem ? undefined : t('EffectsStatus.lookup', { source: lookupName })}
           className={group.emblem ? sourceClass : cx(sourceClass, 'underline-offset-2 hover:underline', GAME_FOCUS_RING)}
           onMouseEnter={startPreview}
           onMouseLeave={stopPreview}
@@ -108,7 +111,7 @@ function EffectGroupItem({ group }: { group: EffectGroup }) {
         </span>
         {group.lines.map((line, index) =>
           line.description ? (
-            <span key={index} className="block text-text-muted">
+            <span key={index} className="block text-text-muted" data-effect-kind={line.kind}>
               {index === firstDescription ? `: ${line.description}` : line.description}
               {line.duration && (
                 <span data-effect-duration className={durationPillClass}>
@@ -127,14 +130,19 @@ function EffectGroupItem({ group }: { group: EffectGroup }) {
  * The lasting effects in force, from the server (cockatrice-commander#1225): emblems, until-end-of-turn and delayed
  * effects, grouped by the source that caused them. A chip in the turn bar with the count; clicking it lists the
  * groups, each split into the source and every effect it causes, with a pill naming the duration when the server
- * text does. A non-emblem source previews its card on hover/focus and opens it on click. Renders nothing while none
- * are in force.
+ * detail or text does. Prefers index-aligned `effect_static_details` from `Event_GameStateChanged` for emblem status,
+ * source names containing ": ", card lookup names, `cardText` fallback, and end-step duty timing; falls back to line
+ * parsing after string-only `Event_EffectsChanged` updates. A non-emblem source previews its card on hover/focus and
+ * opens it on click. Renders nothing while none are in force.
  */
 export default function EffectsStatus() {
   const { t } = useTranslation();
   const gameId = useGameId();
   const effects = useAppSelector((state) => (gameId != null ? games.Selectors.getEffects(state, gameId) : NONE));
-  const groups = useMemo(() => groupEffectLines(parseEffectLines(effects)), [effects]);
+  const effectDetails = useAppSelector(
+    (state) => (gameId != null ? games.Selectors.getEffectStaticDetails(state, gameId) : NO_DETAILS),
+  );
+  const groups = useMemo(() => groupEffectLines(parseEffectLines(effects, effectDetails)), [effects, effectDetails]);
   const [anchor, setAnchor] = useState<MenuAnchor | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
@@ -161,7 +169,7 @@ export default function EffectsStatus() {
       {anchor && (
         <Menu anchor={anchor} label={label} onClose={() => setAnchor(null)} triggerRef={triggerRef} className="max-w-md">
           {groups.map((group) => (
-            <EffectGroupItem key={group.source} group={group} />
+            <EffectGroupItem key={group.key} group={group} />
           ))}
         </Menu>
       )}
