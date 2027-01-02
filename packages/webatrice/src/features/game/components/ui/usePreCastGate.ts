@@ -30,10 +30,13 @@ import {
 import {
   EMPTY_MANA_POOL,
   extractCastableCosts,
-  planManaPayment,
   type CastableFaceCost,
   type ManaPool,
 } from './PlayerBoard/manaPayment';
+// Pre-cast synchronous fallback before CastManaDialog opens (and for stock servers lacking Command_PayCost).
+// Once CastManaDialog opens, ManaCastGateProvider queries Command_PayCost(preview: true, zone); automated
+// stack casts commit payment through Command_PayCost.
+import { planManaPayment } from './PlayerBoard/legacyManaPaymentFallback';
 import { planHasX } from './PlayerBoard/usePayCost';
 import { seatCardMetaFromLookup, type SeatCardMeta } from './PlayerBoard/useSeatCardMetadata';
 import { autoTapStepsToSources } from './PlayerBoard/useServerPayCostSession';

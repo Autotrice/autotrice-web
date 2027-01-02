@@ -1,5 +1,6 @@
 {
   "SeatCard/manaIndicators.ts": [],
+  "SeatCard/legacyManaFallback.ts": [],
   "SeatCard/landStatics.ts": [],
   "SeatCard/landSearchRules.ts": [],
   "PlayerBoard/useLandSearch.ts": []

@@ -24,9 +24,9 @@ import { faceBasePT, shownFaceName } from '../../context-menus/CardContextMenu/c
 import Card from '../../ui/SeatCard/SeatCard';
 import {
   landManaIndicatorsEqual,
-  resolveBattlefieldManaMap,
   type LandManaIndicator,
 } from '../../ui/SeatCard/manaIndicators';
+import { resolveBattlefieldManaMap } from '../../ui/SeatCard/legacyManaFallback';
 import { resolveSagaBadge, sagaBadgesEqual, type SagaBadgeState } from '../../ui/SeatCard/sagaRules';
 import { SEAT_DROP_PRIORITY, seatDragOwner } from '../../../hooks/seatDropPlan';
 import { dragCastsToStack } from '../../ui/SharedStack/castToStack';

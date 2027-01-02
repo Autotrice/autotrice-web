@@ -4,6 +4,7 @@ import { usePreference } from '@app/hooks';
 import { isOwnBoardCard } from '../../../utils/boardCardKey';
 import { cardMetaFor } from '../../battlefield/Battlefield/tokenScriptMeta';
 import { shownFaceName } from '../../context-menus/CardContextMenu/castFaces';
+import type { LandManaContext, ManaColorCode } from '../SeatCard/manaIndicators';
 import {
   costlyManaPositions,
   freeManaAbilityFor,
@@ -21,10 +22,8 @@ import {
   hasUnmodelledTapMana,
   resolveManaRestrictionNote,
   resolveTapManaEntries,
-  type LandManaContext,
   type LandTapSideEffect,
-  type ManaColorCode,
-} from '../SeatCard/manaIndicators';
+} from '../SeatCard/legacyManaFallback';
 import { serverTapOption, serverTapsOnlyForMana } from '../SeatCard/serverMana';
 import type {
   BattlefieldCardViewModel,
@@ -634,22 +633,29 @@ export function useLandTapMana({
       /** Name no ability, even when the client could: the server said the one named is not there. */
       ask = false,
     ) => {
+      const hasServerSummary = !!card.serverMana && !card.serverMana.unmodelled;
       // What the client would add by itself is not what an ability that costs mana makes: that cost is still unpaid.
       const namesPaidMana = () => !!abilityKey?.startsWith('A:')
-        && hasPaidTapManaAbility(card, cardMetaFor(card, landManaContextRef.current.cardMetaByName));
-      const unpaidMana = () => (paidManaApartRef.current && abilityIndex < 0 && !abilityKey
+        && (hasServerSummary
+          ? serverTapOption(card.serverMana!, abilityIndex, abilityKey)?.manaCost !== ''
+          : hasPaidTapManaAbility(card, cardMetaFor(card, landManaContextRef.current.cardMetaByName)));
+      const unpaidMana = () => (!hasServerSummary && paidManaApartRef.current && abilityIndex < 0 && !abilityKey
         ? unpaidManaOf(card, landManaContextRef.current)
         : null);
-      // The server lists what a card can make, granted abilities too, so the tap asks it. But when the paid ability is the
-      // only one it can run, or the first of two that make the same mana, it runs that one without asking. Where that can
-      // happen, the tap names the free ability instead, unless a granted one may be there: only the server knows those.
-      // A colour picked up front from an ability the server may not be able to run (Blazemire Verge's {R}) names it on
-      // every card: a tap that names none would make the card's other mana (#882). Not when a granted ability may make that
-      // colour too (The World Tree, Divergent Growth): then the tap names none, and the server's answer has them all.
+      // The server lists what a card can make, granted abilities too, so the tap asks it. Without ServerInfo_CardMana,
+      // when a paid ability might be picked over a free one, name the free ability instead unless a grant may be present.
       const unpaid = unpaidMana();
       const boardNow = landManaContextRef.current;
       const metaNow = cardMetaFor(card, boardNow.cardMetaByName);
-      if (abilityIndex < 0 && !abilityKey && !choice && !ask && (pick || unpaid) && !mayHaveGrantedMana(card, metaNow, boardNow)) {
+      if (
+        !hasServerSummary
+        && abilityIndex < 0
+        && !abilityKey
+        && !choice
+        && !ask
+        && (pick || unpaid)
+        && !mayHaveGrantedMana(card, metaNow, boardNow)
+      ) {
         const wanted = pick ? pick.picks ?? [pick.color] : unpaid?.colors ?? [];
         const named = wanted.map((color) => freeManaAbilityFor(card, metaNow, color, boardNow));
         const [first] = named;
@@ -670,8 +676,11 @@ export function useLandTapMana({
             case 'done': {
               setLastServerMana({ cardId: card.id, cardName: card.name });
               // The server adds bonus mana from Auras itself, or answers 'unsupported' when it can't read one.
-              const meta = cardMetaFor(card, landManaContextRef.current.cardMetaByName);
-              const restriction = resolveManaRestrictionNote(card, meta) ?? undefined;
+              const restriction = hasServerSummary
+                ? (serverTapOption(card.serverMana!, idx, abilityKey)?.restriction
+                  || card.serverMana!.abilities.find((a) => a.restriction !== '')?.restriction
+                  || undefined)
+                : (resolveManaRestrictionNote(card, cardMetaFor(card, landManaContextRef.current.cardMetaByName)) ?? undefined);
               if (restriction || result.restrictionNotTracked) {
                 // The counters cannot carry a restriction: keep the card's clause (and the server's
                 // "not tracked" warning) beside the pool until that mana is gone. Badge only the
@@ -699,7 +708,7 @@ export function useLandTapMana({
               // A tap that names no ability is offered every ability the server can run now. The pop-out lists those that cost
               // mana by themselves, with the cost, so only the others are asked here.
               const free = unpaidMana();
-              const paidAt = free && free.colors.length > 0 ? paidManaPositions(card, meta) : new Set<number>();
+              const paidAt = !hasServerSummary && free && free.colors.length > 0 ? paidManaPositions(card, meta) : new Set<number>();
               if (!key && paidAt.has(result.abilityIndex) && (result.spendOptions?.length || result.sacrificeCandidates?.length)) {
                 onManaNotOfferedRef.current?.(card.name);
                 return;
@@ -754,7 +763,7 @@ export function useLandTapMana({
                 return;
               }
               const detailByColor = new Map<ManaColorCode, ManaChoiceOptionDetail>();
-              const costly = costlyManaPositions(card, meta);
+              const costly = hasServerSummary ? new Set<number>() : costlyManaPositions(card, meta);
               // Two abilities that make one colour: the card's own when it costs only the tap, then a granted one known to cost
               // no more and to leave the mana unrestricted, then the first in the server's order.
               const rank = (opt: GameCommands.TapForManaOption) => {
@@ -763,6 +772,10 @@ export function useLandTapMana({
                 }
                 if (opt.selfDamage > 0 || opt.lifeCost > 0 || opt.sacrificesSelf || opt.sacrificeCost) {
                   return 2;
+                }
+                if (hasServerSummary) {
+                  const summaryOpt = serverTapOption(card.serverMana!, opt.abilityIndex, opt.abilityKey);
+                  return summaryOpt?.manaCost ? 2 : 0;
                 }
                 if (opt.abilityKey) {
                   return grantsPlainMana(opt.abilityKey, board) ? 1 : 2;
@@ -831,10 +844,12 @@ export function useLandTapMana({
               const optionDetails = detailByColor.size > 0
                 ? options.map((color) => detailByColor.get(color)!)
                 : undefined;
-              const restriction = resolveManaRestrictionNote(card, meta) ?? undefined;
               // The server's summary says whether the picks may differ, or must. "Different colors" is picked per mana even
               // when a replacement multiplies each pick (Mana Reflection) and the summary lists no split.
               const ran = card.serverMana && serverTapOption(card.serverMana, result.abilityIndex, key);
+              const restriction = hasServerSummary
+                ? (ran?.restriction || undefined)
+                : (resolveManaRestrictionNote(card, meta) ?? undefined);
               const combination = ran
                 ? result.amount > 1 && (ran.differentColors || (ran.combination && options.length > 1))
                 : manaMaySplit(card, meta, options, result.amount);

@@ -32,6 +32,7 @@ const UI_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 const SOURCES = [
   'SeatCard/manaIndicators.ts',
+  'SeatCard/legacyManaFallback.ts',
   'SeatCard/landStatics.ts',
   'SeatCard/landSearchRules.ts',
   'PlayerBoard/useLandSearch.ts',

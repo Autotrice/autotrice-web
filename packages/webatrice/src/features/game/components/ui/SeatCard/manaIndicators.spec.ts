@@ -2,11 +2,18 @@ import { describe, expect, it, vi } from 'vitest';
 import type { SeatCardMeta } from '../PlayerBoard/useSeatCardMetadata';
 import * as landStatics from './landStatics';
 import {
+  landManaIndicatorsEqual,
+  parseManaCostPips,
+  resolveCardManaCost,
+  stripReminderAndQuotedText,
+  type LandBoardCard,
+  type LandManaContext,
+} from './manaIndicators';
+import {
   deriveCommanderColorIdentity,
   hasSacrificeManaAbility,
   hasPaidTapManaAbility,
   hasSelfSacrificeManaAbility,
-  landManaIndicatorsEqual,
   makesColorForFree,
   manaGrantsOffBattlefield,
   manaMaySplit,
@@ -16,11 +23,9 @@ import {
   metaWithoutPaidMana,
   paidManaPositions,
   parseChosenColorAnnotation,
-  parseManaCostPips,
   prepareLandManaBoard,
   resolveBattlefieldMana,
   resolveBattlefieldManaMap,
-  resolveCardManaCost,
   resolveCounterManaAbility,
   resolveLandMana,
   resolveLandTapOptions,
@@ -28,10 +33,7 @@ import {
   resolveManaRestrictionNote,
   resolveTapManaEntries,
   resolveTapManaProduction,
-  stripReminderAndQuotedText,
-  type LandBoardCard,
-  type LandManaContext,
-} from './manaIndicators';
+} from './legacyManaFallback';
 
 function makeCtx(
   entries: [string, SeatCardMeta][],
