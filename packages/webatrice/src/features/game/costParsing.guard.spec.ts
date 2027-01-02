@@ -9,14 +9,10 @@ const scanRoots = [
   path.join(repoRoot, 'packages/sockatrice/src'),
 ];
 
-// Tiny, explicit allowlist of files that still carry a pre-C2 fallback.
-const allowlist = new Map<string, string>([
-  [
-    'packages/sockatrice/src/commands/game/costInfo.ts',
-    'centralized pre-C2 fallback for older servers omitting costParts',
-  ],
-  ['packages/datatrice/src/common/gameLog/costWords.ts', 'pre-C2/offline display fallback'],
-]);
+// No production file is exempt from raw Forge Cost$ parsing checks. The generic pre-C2/offline fallbacks in
+// `packages/sockatrice/src/commands/game/costInfo.ts` and `packages/datatrice/src/common/gameLog/costWords.ts`
+// do not match literal `Kind<` or `cost.split(` patterns and are scanned like all other production files.
+const allowlist = new Map<string, string>();
 
 const FORGE_PART_OPEN_RE = new RegExp(
   '\\b(?:AddCounter|SubCounter|RemoveAnyCounter|PayLife|PayEnergy'

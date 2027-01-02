@@ -13,6 +13,8 @@ import {
   Event_CardEffectsChanged_ext,
   Event_CardEffectsChangedSchema,
   Event_EffectsChangedSchema,
+  EffectStaticInfo_Kind,
+  EffectStaticInfoSchema,
   Event_PromptClosed_Reason,
   Event_PromptClosedSchema,
   Event_PromptRequestSchema,
@@ -238,6 +240,24 @@ describe('effectsChanged event', () => {
     const data = create(Event_EffectsChangedSchema, { effects: ['Emblem — A: one.', 'B: two.'] });
     effectsChanged(data, meta);
     expect(WebClient.instance.response.game.effectsChanged).toHaveBeenCalledWith(5, ['Emblem — A: one.', 'B: two.']);
+  });
+
+  it('forwards effect_static_details when provided alongside effects', () => {
+    const detail = create(EffectStaticInfoSchema, {
+      kind: EffectStaticInfo_Kind.EMBLEM,
+      sourceCardName: 'Elspeth',
+      cardText: 'Creatures you control get +2/+2.',
+    });
+    const data = create(Event_EffectsChangedSchema, {
+      effects: ['Emblem — Elspeth: Creatures you control get +2/+2.'],
+      effectStaticDetails: [detail],
+    });
+    effectsChanged(data, meta);
+    expect(WebClient.instance.response.game.effectsChanged).toHaveBeenCalledWith(
+      5,
+      ['Emblem — Elspeth: Creatures you control get +2/+2.'],
+      [detail],
+    );
   });
 
   it('tolerates an empty effects list', () => {

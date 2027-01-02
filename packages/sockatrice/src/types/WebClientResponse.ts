@@ -16,6 +16,7 @@ import type {
   Response_ReportStats,
   Response_ReportUserInfo,
   Event_GameLogNotice_NoticeType,
+  EffectStaticInfo,
   ServerInfo_Combat,
   ServerInfo_EotSummary,
   Event_PromptClosed_Reason,
@@ -332,7 +333,7 @@ export interface IGameResponse {
   /** The server's combat tracking changed; undefined or empty means no combat. */
   combatChanged?(gameId: number, combat: ServerInfo_Combat | undefined): void;
   /** cockatrice-commander#1225: the whole list of lasting effects in force, one line each; [] = none. */
-  effectsChanged?(gameId: number, effects: string[]): void;
+  effectsChanged?(gameId: number, effects: string[], effectStaticDetails?: EffectStaticInfo[]): void;
   /** The whole new effect values of the listed battlefield cards; cards that aren't listed are unchanged. */
   cardEffectsChanged?(gameId: number, cards: readonly CardEffectsUpdate[]): void;
   /** The server's complete game-wide stack order, bottom to top; [] = the stack is empty. */

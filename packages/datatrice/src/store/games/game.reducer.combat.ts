@@ -1,6 +1,6 @@
 import type { CaseReducer, PayloadAction } from '@reduxjs/toolkit';
 import { ZoneName } from '@autotrice/sockatrice';
-import { ServerInfo_CardSchema, type ServerInfo_Combat } from '@autotrice/sockatrice/generated';
+import { ServerInfo_CardSchema, type EffectStaticInfo, type ServerInfo_Combat } from '@autotrice/sockatrice/generated';
 
 import { cloneWith } from '../../common';
 import type { Enriched } from '../../types';
@@ -41,14 +41,24 @@ export const combatReducers = {
     if (!game) {
       return;
     }
-    if (action.payload.effects.length === 0) {
+    const { effects, effectStaticDetails } = action.payload;
+    if (effects.length === 0) {
       delete game.effects;
-    } else {
-      game.effects = [...action.payload.effects];
+      delete game.effectStaticDetails;
+      return;
     }
-    // Event_EffectsChanged only carries strings; drop stale typed details until the next snapshot.
-    delete game.effectStaticDetails;
-  }) as CaseReducer<GamesState, PayloadAction<{ gameId: number; effects: string[] }>>,
+    game.effects = [...effects];
+    if (effectStaticDetails && effectStaticDetails.length > 0) {
+      game.effectStaticDetails = [...effectStaticDetails];
+    } else {
+      // Older servers omit effect_static_details on Event_EffectsChanged; drop stale typed details.
+      delete game.effectStaticDetails;
+    }
+  }) as CaseReducer<GamesState, PayloadAction<{
+    gameId: number;
+    effects: string[];
+    effectStaticDetails?: EffectStaticInfo[];
+  }>>,
 
   // Each listed card carries its whole new values. A card that isn't on that battlefield is skipped.
   cardEffectsChanged: ((state, action) => {

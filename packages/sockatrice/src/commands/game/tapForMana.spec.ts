@@ -247,7 +247,7 @@ describe('tapForMana', () => {
     });
   });
 
-  it('maps C2 sacrificeCostParts on detailedOptions when provided', () => {
+  it('maps C2 sacrificeCostParts (including selectorText) on detailedOptions when provided', () => {
     const results = tapAndCapture({ cardId: 7, abilityIndex: 1 });
     getLastSendOpts().onSuccess(create(Response_TapForManaSchema, {
       needsChoice: true,
@@ -266,6 +266,7 @@ describe('tapForMana', () => {
           selector: 'Creature',
           raw: 'Sac<1/Creature>',
           text: 'Sacrifice a creature',
+          selectorText: 'a creature',
         }],
       })],
     }));
@@ -281,9 +282,34 @@ describe('tapForMana', () => {
           description: '',
           raw: 'Sac<1/Creature>',
           text: 'Sacrifice a creature',
+          selectorText: 'a creature',
         }],
       }],
     });
+  });
+
+  it('omits selectorText when absent on sacrificeCostParts', () => {
+    const results = tapAndCapture({ cardId: 7, abilityIndex: 1 });
+    getLastSendOpts().onSuccess(create(Response_TapForManaSchema, {
+      needsChoice: true,
+      amount: 1,
+      abilityIndex: 1,
+      options: ['B'],
+      detailedOptions: [create(Response_TapForMana_OptionSchema, {
+        abilityIndex: 1,
+        mana: 'B',
+        amount: 1,
+        sacrificeCost: 'Creature',
+        sacrificeCostParts: [{
+          kind: ServerInfo_CostPart_Kind.SACRIFICE,
+          amount: 1,
+          selector: 'Creature',
+          raw: 'Sac<1/Creature>',
+          text: 'Sacrifice a creature',
+        }],
+      })],
+    }));
+    expect(results[0].detailedOptions?.[0].sacrificeCostParts?.[0]).not.toHaveProperty('selectorText');
   });
 });
 
