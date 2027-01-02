@@ -196,6 +196,49 @@ describe('costs in words where they are shown', () => {
       t,
     );
     expect(emptyPartsColor.step.options[0].label).toBe('Black');
+    const selectorTextPick = manaChoiceDecision(
+      {
+        ...base,
+        sacrifice: {
+          candidates: [{ cardId: 1, name: 'Bear' }],
+          cost: 'Creature.Other',
+          costParts: [part({
+            kind: 'sacrifice',
+            amount: 1,
+            selector: 'Creature.Other',
+            text: 'Sacrifice another creature',
+            selectorText: 'a non-Vampire creature',
+          })],
+        },
+      },
+      1,
+      1,
+      handlers,
+      t,
+    );
+    expect(selectorTextPick.step.caption).toBe('Master of Dark Rites · choose what to sacrifice (a non-Vampire creature)');
+    const selectorTextColor = manaChoiceDecision(
+      {
+        ...base,
+        options: ['B'],
+        optionDetails: [{
+          color: 'B',
+          sacrificeCost: 'Creature.Other',
+          sacrificeCostParts: [part({
+            kind: 'sacrifice',
+            amount: 1,
+            selector: 'Creature.Other',
+            text: 'Sacrifice another creature',
+            selectorText: 'a non-Vampire creature',
+          })],
+        }],
+      },
+      1,
+      1,
+      handlers,
+      t,
+    );
+    expect(selectorTextColor.step.options[0].label).toContain('Sacrifice: a non-Vampire creature');
   });
 
   it('words the cost, coded issues, and alternative cost in the pay panel', () => {

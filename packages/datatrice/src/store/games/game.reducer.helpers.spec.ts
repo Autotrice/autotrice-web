@@ -426,6 +426,37 @@ describe('buildTokenCard identity', () => {
     expect(hidden.tokenScript || '').toBe('');
     expect(hidden.types || '').toBe('');
   });
+
+  it('prefers typed offer_count and owner_player_id when set, and leaves them for fallback when omitted', () => {
+    const typed = buildTokenCard(create(Event_CreateTokenSchema, {
+      ...base,
+      annotation: 'Trigger: draw a card. x2',
+      abilityToken: true,
+      offerCount: 5,
+      ownerPlayerId: 2,
+    }));
+    expect(isFieldSet(typed, ServerInfo_CardSchema.field.offerCount)).toBe(true);
+    expect(typed.offerCount).toBe(5);
+    expect(isFieldSet(typed, ServerInfo_CardSchema.field.ownerPlayerId)).toBe(true);
+    expect(typed.ownerPlayerId).toBe(2);
+
+    const explicitZeroAndNone = buildTokenCard(create(Event_CreateTokenSchema, {
+      ...base,
+      annotation: 'Trigger: draw a card. x3; Owner: Bob',
+      offerCount: 0,
+      ownerPlayerId: -1,
+    }));
+    expect(explicitZeroAndNone.offerCount).toBe(0);
+    expect(isFieldSet(explicitZeroAndNone, ServerInfo_CardSchema.field.ownerPlayerId)).toBe(true);
+    expect(explicitZeroAndNone.ownerPlayerId).toBe(-1);
+
+    const legacy = buildTokenCard(create(Event_CreateTokenSchema, {
+      ...base,
+      annotation: 'Trigger: draw a card. x4',
+    }));
+    expect(legacy.offerCount).toBe(4);
+    expect(isFieldSet(legacy, ServerInfo_CardSchema.field.ownerPlayerId)).toBe(false);
+  });
 });
 
 describe('carryForwardResyncState', () => {
@@ -485,10 +516,25 @@ describe('isFullStateEvent and hasNoticeStateSnapshot', () => {
     ['explicit is_full_state = false even with playerList', { isFullState: false, playerList: [player] }, false, false],
     ['legacy pre-#4876 snapshot with playerList and unset is_full_state', { playerList: [player] }, true, false],
     ['partial event without is_full_state or playerList', { activePhase: 3 }, false, false],
+    ['extraPhasesDirty partial event with is_full_state = false', { isFullState: false, turnOrderReversed: false }, false, false],
   ])('%s → full=%s, noticeState=%s', (_label, init, expectedFull, expectedNoticeState) => {
     const event = create(Event_GameStateChangedSchema, init);
     expect(isFullStateEvent(event)).toBe(expectedFull);
     expect(hasNoticeStateSnapshot(event)).toBe(expectedNoticeState);
+  });
+
+  it('syncs turn/phase queues on extraPhasesDirty partial events with is_full_state = false', () => {
+    const update = gameInfoUpdateFrom(create(Event_GameStateChangedSchema, {
+      isFullState: false,
+      turnOrderReversed: false,
+      extraTurnPlayers: [2],
+    }));
+    expect(update).toEqual({
+      reversed: false,
+      extraTurnPlayers: [2],
+      skipTurnPlayers: [],
+      extraPhases: [],
+    });
   });
 });
 

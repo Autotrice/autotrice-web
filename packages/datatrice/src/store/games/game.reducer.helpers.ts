@@ -7,6 +7,7 @@ import {
   type EffectStaticInfo,
   Event_AttachCard,
   Event_CreateToken,
+  Event_CreateTokenSchema,
   Event_GameStateChanged,
   Event_GameStateChangedSchema,
   Event_SetCardAttr,
@@ -471,8 +472,8 @@ export function parseExiledBy(attrValue: string): Pick<ServerInfo_Card, 'exiledB
 }
 
 /**
- * How many triggers an offer stands for on Event_CreateToken (which does not yet carry offer_count) and on legacy
- * Event_SetCardAttr(AttrAnnotation) events without typed offer_count (pre-#4876 replays and older servers).
+ * How many triggers an offer stands for on legacy Event_CreateToken and Event_SetCardAttr(AttrAnnotation) events
+ * without typed offer_count (pre-#4876 / pre-#4953 replays and older servers).
  */
 function offerCountFields(annotation: string): Pick<ServerInfo_Card, 'offerCount'> | undefined {
   if (!/^Trigger:/i.test(annotation)) {
@@ -583,10 +584,17 @@ export function buildTokenCard(data: Event_CreateToken): ServerInfo_Card {
     cardId, cardName, x, y, faceDown, color, pt, annotation, destroyOnZoneChange, cardProviderId,
     abilityToken, abilitySourceId, abilityIndex, tokenScript, types,
   } = data;
+  const { field } = Event_CreateTokenSchema;
+  const offerCount = isFieldSet(data, field.offerCount)
+    ? { offerCount: data.offerCount }
+    : offerCountFields(annotation);
+  const ownerPlayerId = isFieldSet(data, field.ownerPlayerId)
+    ? { ownerPlayerId: data.ownerPlayerId }
+    : undefined;
   return create(ServerInfo_CardSchema, {
     id: cardId, name: cardName, x, y, faceDown,
     tapped: false, attacking: false, color, pt, annotation, destroyOnZoneChange,
-    doesntUntap: false, damage: 0, counterList: [], ...offerCountFields(annotation),
+    doesntUntap: false, damage: 0, counterList: [], ...offerCount, ...ownerPlayerId,
     attachPlayerId: -1, attachZone: '', attachCardId: -1, providerId: cardProviderId,
     ...(abilityToken ? { abilityToken, abilitySourceId, abilityIndex } : {}),
     // The server never sets these for a face-down token; drop them here too so none is ever kept.
@@ -905,7 +913,7 @@ export function gameInfoUpdateFrom(data: Event_GameStateChanged): GameInfoUpdate
     update.phaseStops = 0;
   }
   // Full snapshots always include turn/phase queues; the server's extraPhasesDirty partial event also
-  // carries turn_order_reversed alongside all three queues without setting is_full_state (server_game.cpp:8888).
+  // carries turn_order_reversed alongside all three queues (autotrice#4953 sets is_full_state = false explicitly).
   const queueSync = isFullState || isFieldSet(data, field.turnOrderReversed);
   if (data.extraTurnPlayers?.length > 0 || queueSync) {
     update.extraTurnPlayers = [...(data.extraTurnPlayers ?? [])];

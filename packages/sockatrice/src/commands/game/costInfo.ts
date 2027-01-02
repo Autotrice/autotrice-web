@@ -46,6 +46,8 @@ export interface CostPart {
   raw: string;
   /** English words for this part, filled by the server. */
   text: string;
+  /** English noun phrase for card/permanent selector parts (`ServerInfo_CostPart.selector_text`), when set. */
+  selectorText?: string;
 }
 
 /** Normalized form of `ServerInfo_Prose`: a server line with a stable code for localization. */
@@ -251,6 +253,7 @@ export function toCostParts(parts: readonly ServerInfo_CostPart[] | undefined): 
     description: part.description ?? '',
     raw: part.raw ?? '',
     text: part.text ?? '',
+    ...(part.selectorText ? { selectorText: part.selectorText } : {}),
   }));
 }
 

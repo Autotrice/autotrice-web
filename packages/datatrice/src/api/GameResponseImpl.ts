@@ -1,5 +1,6 @@
 import type { Store } from '@reduxjs/toolkit';
 import {
+  type EffectStaticInfo,
   Event_AttachCard,
   Event_ChangeZoneProperties,
   Event_CreateArrow,
@@ -222,8 +223,12 @@ export class GameResponseImpl implements WebsocketTypes.IGameResponse {
     }
   }
 
-  effectsChanged(gameId: number, effects: string[]): void {
-    this.store.dispatch(GameActions.effectsChanged({ gameId, effects }));
+  effectsChanged(gameId: number, effects: string[], effectStaticDetails?: EffectStaticInfo[]): void {
+    this.store.dispatch(GameActions.effectsChanged({
+      gameId,
+      effects,
+      ...(effectStaticDetails?.length ? { effectStaticDetails } : {}),
+    }));
   }
 
   cardEffectsChanged(gameId: number, cards: readonly WebsocketTypes.CardEffectsUpdate[]): void {

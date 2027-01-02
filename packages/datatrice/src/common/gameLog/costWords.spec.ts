@@ -112,6 +112,24 @@ describe('pre-C2 and offline fallbacks', () => {
       'Creature.Other',
       t,
       'Master of Dark Rites',
+      [part({
+        kind: 'sacrifice',
+        amount: 1,
+        selector: 'Creature.Other',
+        text: 'Sacrifice a creature',
+        selectorText: 'a non-Vampire creature',
+      })],
+    )).toBe('a non-Vampire creature');
+    expect(costSelectorInWords(
+      'Creature.Other',
+      t,
+      'Master of Dark Rites',
+      [part({ kind: 'sacrifice', amount: 1, selector: 'Creature.Other', text: 'Sacrifice another creature', selectorText: '  ' })],
+    )).toBe('another creature');
+    expect(costSelectorInWords(
+      'Creature.Other',
+      t,
+      'Master of Dark Rites',
       [part({ kind: 'sacrifice', amount: 1, selector: 'Creature.Other', text: '' })],
     )).toBe('another creature');
   });

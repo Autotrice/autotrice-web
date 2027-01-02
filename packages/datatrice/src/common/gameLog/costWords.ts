@@ -248,9 +248,9 @@ export function costTextInWords(text: string, t: Translate, cardName?: string): 
 }
 
 /**
- * Displays a mana ability's sacrifice selector/description. When a script has no description, `pickCostText`
- * (`server_mana.cpp`) falls back to the raw selector (e.g. `Creature.Other`), so prefer worded text from
- * `sacrificeCostParts` when supplied and humanize raw selectors otherwise.
+ * Displays a card/permanent cost selector (e.g. a mana ability's sacrifice selector). Prefers server-supplied
+ * `selectorText` from `costParts` when present, then worded `text` from `costParts` (stripping a leading
+ * `"Sacrifice "`), and falls back to humanizing raw selectors only when older servers omit both.
  */
 export function costSelectorInWords(
   text: string,
@@ -259,6 +259,10 @@ export function costSelectorInWords(
   costParts?: readonly CostPart[],
 ): string {
   if (costParts?.length) {
+    const fromSelectorText = costParts.map((part) => part.selectorText?.trim()).filter(Boolean).join(', ');
+    if (fromSelectorText) {
+      return fromSelectorText;
+    }
     const fromParts = formatCostParts(costParts).replace(/^Sacrifice\s+/i, '').trim();
     if (fromParts) {
       return fromParts;
