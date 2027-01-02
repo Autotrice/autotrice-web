@@ -52,6 +52,34 @@ interface Shown {
   sig: string;
 }
 
+const BOARD_CARD_SELECTOR = '[data-card-id]';
+const RADIAL_MENU_SELECTOR = '[data-radial-menu]';
+
+function nodeHasBoardCard(node: Node): boolean {
+  return node instanceof Element
+    && !node.matches(RADIAL_MENU_SELECTOR)
+    && (node.matches(BOARD_CARD_SELECTOR) || node.querySelector(BOARD_CARD_SELECTOR) !== null);
+}
+
+function hasCardListMutation(records: readonly MutationRecord[]): boolean {
+  for (const record of records) {
+    if (record.target instanceof Element && record.target.closest(RADIAL_MENU_SELECTOR)) {
+      continue;
+    }
+    for (const node of record.addedNodes) {
+      if (nodeHasBoardCard(node)) {
+        return true;
+      }
+    }
+    for (const node of record.removedNodes) {
+      if (nodeHasBoardCard(node)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 /** How long an answered decision stays off the rail before it may come back (the command failed if it is still pending). */
 const ANSWER_GRACE_MS = 3000;
 /** How often a shown Saga pop-out checks that its card has not moved (no event reports a plain reflow). */
@@ -479,12 +507,13 @@ function RequiredDecisionPopOuts({ store, seatStore = null, open, dismiss, busy 
         bumpLayout();
       }
     };
-    const observer = new MutationObserver(() => {
-      if (frame === 0) {
+    const observer = new MutationObserver((records) => {
+      if (frame === 0 && hasCardListMutation(records)) {
         frame = requestAnimationFrame(recheck);
       }
     });
-    observer.observe(document.body, { childList: true, subtree: true });
+    const root = document.querySelector('[data-testid="game-container"]') ?? document.body;
+    observer.observe(root, { childList: true, subtree: true });
     return () => {
       observer.disconnect();
       cancelAnimationFrame(frame);

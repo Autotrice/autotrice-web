@@ -8,10 +8,17 @@ vi.mock('@autotrice/data/react', async (importOriginal) => {
   return { ...actual, useWebClient: mockUseWebClient };
 });
 
-const { mockState, mockLookupCard } = vi.hoisted(() => ({ mockState: { current: {} as unknown }, mockLookupCard: vi.fn() }));
+const { mockState, mockStore, mockLookupCard } = vi.hoisted(() => {
+  const state = { current: {} as unknown };
+  return {
+    mockState: state,
+    mockStore: { getState: () => state.current },
+    mockLookupCard: vi.fn(),
+  };
+});
 vi.mock('react-redux', async (importOriginal) => {
   const actual = await importOriginal<typeof import('react-redux')>();
-  return { ...actual, useStore: () => ({ getState: () => mockState.current }) };
+  return { ...actual, useStore: () => mockStore };
 });
 vi.mock('@app/services', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@app/services')>();
@@ -23,9 +30,10 @@ vi.mock('@app/components', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@app/components')>()),
   usePushToast: () => mockPushToast,
 }));
+const mockTranslate = vi.hoisted(() => (key: string) => key);
 vi.mock('react-i18next', async (importOriginal) => {
   const actual = await importOriginal<typeof import('react-i18next')>();
-  return { ...actual, useTranslation: () => ({ t: (key: string) => key }) };
+  return { ...actual, useTranslation: () => ({ t: mockTranslate }) };
 });
 
 import { useGameDnd } from './useGameDnd';
@@ -634,6 +642,27 @@ describe('useGameDnd', () => {
       result.current.handleDragEnd(drop());
       await vi.waitFor(() => expect(moveCard).toHaveBeenCalledTimes(1));
       expect(result.current.faceChooser).toBeNull();
+    });
+  });
+
+  describe('return value memoization', () => {
+    it('keeps the same returned object reference across rerenders with unchanged inputs', () => {
+      mockUseWebClient.mockReturnValue(makeWebClient());
+      const judgeTarget = () => undefined;
+      const cancelPendingArrow = vi.fn();
+      const moveCard = vi.fn();
+      const { result, rerender } = renderHook(
+        ({ gameId }: { gameId: number }) =>
+          useGameDnd({ gameId, judgeTarget, cancelPendingArrow, moveCard }),
+        { initialProps: { gameId: 42 } },
+      );
+
+      const first = result.current;
+      rerender({ gameId: 42 });
+      expect(result.current).toBe(first);
+
+      rerender({ gameId: 99 });
+      expect(result.current).not.toBe(first);
     });
   });
 });

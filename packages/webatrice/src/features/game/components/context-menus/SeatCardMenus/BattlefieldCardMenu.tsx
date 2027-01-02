@@ -90,14 +90,14 @@ export default function BattlefieldCardMenu() {
     onDone: closeSeatCardMenu,
   });
   const fetchSpec = cardContextMenu != null && isSelf && automateCardEffects && ownCard && !ownCard.faceDown && activateEntries.length === 0
-    ? resolveFetchlandSpec(ownCard.name, cardMetaByName.get(ownCard.name))
+    ? resolveFetchlandSpec(ownCard.name, cardMetaByName.get(ownCard.name), gameId)
     : null;
   const fetchCardName = fetchSpec && ownCard ? ownCard.name : null;
   useEffect(() => {
     if (fetchCardName) {
-      queryClientRuleSupport(fetchCardName);
+      queryClientRuleSupport(fetchCardName, gameId);
     }
-  }, [fetchCardName]);
+  }, [fetchCardName, gameId]);
 
   if (!cardContextMenu) {
     return null;

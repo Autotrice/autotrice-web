@@ -70,8 +70,12 @@ function rawFetchlandSpec(meta?: SeatCardMeta): PartialSpec | undefined {
   };
 }
 
-export function resolveFetchlandSpec(cardName: string, meta?: SeatCardMeta): LandSearchSpec | null {
-  const gated = clientRuleFor(cardName, 'fetch_land', rawFetchlandSpec(meta));
+export function resolveFetchlandSpec(
+  cardName: string,
+  meta?: SeatCardMeta,
+  gameId?: number | null,
+): LandSearchSpec | null {
+  const gated = clientRuleFor(cardName, 'fetch_land', rawFetchlandSpec(meta), gameId);
   return gated ? { sourceName: cardName, ...gated } : null;
 }
 
@@ -104,8 +108,12 @@ function rawLandRampSpellSpec(meta?: SeatCardMeta): PartialSpec | undefined {
   };
 }
 
-export function resolveLandRampSpellSpec(cardName: string, meta?: SeatCardMeta): LandSearchSpec | null {
-  const gated = clientRuleFor(cardName, 'land_ramp_spell', rawLandRampSpellSpec(meta));
+export function resolveLandRampSpellSpec(
+  cardName: string,
+  meta?: SeatCardMeta,
+  gameId?: number | null,
+): LandSearchSpec | null {
+  const gated = clientRuleFor(cardName, 'land_ramp_spell', rawLandRampSpellSpec(meta), gameId);
   return gated ? { sourceName: cardName, ...gated } : null;
 }
 

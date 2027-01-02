@@ -400,6 +400,43 @@ describe('useValidTargetOutline', () => {
     expect(card.hasAttribute(SELECTED_TARGET_ATTR)).toBe(false);
     card.remove();
   });
+
+  it('ignores unrelated DOM mutations and skips observing when there are no target or picked keys', async () => {
+    const observeSpy = vi.spyOn(MutationObserver.prototype, 'observe');
+    const rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(88);
+
+    try {
+      const emptyTargets = validTargetsFromResponse({ status: 0, legalCards: [], unknownCards: [], legalPlayerIds: [] } as never);
+      const empty = renderHook(() => useValidTargetOutline(emptyTargets, new Set()));
+      expect(observeSpy).not.toHaveBeenCalled();
+      empty.unmount();
+
+      const playerTargets = validTargetsFromResponse({ status: 0, legalCards: [], unknownCards: [], legalPlayerIds: [2] } as never);
+      const { unmount } = renderHook(() => useValidTargetOutline(playerTargets));
+      expect(observeSpy).toHaveBeenCalledWith(document.body, { childList: true, subtree: true });
+
+      const tooltip = document.createElement('div');
+      tooltip.textContent = 'hover tooltip';
+      const unrelatedCard = makeCardEl(2, 'table', 9);
+      document.body.append(tooltip, unrelatedCard);
+      await Promise.resolve();
+      expect(rafSpy).not.toHaveBeenCalled();
+
+      const playerNode = document.createElement('div');
+      playerNode.setAttribute('data-arrow-target-player-id', '2');
+      document.body.append(playerNode);
+      await Promise.resolve();
+      expect(rafSpy).toHaveBeenCalledTimes(1);
+
+      unmount();
+      tooltip.remove();
+      unrelatedCard.remove();
+      playerNode.remove();
+    } finally {
+      observeSpy.mockRestore();
+      rafSpy.mockRestore();
+    }
+  });
 });
 
 describe('useValidTargets failure reporting', () => {
