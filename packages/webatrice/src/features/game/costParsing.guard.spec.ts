@@ -6,10 +6,15 @@ const repoRoot = path.resolve(__dirname, '../../../../..');
 const scanRoots = [
   path.join(repoRoot, 'packages/webatrice/src'),
   path.join(repoRoot, 'packages/datatrice/src'),
+  path.join(repoRoot, 'packages/sockatrice/src'),
 ];
 
 // Tiny, explicit allowlist of files that still carry a pre-C2 fallback or out-of-scope call site.
 const allowlist = new Map<string, string>([
+  [
+    'packages/sockatrice/src/commands/game/costInfo.ts',
+    'centralized pre-C2 fallback for older servers omitting costParts',
+  ],
   ['packages/datatrice/src/common/gameLog/costWords.ts', 'pre-C2/offline display fallback and deprecated costManaTokens shim'],
   ['packages/datatrice/src/common/gameLog/index.ts', 're-exports deprecated costManaTokens for ManaCastGateContext.tsx'],
   ['packages/webatrice/src/utils/index.ts', 're-exports deprecated costManaTokens for ManaCastGateContext.tsx'],
@@ -32,7 +37,7 @@ const FORGE_PART_OPEN_RE = new RegExp(
 const patterns = [
   FORGE_PART_OPEN_RE,
   /\b(?:LOYALTY_X_COST|LOYALTY_ONLY_COST)\b/,
-  /\b(?:[A-Za-z_]\w*\.)?cost\.split\(/,
+  /\b(?:[A-Za-z_]\w*\.)?cost(?:\.trim\(\))?\.split\(/,
   /\bcostManaTokens\(/,
 ];
 
@@ -64,6 +69,7 @@ describe('Forge Cost$ parsing guard', () => {
     'const isSac = tok.startsWith("Sac<");',
     'const LOYALTY_ONLY_COST = /^AddCounter<1\\/LOYALTY>$/;',
     'const parts = ability.cost.split(/\\s+/);',
+    'const parts = ability.cost.trim().split(/\\s+/);',
     'const mana = costManaTokens(cost);',
   ])('flags %s', (line) => {
     expect(violationsIn(line)).toEqual([`1: ${line}`]);

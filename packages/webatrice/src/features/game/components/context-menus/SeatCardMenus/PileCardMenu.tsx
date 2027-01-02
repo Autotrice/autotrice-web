@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { ZoneName, type ZoneNameValue } from '@autotrice/sockatrice';
+import { resolveCostParts, ZoneName, type ZoneNameValue } from '@autotrice/sockatrice';
 import { games } from '@autotrice/data';
 import { useAppSelector } from '@app/store';
 import { usePushToast } from '@app/components';
@@ -155,7 +155,7 @@ export default function PileCardMenu() {
                           payCost: true,
                         }
                         : {
-                          ...(ability.cost !== '' ? { payCost: true } : {}),
+                          ...(resolveCostParts(ability).length > 0 ? { payCost: true } : {}),
                           ...(ability.abilityKey !== '' ? { abilityKey: ability.abilityKey } : {}),
                         }),
                     }, (result) => {

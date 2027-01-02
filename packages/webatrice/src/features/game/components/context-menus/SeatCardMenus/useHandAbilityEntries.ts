@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { AlertTriangle } from 'lucide-react';
 
-import type { CardAbility } from '@autotrice/sockatrice';
+import { resolveCostParts, type CardAbility } from '@autotrice/sockatrice';
 import { usePushToast } from '@app/components';
 import { abilityTextInWords, formatAbilityCost } from '@app/utils';
 
@@ -77,7 +77,7 @@ export function useHandAbilityEntries({
           abilityIndex: ability.index,
           zone: 'hand',
           ...(ability.abilityKey !== '' ? { abilityKey: ability.abilityKey } : {}),
-          ...(ability.cost !== '' ? { payCost: true } : {}),
+          ...(resolveCostParts(ability).length > 0 ? { payCost: true } : {}),
         },
         (result) => {
           if (result.status === 'activated') {

@@ -115,6 +115,40 @@ describe('alternative cost', () => {
     expect(altCostManaFromAdvertised([{ index: 0, text: 'Overload 6 U', cost: '6 U', automated: true, reason: '' }])).toBe('6 U');
     expect(altCostManaFromAdvertised([{ index: 0, text: 'Free', cost: '0', automated: true, reason: '' }])).toBe('0');
     expect(altCostManaFromAdvertised([{ index: 0, text: 'Force', cost: 'PayLife<1>', automated: true, reason: '' }])).toBeUndefined();
+    expect(altCostManaFromAdvertised([{
+      index: 0,
+      text: 'Hybrid/Phyrexian',
+      cost: '',
+      automated: true,
+      reason: '',
+      costParts: [{
+        kind: 'mana',
+        amount: 0,
+        amountIsX: false,
+        manaShards: ['2W', 'WU', 'BP'],
+        selector: '',
+        description: '',
+        raw: '',
+        text: '{2/W}{W/U}{B/P}',
+      }],
+    }])).toBe('{2/W} {W/U} {B/P}');
+    expect(altCostManaFromAdvertised([{
+      index: 0,
+      text: 'Empty shards',
+      cost: '',
+      automated: true,
+      reason: '',
+      costParts: [{
+        kind: 'mana',
+        amount: 0,
+        amountIsX: false,
+        manaShards: [],
+        selector: '',
+        description: '',
+        raw: '',
+        text: '',
+      }],
+    }])).toBeUndefined();
 
     expect(hasActiveKickerChoice(undefined)).toBe(false);
     expect(hasActiveKickerChoice({ kicks: 0, buyback: false })).toBe(false);

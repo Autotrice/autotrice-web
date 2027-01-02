@@ -205,7 +205,9 @@ export function costPartsFromRawCost(cost: string): CostPart[] | undefined {
     } else {
       const match = RAW_PART_RE.exec(token);
       if (match) {
-        const [amountRaw = '', selector = '', ...descParts] = match[2].split('/');
+        const [rawAmount = '', rawSelector = '', ...descParts] = match[2].split('/');
+        const amountRaw = rawAmount.trim();
+        const selector = rawSelector.trim();
         parts.push(makeCostPart({
           kind: RAW_PART_KIND[match[1]] ?? 'other',
           raw: token,
