@@ -1,6 +1,6 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf';
 import { act, renderHook } from '@testing-library/react';
-import { ServerInfo_CardManaSchema } from '@autotrice/sockatrice/generated';
+import { ServerInfo_CardMana_Refusal, ServerInfo_CardManaSchema } from '@autotrice/sockatrice/generated';
 import { describe, expect, it, vi } from 'vitest';
 import { getSettings, settingsStore } from '../../../../../hooks/useSettings';
 import type { BattlefieldCardViewModel, ManaSymbol, PlayerCounterCommands } from './playerBoard.types';
@@ -387,7 +387,7 @@ describe('useLandTapMana', () => {
   describe('server tap for mana (automated games)', () => {
     type OnResult = Parameters<ServerManaCommands['tapForMana']>[3];
 
-    function setupServer(serverMana: ServerManaCommands | null = makeServer()) {
+    function setupServer(serverMana: ServerManaCommands | null = makeServer(), listsAbilities = false) {
       const counterCommands = makeCounterCommands();
       const { result } = renderHook(() => useLandTapMana({
         isSelf: true,
@@ -395,6 +395,7 @@ describe('useLandTapMana', () => {
         counterCommands,
         landManaContext: { cardMetaByName, ownBattlefield: [] },
         serverMana,
+        listsAbilities,
       }));
       return { result, counterCommands, serverMana };
     }
@@ -639,7 +640,7 @@ describe('useLandTapMana', () => {
       it('asks the server for a card the client reads as making nothing', () => {
         const { result, serverMana } = setupServer();
         act(() => {
-          result.current.onTapCards([makeCard('1', 'Grizzly Bears', { serverMana: summary({ produces: 'G' }) })]);
+          result.current.onTapCards([makeCard('1', 'Grizzly Bears', { serverMana: summary({ produces: 'G', taps: true }) })]);
         });
         expect((serverMana as ReturnType<typeof makeServer>).tapForMana).toHaveBeenCalledWith(1, -1, undefined, expect.any(Function));
       });
@@ -662,12 +663,72 @@ describe('useLandTapMana', () => {
         expect(counterCommands.increment).not.toHaveBeenCalled();
       });
 
+      const OGRE = { abilityIndex: 0, produces: 'R', lifeCost: 3 };
+
+      it.each([
+        ['life (Treasonous Ogre)', OGRE],
+        ['mana (Orochi Leafcaller)', { abilityIndex: 0, produces: 'WUBRG', choose: true, manaCost: '{G}' }],
+        ['other creatures to tap (Heritage Druid)', { abilityIndex: 0, produces: 'G', amount: 3, sacrificeCost: 'untapped Elf' }],
+        ['loyalty', { abilityIndex: 0, produces: 'R' }],
+        ['mana and a sacrifice', { abilityIndex: 0, produces: 'C', manaCost: '{1}', sacrificesSelf: true }],
+        ['the hand and a sacrifice (Lion\'s Eye Diamond)', {
+          abilityIndex: 0, produces: 'C', sacrificesSelf: true, sacrificeCost: 'card to discard: Hand',
+        }],
+      ])('only taps a card whose mana ability costs %s, beside sources that tap for mana', (_name, ability) => {
+        const { result, serverMana, counterCommands } = setupServer();
+        let sent: readonly string[] = [];
+        act(() => {
+          sent = result.current.onTapCards([
+            makeCard('1', 'Grizzly Bears', { serverMana: summary(ability) }),
+            makeCard('2', 'Forest', { serverMana: summary({ abilityIndex: 0, produces: 'G', taps: true }) }),
+            makeCard('3', 'Ashnod\'s Altar', { serverMana: summary({ abilityIndex: 0, produces: 'CC', sacrificeCost: 'Creature' }) }),
+            makeCard('4', 'Treasure', {
+              serverMana: summary({ abilityIndex: 0, produces: 'WUBRG', choose: true, taps: true, sacrificesSelf: true }),
+            }),
+            makeCard('5', 'Gold', { serverMana: summary({ abilityIndex: 0, produces: 'WUBRG', choose: true, sacrificesSelf: true }) }),
+          ]);
+        });
+        expect(sent).toEqual(['2', '3', '4', '5']);
+        expect((serverMana as ReturnType<typeof makeServer>).tapForMana.mock.calls.map((call) => call.slice(0, 2)))
+          .toEqual([[2, -1], [3, -1], [4, -1], [5, -1]]);
+        expect(counterCommands.increment).not.toHaveBeenCalled();
+      });
+
+      it('names the ability that taps the card when another one does not, so the server never runs that one', () => {
+        const { result, serverMana } = setupServer();
+        const granted = { abilityIndex: 1, abilityKey: 'G:1:79:AnyMana', produces: 'G', taps: true };
+        const server = serverMana as ReturnType<typeof makeServer>;
+        act(() => {
+          result.current.onTapCards([makeCard('1', 'Grizzly Bears', { serverMana: summary(OGRE, granted) })]);
+        });
+        expect(server.tapForMana).toHaveBeenLastCalledWith(1, 1, undefined, expect.any(Function), undefined, 'G:1:79:AnyMana');
+        // Summoning sick: the server refuses that ability, and pays no life instead.
+        act(() => {
+          result.current.onTapCards([makeCard('1', 'Grizzly Bears', {
+            serverMana: summary(OGRE, { ...granted, refusal: ServerInfo_CardMana_Refusal.SUMMONING_SICK }),
+          })]);
+        });
+        expect(server.tapForMana).toHaveBeenLastCalledWith(1, 1, undefined, expect.any(Function), undefined, 'G:1:79:AnyMana');
+      });
+
+      it('lists in the pop-out the mana abilities a tap leaves out', () => {
+        const ogre = makeCard('1', 'Grizzly Bears', { serverMana: summary(OGRE) });
+        const { result } = setupServer(makeServer(), true);
+        expect(result.current.listsUntappedMana(ogre)).toBe(true);
+        const forest = makeCard('2', 'Forest', { serverMana: summary({ produces: 'G', taps: true }) });
+        expect(result.current.listsUntappedMana(forest)).toBe(false);
+        const untapper = makeCard('3', 'Odd Rock', { serverMana: summary({ produces: 'G', untaps: true }) });
+        expect(result.current.listsUntappedMana(untapper)).toBe(false);
+        expect(result.current.listsUntappedMana(makeCard('4', 'Forest'))).toBe(false);
+        expect(setupServer(null, true).result.current.listsUntappedMana(ogre)).toBe(false);
+      });
+
       it('taps free sources before a source whose abilities all cost mana', () => {
         const { result, serverMana } = setupServer();
         act(() => {
           result.current.onTapCards([
-            makeCard('1', 'Signet', { serverMana: summary({ produces: 'WU', manaCost: '{1}' }) }),
-            makeCard('2', 'Forest', { serverMana: summary({ produces: 'G' }) }),
+            makeCard('1', 'Signet', { serverMana: summary({ produces: 'WU', manaCost: '{1}', taps: true }) }),
+            makeCard('2', 'Forest', { serverMana: summary({ produces: 'G', taps: true }) }),
           ]);
         });
         const server = serverMana as ReturnType<typeof makeServer>;
@@ -683,7 +744,7 @@ describe('useLandTapMana', () => {
         const server = makeServer();
         const { result } = setupServer(server);
         act(() => {
-          result.current.onTapCards([makeCard('1', 'Odd Rock', { serverMana: summary({ abilityIndex: 0, ...ability }) })]);
+          result.current.onTapCards([makeCard('1', 'Odd Rock', { serverMana: summary({ abilityIndex: 0, taps: true, ...ability }) })]);
         });
         answer(server, 0, { status: 'needsChoice', abilityIndex: 0, options, amount: 2 });
         expect(result.current.activeManaChoice).toMatchObject({ amount: 2, combination: true, distinct: true });
@@ -694,7 +755,7 @@ describe('useLandTapMana', () => {
         const { result } = setupServer(server);
         act(() => {
           result.current.onTapCards([makeCard('1', 'Odd Rock', {
-            serverMana: summary({ abilityIndex: 0, produces: 'WU', choose: true, amount: 2 }),
+            serverMana: summary({ abilityIndex: 0, produces: 'WU', choose: true, amount: 2, taps: true }),
           })]);
         });
         answer(server, 0, { status: 'needsChoice', abilityIndex: 0, options: ['W', 'U'], amount: 2 });

@@ -21,7 +21,7 @@ import {
   resolveTapManaEntries,
   type ManaPickCost,
 } from '../../SeatCard/legacyManaFallback';
-import { serverManaIsAuthoritative, serverTapOptions, type ServerTapOption } from '../../SeatCard/serverMana';
+import { serverManaIsAuthoritative, serverTapOptions, usedByTap, type ServerTapOption } from '../../SeatCard/serverMana';
 import { shownFaceName } from '../../../context-menus/CardContextMenu/castFaces';
 import type { RadialOption, RadialStep } from '../radialMenu.types';
 
@@ -166,7 +166,7 @@ function serverRows(
   { t, helpfulColors }: LandManaRadialContext,
   hidePaid: boolean,
 ): LandManaRadialOption[] | null {
-  const tapAbilities = abilities.filter((ability) => !(ability.untaps && !ability.taps));
+  const tapAbilities = abilities.filter(usedByTap);
   const free = tapAbilities.filter((ability) => ability.manaCost === '');
   const listed = hidePaid && free.length > 0 ? free : tapAbilities;
   if (

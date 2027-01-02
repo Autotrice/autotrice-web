@@ -97,6 +97,7 @@ const onToggleTapped = vi.fn();
 
 const onTapForMana = vi.fn(() => true);
 const listsPaidMana = vi.fn((_card: BattlefieldCardViewModel) => false);
+const listsUntappedMana = vi.fn((_card: BattlefieldCardViewModel) => false);
 const soleManaOf = vi.fn((): RadialOption | null => null);
 
 function setup(enabled = true, extra: BattlefieldCardViewModel[] = [], tapForMana: typeof onTapForMana | null = onTapForMana) {
@@ -104,6 +105,7 @@ function setup(enabled = true, extra: BattlefieldCardViewModel[] = [], tapForMan
     onToggleTapped,
     soleManaOf,
     listsPaidMana,
+    listsUntappedMana,
     ...(tapForMana ? { onTapForMana: tapForMana } : {}),
     playerId: 1,
     enabled,
@@ -293,6 +295,38 @@ describe('useAbilityRadialSource', () => {
     it('does not open for it on a tapped land, so a click untaps at once', () => {
       const deferred = setup(true, [card('12', { name: 'Card 8', tapped: true })])!.deferred!;
       expect(deferred.applies(ref(12))).toBe(false);
+    });
+  });
+
+  describe('a creature whose mana ability does not tap it (#928)', () => {
+    const PAY_LIFE = part({ kind: 'payLife', amount: 3, text: 'Pay 3 life' });
+    const ogre = ability({
+      index: 0, cost: 'PayLife<3>', costParts: [PAY_LIFE], text: 'Add {R}.',
+      isManaAbility: true, automated: false, reason: 'a mana ability',
+    });
+    beforeEach(() => {
+      listsUntappedMana.mockImplementation((c) => c.name === 'Card 8');
+      h.query.mockResolvedValue({ abilities: [ogre], faceNames: [] });
+    });
+    afterEach(() => listsUntappedMana.mockImplementation(() => false));
+
+    it('lists it on a click, which is no question when the card is tapped another way', async () => {
+      const deferred = setup()!.deferred!;
+      expect(deferred.applies(ref(8))).toBe(true);
+      expect(deferred.asksOnTap!(ref(8))).toBe(false);
+      const options = (await deferred.load(ref(8))) as AbilityRadialOption[];
+      expect(options.map((o) => [o.ability.index, !!o.disabled])).toEqual([[0, false]]);
+      deferred.onCommit(ref(8), options[0]);
+      expect(onTapForMana).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: '8' }), 'A:0');
+    });
+
+    it('leaves out abilities that tap or untap the card, and an X', async () => {
+      h.query.mockResolvedValue({ abilities: [
+        ability({ index: 0, cost: 'T', costParts: [TAP], isManaAbility: true }),
+        ability({ index: 1, cost: '1 Q', costParts: [ONE_MANA, part({ kind: 'untap', text: '{Q}' })], isManaAbility: true }),
+        ability({ index: 2, cost: '1 SubCounter<X/STORAGE>', costParts: [ONE_MANA, STORAGE_MINUS_X], isManaAbility: true }),
+      ], faceNames: [] });
+      expect(await setup()!.deferred!.load(ref(8))).toBeNull();
     });
   });
 

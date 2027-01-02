@@ -691,7 +691,10 @@ describe('rows from the server mana summary', () => {
     });
 
   it('offers one row per ability and colour, naming the ability', () => {
-    const rows = rowsOf(served([{ abilityIndex: 0, produces: 'C' }, { abilityKey: 'grant', produces: 'WU', choose: true }]));
+    const rows = rowsOf(served([
+      { abilityIndex: 0, produces: 'C', taps: true },
+      { abilityKey: 'grant', produces: 'WU', choose: true, taps: true },
+    ]));
     expect(rows?.map((row) => [row.pick.color, row.pick.ability])).toEqual([
       ['C', { index: 0, key: '' }],
       ['W', { index: -1, key: 'grant' }],
@@ -701,26 +704,29 @@ describe('rows from the server mana summary', () => {
 
   it('shows a refused ability disabled, with the reason', () => {
     const rows = rowsOf(served([
-      { abilityIndex: 0, produces: 'G' },
-      { abilityIndex: 1, produces: 'R', refusal: ServerInfo_CardMana_Refusal.SUMMONING_SICK },
+      { abilityIndex: 0, produces: 'G', taps: true },
+      { abilityIndex: 1, produces: 'R', taps: true, refusal: ServerInfo_CardMana_Refusal.SUMMONING_SICK },
     ]));
     expect(rows?.[0].disabled).toBeUndefined();
     expect(rows?.[1]).toMatchObject({ disabled: true, disabledReason: 'LandRadialMana.refusedSummoningSick' });
   });
 
   it('asks one colour per mana of a split', () => {
-    const rows = rowsOf(served([{ abilityIndex: 0, produces: 'WU', choose: true, combination: true, amount: 2 }]));
+    const rows = rowsOf(served([{ abilityIndex: 0, produces: 'WU', choose: true, combination: true, amount: 2, taps: true }]));
     const second = rows?.[0].next?.().options as LandManaRadialOption[];
     expect(second[1].pick).toMatchObject({ picks: ['W', 'U'], ability: { index: 0, key: '' } });
   });
 
   it('leaves colours that must differ, or a sacrifice to pick, to the server', () => {
-    expect(rowsOf(served([{ produces: 'B', choose: true, amount: 2, differentColors: true }, { produces: 'C' }]))).toBeNull();
-    expect(rowsOf(served([{ produces: 'C', sacrificeCost: 'a creature' }, { produces: 'W' }]))).toBeNull();
+    expect(rowsOf(served([
+      { produces: 'B', choose: true, amount: 2, differentColors: true, taps: true },
+      { produces: 'C', taps: true },
+    ]))).toBeNull();
+    expect(rowsOf(served([{ produces: 'C', sacrificeCost: 'a creature' }, { produces: 'W', taps: true }]))).toBeNull();
   });
 
   it('keeps the client rows where the server does not run the tap', () => {
-    const card = served([{ produces: 'C' }], 'Hallowed Fountain');
+    const card = served([{ produces: 'C', taps: true }], 'Hallowed Fountain');
     expect(rowsOf(card, {})?.map((row) => row.pick.color)).toEqual(['W', 'U']);
     expect(rowsOf(card)).toBeNull();
   });
@@ -732,5 +738,13 @@ describe('rows from the server mana summary', () => {
       { abilityIndex: 2, produces: 'R', taps: true, untaps: true },
     ]));
     expect(rows?.map((row) => row.pick.color)).toEqual(['G', 'R']);
+  });
+
+  it('omits an ability that does not tap the card', () => {
+    const rows = rowsOf(served([
+      { abilityIndex: 0, produces: 'GW', choose: true, taps: true },
+      { abilityIndex: 1, produces: 'R', lifeCost: 3 },
+    ]));
+    expect(rows?.map((row) => row.pick.color)).toEqual(['G', 'W']);
   });
 });

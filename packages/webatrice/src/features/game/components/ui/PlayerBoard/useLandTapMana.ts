@@ -24,7 +24,7 @@ import {
   resolveTapManaEntries,
   type LandTapSideEffect,
 } from '../SeatCard/legacyManaFallback';
-import { serverTapOption, serverTapsOnlyForMana } from '../SeatCard/serverMana';
+import { serverPlainTap, serverTapOption, serverTapsOnlyForMana, usedByTap } from '../SeatCard/serverMana';
 import type {
   BattlefieldCardViewModel,
   ManaSymbol,
@@ -669,6 +669,16 @@ export function useLandTapMana({
           return;
         }
       }
+      // The server would run an ability that does not tap the card when the others can't be used: name the one meant.
+      const { only } = hasServerSummary && abilityIndex < 0 && !abilityKey && !choice && !ask && !pick
+        ? serverPlainTap(card.serverMana!)
+        : {};
+      if (only && (only.abilityIndex >= 0 || only.abilityKey)) {
+        sendServerTapRef.current(
+          server, card, only.abilityIndex, undefined, undefined, only.abilityKey || undefined, undefined, undefined, batch,
+        );
+        return;
+      }
       const dispatch = (idx: number) => {
         const poolBefore = MANA_LETTERS.map((color) => manaCountersRef.current?.[color]?.count ?? 0);
         const onResult = (result: GameCommands.TapForManaResult) => {
@@ -971,8 +981,8 @@ export function useLandTapMana({
       return !card.faceDown
         && Number.isFinite(Number(card.id))
         && !counterMana
-        // With the server's summary, it alone says whether the card has a tap-usable mana ability to run.
-        && (summary ? summary.abilities.some((ability) => !(ability.untaps && !ability.taps))
+        // With the server's summary, it alone says whether the card has a mana ability that a tap uses.
+        && (summary ? summary.abilities.some(usedByTap)
           : entries.some((e) => !e.isBonus && e.production.amount > 0)
             // Production the client cannot model (e.g. "each color among ..."): the server decides it.
             || hasUnmodelledTapMana(card, meta, landManaContext)
@@ -1032,6 +1042,13 @@ export function useLandTapMana({
     (card: BattlefieldCardViewModel): boolean => paidManaApart
       && metaWithoutPaidMana(card, cardMetaFor(card, landManaContext.cardMetaByName), landManaContext) !== null,
     [paidManaApart, landManaContext],
+  );
+
+  /** Whether this card has mana abilities that a tap never uses, which the pop-out then lists (Treasonous Ogre). */
+  const listsUntappedMana = useCallback(
+    (card: BattlefieldCardViewModel): boolean => paidManaApart && !card.faceDown && !hasCounterMana(card)
+      && !!card.serverMana?.abilities.some((ability) => !usedByTap(ability) && !ability.untaps),
+    [paidManaApart, hasCounterMana],
   );
 
   /**
@@ -1420,6 +1437,7 @@ export function useLandTapMana({
     // The server handles a tap for mana here, so the radial menu may offer the abilities its summary lists.
     serverTaps: !!serverMana && isSelf && payCostsAutomatically,
     listsPaidMana,
+    listsUntappedMana,
     activeManaChoice,
     pendingManaChoiceCount: queue.length,
     chooseManaColor,

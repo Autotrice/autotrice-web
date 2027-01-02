@@ -34,18 +34,28 @@ export function isPaidManaAbility(a: CardAbility): boolean {
     && parts.every((part) => part.kind === 'tap' || (part.kind === 'mana' && !part.amountIsX));
 }
 
+/** A mana ability that neither taps nor untaps the card (Treasonous Ogre's "Pay 3 life"), so a tap never uses it. No X. */
+export function isUntappedManaAbility(a: CardAbility): boolean {
+  const parts = resolveCostParts(a);
+  return a.isManaAbility && parts.length > 0
+    && parts.every((part) => part.kind !== 'tap' && part.kind !== 'untap' && !part.amountIsX);
+}
+
 /** Which mana abilities are listed as chips, because the mana arc does not offer them. */
 export interface ListedManaAbilities {
   /** Those with a sacrifice in the cost. */
   sacrifice?: boolean;
   /** Those that cost mana, on a card where they are a choice of their own (`useLandTapMana().listsPaidMana`). */
   paid?: boolean;
+  /** Those that do not tap the card, on a card where a tap leaves them out (`useLandTapMana().listsUntappedMana`). */
+  untapped?: boolean;
 }
 
 /** The abilities a permanent can have activated from the battlefield. Plain mana abilities stay on the arc. */
 export function listedAbilities(abilities: readonly CardAbility[], mana: ListedManaAbilities = {}): CardAbility[] {
   return abilitiesForZone(abilities, 'table').filter((a) => !a.isCycling
-    && (!a.isManaAbility || (!!mana.sacrifice && isSacrificeManaAbility(a)) || (!!mana.paid && isPaidManaAbility(a))));
+    && (!a.isManaAbility || (!!mana.sacrifice && isSacrificeManaAbility(a)) || (!!mana.paid && isPaidManaAbility(a))
+      || (!!mana.untapped && isUntappedManaAbility(a))));
 }
 
 /**

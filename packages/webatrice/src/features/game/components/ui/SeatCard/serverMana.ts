@@ -103,8 +103,43 @@ export function serverTapOption(
     : option.abilityKey === '' && option.abilityIndex === abilityIndex);
 }
 
+/** `sacrificeCost` also carries these other costs, in the server's words: "untapped Elf", "card to discard: ...", "cards to exile: ...". */
+const NOT_A_SACRIFICE = /^(?:untapped |cards? to )/;
+
+/**
+ * Whether tapping the card uses this ability: its cost taps the card, or is only a sacrifice (Ashnod's Altar, Gold).
+ * Any other ability (life, mana, loyalty, {Q}) is the player's to pick by itself.
+ */
+export function usedByTap(
+  ability: Pick<ServerTapOption, 'taps' | 'untaps' | 'sacrificesSelf' | 'sacrificeCost' | 'manaCost' | 'lifeCost'>,
+): boolean {
+  return ability.taps || (!ability.untaps && ability.manaCost === '' && ability.lifeCost === 0
+    && (ability.sacrificeCost ? !NOT_A_SACRIFICE.test(ability.sacrificeCost) : ability.sacrificesSelf));
+}
+
+/** What a tap that names no ability may run, and the abilities it must leave alone. */
+export interface ServerPlainTap {
+  used: readonly ServerTapOption[];
+  apart: readonly ServerTapOption[];
+  /**
+   * The ability to name, when there is something to leave alone and only one can run: a tap that names none would have the
+   * server run another one in its place.
+   */
+  only?: ServerTapOption;
+}
+
+export function serverPlainTap(summary: ServerInfo_CardMana): ServerPlainTap {
+  const options = serverTapOptions(summary);
+  const used = options.filter(usedByTap);
+  const apart = options.filter((option) => !used.includes(option));
+  const runnable = used.filter((option) => option.refusal === ServerInfo_CardMana_Refusal.NONE);
+  // None can run: the server says why for the first.
+  const only = apart.length > 0 && runnable.length <= 1 ? runnable[0] ?? used[0] : undefined;
+  return { used, apart, ...(only ? { only } : {}) };
+}
+
 /** Whether every tap-usable ability of the card costs mana of its own (a Signet): such a card taps after free sources. */
 export function serverTapsOnlyForMana(summary: ServerInfo_CardMana): boolean {
-  const tapAbilities = summary.abilities.filter((ability) => !(ability.untaps && !ability.taps));
+  const tapAbilities = summary.abilities.filter(usedByTap);
   return tapAbilities.length > 0 && tapAbilities.every((ability) => ability.manaCost !== '');
 }
