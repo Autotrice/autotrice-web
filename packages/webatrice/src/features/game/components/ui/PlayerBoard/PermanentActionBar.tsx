@@ -22,7 +22,11 @@ import { useGameViewportContext } from '../GameViewportContext';
 import { GAME_FOCUS_RING } from '../focusRing';
 import { isCreatureCard } from '../SeatCard/cardTypes';
 import { permanentActionsFor, type PermanentAction, type PermanentActionKind } from './permanentActions';
-import { usePlayerSeatContext } from './PlayerSeatContext';
+import {
+  useSeatCommandsContext,
+  useSeatInteractionContext,
+  useSeatZonesContext,
+} from './PlayerSeatContext';
 import { abilityHasNonTapCost } from './useTapActivatedAbility';
 import type { BattlefieldCardViewModel } from './playerBoard.types';
 
@@ -91,7 +95,8 @@ function findCardElement(cardId: string, ownerId: number): HTMLElement | null {
  */
 export default function PermanentActionBar() {
   const { isCompact, isCoarsePointer } = useGameViewportContext();
-  const { battlefieldDisplayList, isSelf, menuOwnerId, selection } = usePlayerSeatContext();
+  const { battlefieldDisplayList, isSelf, menuOwnerId } = useSeatZonesContext();
+  const { selection } = useSeatInteractionContext();
   const readOnly = useGameActionsLocked();
 
   // Its actions are for the player's own cards; another player's card attached here has only the card menu.
@@ -113,10 +118,10 @@ function PermanentActionBarForCard({ card }: { card: BattlefieldCardViewModel })
   const {
     canAct,
     cardMetaByName,
-    cardOps,
     menuOwnerId,
-    openSeatCardMenu,
-  } = usePlayerSeatContext();
+  } = useSeatZonesContext();
+  const { openSeatCardMenu } = useSeatCommandsContext();
+  const { cardOps } = useSeatInteractionContext();
   const combat = useCombat();
   const { toggleArm, toggleBlockPick } = useCombatPick();
   const abilitiesEnabled = combat.enabled && !card.faceDown;

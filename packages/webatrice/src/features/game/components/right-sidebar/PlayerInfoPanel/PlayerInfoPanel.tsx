@@ -8,7 +8,11 @@ import { isContextMenuKey, ManaSymbols, type MenuAnchor } from '@app/components'
 import { ContextMenuPopup } from '../../context-menus/ContextMenu/ContextMenu';
 import { usePendingTargetContext } from '../../ui/PendingTargetContext';
 import { makeCardKey, useCardRegistry } from '../../../utils/CardRegistry/CardRegistryContext';
-import { usePlayerSeatContext } from '../../ui/PlayerBoard/PlayerSeatContext';
+import {
+  useSeatCommandsContext,
+  useSeatMenusContext,
+  useSeatZonesContext,
+} from '../../ui/PlayerBoard/PlayerSeatContext';
 import DesignationBadge from './DesignationBadge';
 import DungeonBadge from './DungeonBadge';
 import LifeBoxCounters from './LifeBoxCounters';
@@ -182,7 +186,8 @@ const NO_MODIFIERS = (event: KeyboardEvent) => !event.altKey && !event.ctrlKey &
 
 function PlayerMenuButton() {
   const { t } = useTranslation();
-  const { isSelf, name, battlefieldMenuItems, opponentBattlefieldMenuItems } = usePlayerSeatContext();
+  const { isSelf, name } = useSeatZonesContext();
+  const { battlefieldMenuItems, opponentBattlefieldMenuItems } = useSeatMenusContext();
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const [anchor, setAnchor] = useState<MenuAnchor | null>(null);
   const openBelow = (button: HTMLElement) => setAnchor({
@@ -229,7 +234,6 @@ function PlayerMenuButton() {
 
 export default function PlayerInfoPanel() {
   const {
-    counterCommands,
     deck,
     isActive,
     isSelf,
@@ -238,12 +242,15 @@ export default function PlayerInfoPanel() {
     manaCounters,
     manaPoolNotes,
     name,
-    openLifePrompt,
     playerId,
     seat,
     seatGrid,
+  } = useSeatZonesContext();
+  const {
+    counterCommands,
+    openLifePrompt,
     setLife,
-  } = usePlayerSeatContext();
+  } = useSeatCommandsContext();
   const { t } = useTranslation();
   const gameId = useGameId();
   const disconnected = useAppSelector((state) =>

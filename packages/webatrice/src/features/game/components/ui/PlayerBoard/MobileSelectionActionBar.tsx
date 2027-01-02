@@ -14,7 +14,11 @@ import {
 } from '../BigCardPreview/previewLayout';
 import { useGameViewportContext } from '../GameViewportContext';
 import { GAME_FOCUS_RING } from '../focusRing';
-import { usePlayerSeatContext } from './PlayerSeatContext';
+import {
+  useSeatCommandsContext,
+  useSeatInteractionContext,
+  useSeatZonesContext,
+} from './PlayerSeatContext';
 
 /**
  * Touch-friendly action bar shown on mobile/tablet or coarse-pointer devices whenever
@@ -28,16 +32,18 @@ export default function MobileSelectionActionBar() {
   const {
     battlefieldDisplayList,
     cardMetaByName,
-    cardOps,
     handDisplayList,
-    handOps,
     isSelf,
     menuOwnerId,
-    openSeatCardMenu,
+    stackDisplayList,
+  } = useSeatZonesContext();
+  const { openSeatCardMenu } = useSeatCommandsContext();
+  const {
+    cardOps,
+    handOps,
     selection,
     setSelection,
-    stackDisplayList,
-  } = usePlayerSeatContext();
+  } = useSeatInteractionContext();
   const barRef = useRef<HTMLDivElement>(null);
 
   const eligible = (isCompact || isCoarsePointer) && !!selection && selection.ids.size > 0;

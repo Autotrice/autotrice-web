@@ -10,7 +10,7 @@ import { cx } from '@app/utils';
 
 import { ESCAPE_OVERLAY, registerEscape } from '../../../hooks/escapeStack';
 import type { CommanderCounterViewModel } from '../../ui/PlayerBoard/playerBoard.types';
-import { usePlayerSeatContext } from '../../ui/PlayerBoard/PlayerSeatContext';
+import { useSeatCommandsContext, useSeatZonesContext } from '../../ui/PlayerBoard/PlayerSeatContext';
 import { GAME_FOCUS_RING } from '../../ui/focusRing';
 import { OVER_ART_ICON_SHADOW } from '../../ui/seatColors/seatColors';
 import MechanicIndicators from './MechanicIndicators';
@@ -161,8 +161,9 @@ export default function LifeBoxCounters({
 }: { anchorRef: RefObject<HTMLElement | null>; manaGrid: ReactNode }) {
   const { t } = useTranslation();
   const {
-    commanderCounters, counterCommands, isSelf, name, namedCounters, openCounterPrompt, seat,
-  } = usePlayerSeatContext();
+    commanderCounters, isSelf, name, namedCounters, seat,
+  } = useSeatZonesContext();
+  const { counterCommands, openCounterPrompt } = useSeatCommandsContext();
 
   const commanderRules = seat.commanderRules === true;
   const monarch = commanderRules && !!seat.monarch;

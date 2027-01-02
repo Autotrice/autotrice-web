@@ -17,7 +17,11 @@ import { fetchAdvertisedAltCosts, kickerOptionsFromText, withAdvertisedAltCost }
 import { usePayCost } from '../../ui/PlayerBoard/usePayCost';
 import { faceDownCloneSource, printedCopySource } from '../../ui/PlayerBoard/battlefieldSelectionOps';
 import type { CardCloneSource, SeatMoveDestination } from '../../ui/PlayerBoard/playerBoard.types';
-import { usePlayerSeatContext } from '../../ui/PlayerBoard/PlayerSeatContext';
+import {
+  useSeatCommandsContext,
+  useSeatInteractionContext,
+  useSeatZonesContext,
+} from '../../ui/PlayerBoard/PlayerSeatContext';
 import { describeLandSearchTarget, resolveLandRampSpellSpec } from '../../ui/SeatCard/landSearchRules';
 import { queryClientRuleSupport } from '../../ui/SeatCard/clientCardRules';
 import { useCardSupportTokens } from './useCardSupportTokens';
@@ -28,23 +32,27 @@ import { ContextMenuPopup, type ContextMenuItem } from '../ContextMenu/ContextMe
 export default function StackCardMenu() {
   const { t } = useTranslation();
   const {
-    cardCommands,
     cardMetaByName,
-    closeSeatCardMenu,
     isSelf,
-    landSearch,
-    relatedViewItemsFor,
     seatId,
-    selection,
-    startAttach,
-    startDrawArrow,
-    setSelection,
-    menuShortcut,
-    stackCardMenu,
     stackDisplayList,
     tokenMetaByName,
+  } = useSeatZonesContext();
+  const {
+    cardCommands,
+    closeSeatCardMenu,
+    menuShortcut,
+    relatedViewItemsFor,
+    startAttach,
+    startDrawArrow,
     zoneCommands,
-  } = usePlayerSeatContext();
+  } = useSeatCommandsContext();
+  const {
+    landSearch,
+    selection,
+    setSelection,
+    stackCardMenu,
+  } = useSeatInteractionContext();
   const annotateTokens = usePreference('annotateTokens');
   const gameId = useGameId();
   const resolveLocked = useIsResolveLocked(gameId);

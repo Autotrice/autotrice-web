@@ -6,7 +6,7 @@ import { useAppSelector } from '@app/store';
 
 import { COMMAND_ZONE } from '../../ui/GameBoardCell/useCommanderCommands';
 import { useGameId } from '../../ui/GameIdContext';
-import { usePlayerSeatContext } from '../../ui/PlayerBoard/PlayerSeatContext';
+import { useSeatZonesContext } from '../../ui/PlayerBoard/PlayerSeatContext';
 
 /** The server keeps the Ring's level and a dungeon's current room as counters on a command-zone token. */
 export const RING_LEVEL_COUNTER = 'level';
@@ -125,7 +125,7 @@ const NO_COMPLETED_DUNGEONS: readonly string[] = [];
 /** The seat's Ring level, Ring-bearer, dungeon room and completed dungeons. Renders nothing without them. */
 export default function MechanicIndicators() {
   const gameId = useGameId();
-  const { seat } = usePlayerSeatContext();
+  const { seat } = useSeatZonesContext();
   const zone = useAppSelector((state) =>
     gameId != null ? games.Selectors.getZone(state, gameId, seat.playerId, COMMAND_ZONE) : undefined,
   );

@@ -12,7 +12,7 @@ import { cx } from '@app/utils';
 
 import { COMMAND_ZONE } from '../GameBoardCell/useCommanderCommands';
 import { useCardPreviewActions } from '../CardPreviewContext';
-import { usePlayerSeatContext } from '../PlayerBoard/PlayerSeatContext';
+import { useSeatZonesContext } from '../PlayerBoard/PlayerSeatContext';
 import { GAME_FOCUS_RING } from '../focusRing';
 import { CARD_WIDTH } from '../SeatCard/cardSize';
 import { ESCAPE_OVERLAY, registerEscape } from '../../../hooks/escapeStack';
@@ -33,7 +33,7 @@ const RAIL_TILE_HEIGHT = `clamp(2.35em, calc(${CARD_WIDTH} * 0.48), 3.7em)`;
 export default function UndercityTracker({ compact = false, panel = false }: { compact?: boolean; panel?: boolean }) {
   const { t } = useTranslation();
   const artPacks = useArtPacks();
-  const { playerId, seat, zones } = usePlayerSeatContext();
+  const { playerId, seat, zones } = useSeatZonesContext();
   const { setHoveredCard } = useCardPreviewActions();
   const [mapOpen, setMapOpen] = useState(false);
   const [artFailed, setArtFailed] = useState(false);
