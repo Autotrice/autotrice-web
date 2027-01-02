@@ -86,6 +86,8 @@ const COST_PART_KIND: Record<ServerInfo_CostPart_Kind, CostPartKind> = {
 
 const RAW_PART_RE = /^([A-Za-z]+)<([\s\S]*?)>?$/;
 const PLAIN_MANA_RE = /^(?:\d+|[WUBRGCSXYZ])$/;
+/** Unbraced multi-pip Cockatrice XML mana cost (e.g. `3RG`, `10GG`, `XRR`). */
+const COMPACT_MANA_RE = /^(?:\d+|[WUBRGCSXYZ]){2,}$/;
 const CHOICE_MANA_RE = /^[2WUBRGCP](?:\/?[WUBRGCP]){1,2}$/;
 const BRACED_MANA_RE = /^(?:\{[^{}]+\})+$/;
 const HIDDEN_MARKER_RE = /^(?:Mandatory|XMin\d+|XCantBe0)$/;
@@ -194,7 +196,7 @@ export function costPartsFromRawCost(cost: string): CostPart[] | undefined {
           }));
         }
       }
-    } else if (PLAIN_MANA_RE.test(token) || isChoiceManaToken(token)) {
+    } else if (PLAIN_MANA_RE.test(token) || isChoiceManaToken(token) || COMPACT_MANA_RE.test(token)) {
       parts.push(makeCostPart({
         kind: 'mana',
         raw: token,

@@ -4,7 +4,6 @@ import type { CostPart, ServerProse } from '@autotrice/sockatrice';
 import {
   abilityEffectInWords,
   abilityTextInWords,
-  costManaTokens,
   costPartsInWords,
   costPartsManaTokens,
   costSelectorInWords,
@@ -137,12 +136,5 @@ describe('pre-C2 and offline fallbacks', () => {
     expect(abilityEffectInWords(scripted, t, 'Beacon')).toBe('Change zone');
     expect(abilityTextInWords({ cost: 'T', text: '', costParts: [part({ kind: 'tap', text: '{T}' })] }, t)).toBe('{T}');
     expect(abilityTextInWords({ cost: 'T', text: 'Draw a card.' }, t)).toBe('Draw a card.');
-  });
-
-  it('keeps the deprecated costManaTokens shim working for untouched callers', () => {
-    expect(costManaTokens('3 B Discard<1/Card>')).toBe('3 B');
-    expect(costManaTokens('3 B BP')).toBe('3 B {B/P}');
-    expect(costManaTokens('WU 2R GUP Sac<1/Creature>')).toBe('{W/U} {2/R} {G/U/P}');
-    expect(costManaTokens('10 X PP 2P WUB XX')).toBe('10 X PP 2P WUB XX');
   });
 });

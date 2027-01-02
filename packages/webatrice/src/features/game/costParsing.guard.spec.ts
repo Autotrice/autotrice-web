@@ -9,23 +9,13 @@ const scanRoots = [
   path.join(repoRoot, 'packages/sockatrice/src'),
 ];
 
-// Tiny, explicit allowlist of files that still carry a pre-C2 fallback or out-of-scope call site.
+// Tiny, explicit allowlist of files that still carry a pre-C2 fallback.
 const allowlist = new Map<string, string>([
   [
     'packages/sockatrice/src/commands/game/costInfo.ts',
     'centralized pre-C2 fallback for older servers omitting costParts',
   ],
-  ['packages/datatrice/src/common/gameLog/costWords.ts', 'pre-C2/offline display fallback and deprecated costManaTokens shim'],
-  ['packages/datatrice/src/common/gameLog/index.ts', 're-exports deprecated costManaTokens for ManaCastGateContext.tsx'],
-  ['packages/webatrice/src/utils/index.ts', 're-exports deprecated costManaTokens for ManaCastGateContext.tsx'],
-  [
-    'packages/webatrice/src/features/game/components/ui/ManaCastGateContext.tsx',
-    'out of scope for W3; calls costManaTokens until migrated to costPartsManaTokens',
-  ],
-  [
-    'packages/webatrice/src/features/game/components/ui/PlayerBoard/CastManaDialog.tsx',
-    'pre-C2 fallback when serverPlan.costParts is absent',
-  ],
+  ['packages/datatrice/src/common/gameLog/costWords.ts', 'pre-C2/offline display fallback'],
 ]);
 
 const FORGE_PART_OPEN_RE = new RegExp(

@@ -1,10 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { games } from '@autotrice/data';
-import { ZoneName, type GameCommands } from '@autotrice/sockatrice';
+import { ZoneName, resolveCostParts, type GameCommands } from '@autotrice/sockatrice';
 import { usePreference } from '@app/hooks';
 import { useAppSelector } from '@app/store';
-import { costManaTokens } from '@app/utils';
+import { costPartsManaTokens } from '@app/utils';
 
 import { useManaCommands } from './GameBoardCell/useManaCommands';
 import { useIncrementCounterFor } from './GameBoardCell/usePlayerCounterCommands';
@@ -421,17 +421,17 @@ export function ManaCastGateProvider({
   // The radial menu dims colours the open cost can't use.
   const pendingFaces = pending?.faces;
   const pendingTax = pending?.commanderTax ?? 0;
-  const serverCost = serverPayCost?.plan?.cost;
+  const serverPlan = serverPayCost?.plan;
   const payCostColors = useMemo(() => {
     if (pendingFaces && cardStillPresent) {
       const costs = pendingFaces.filter((face) => !face.isLand).map((face) => parseManaCostPips(face.manaCost));
       return manaColorsThatHelp(costs, liveSnapshot.pool, pendingTax);
     }
-    if (serverCost != null && stackCardStillPresent) {
-      return manaColorsThatHelp([parseManaCostPips(costManaTokens(serverCost))], serverSnapshot.pool);
+    if (serverPlan != null && stackCardStillPresent) {
+      return manaColorsThatHelp([parseManaCostPips(costPartsManaTokens(resolveCostParts(serverPlan)))], serverSnapshot.pool);
     }
     return null;
-  }, [pendingFaces, pendingTax, cardStillPresent, liveSnapshot.pool, serverCost, stackCardStillPresent, serverSnapshot.pool]);
+  }, [pendingFaces, pendingTax, cardStillPresent, liveSnapshot.pool, serverPlan, stackCardStillPresent, serverSnapshot.pool]);
 
   return (
     <ManaCastGateContext.Provider value={gate}>

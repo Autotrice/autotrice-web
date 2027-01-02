@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { GameCommands } from '@autotrice/sockatrice';
+import { resolveCostParts, type GameCommands } from '@autotrice/sockatrice';
 import {
-  costManaTokens,
   costPartsInWords,
   costPartsManaTokens,
   costTextInWords,
@@ -248,10 +247,7 @@ export default function CastManaDialog({
   );
   const effectivePlanCost = useMemo(() => {
     if (hasServerCost && serverPlan) {
-      const manaTokens = serverPlan.costParts?.length
-        ? costPartsManaTokens(serverPlan.costParts)
-        : costManaTokens(serverPlan.cost);
-      return normalizeServerCost(manaTokens);
+      return normalizeServerCost(costPartsManaTokens(resolveCostParts(serverPlan)));
     }
     if (typedX != null) {
       return substituteXInCost(effectiveManaCost, typedX);

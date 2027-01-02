@@ -11,7 +11,6 @@ export type { ChatAlertContext, ChatAlertKind, ChatHighlight, Mention, TextSegme
 export {
   abilityEffectInWords,
   abilityTextInWords,
-  costManaTokens,
   costPartsInWords,
   costPartsManaTokens,
   costSelectorInWords,
