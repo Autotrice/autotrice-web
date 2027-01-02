@@ -9,7 +9,7 @@ import { WebClient } from '../../WebClient';
 export function cardEffectsChanged(data: Event_CardEffectsChanged, meta: GameEventMeta): void {
   WebClient.instance.response.game.cardEffectsChanged?.(
     meta.gameId,
-    data.cards.map(({ playerId, cardId, eotBuffs, eotSummary, grantedKeywords, goadedBy, goadedByPlayerIds, mustAttack }) => ({
+    data.cards.map(({ playerId, cardId, eotBuffs, eotSummary, grantedKeywords, goadedBy, goadedByPlayerIds, mustAttack, mana }) => ({
       playerId,
       cardId,
       eotBuffs,
@@ -18,6 +18,7 @@ export function cardEffectsChanged(data: Event_CardEffectsChanged, meta: GameEve
       goadedBy: [...goadedBy],
       goadedByPlayerIds: [...goadedByPlayerIds],
       mustAttack: !!mustAttack,
+      ...(mana ? { mana } : {}),
     })),
   );
 }

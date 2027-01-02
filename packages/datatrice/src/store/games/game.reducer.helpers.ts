@@ -432,6 +432,7 @@ export function resetCardState(
     delete next.ownerPlayerId;
   }
   delete next.eotSummary;
+  delete next.mana;
   return next;
 }
 

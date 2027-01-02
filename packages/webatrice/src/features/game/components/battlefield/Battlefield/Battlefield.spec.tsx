@@ -236,6 +236,19 @@ describe('Battlefield', () => {
     });
   });
 
+  describe('mana indicators', () => {
+    it('draws what the server summary says, not what the card name suggests', () => {
+      // "Forest" reads as green to the client; the server says it makes two colorless mana (a replaced land).
+      const forest = makeCard({
+        id: 50, name: 'Forest', x: 0, y: 0, mana: { abilities: [{ produces: 'C', amount: 2 }] },
+      });
+      renderSeatCell({ ...SPEC, automateCardEffects: true, seats: [{ playerId: 1, table: [forest] }, SPEC.seats[1]] });
+      const indicator = cardEl(50, 'battlefield').querySelector('[data-land-mana]')!;
+      expect(indicator).toHaveAttribute('data-land-mana', 'C');
+      expect(indicator).toHaveAttribute('data-mana-amount', '2');
+    });
+  });
+
   describe('token badge', () => {
     it('marks a token permanent on the battlefield, and not a non-token card', () => {
       const token = makeCard({ id: 40, name: 'Soldier', x: 0, y: 0, destroyOnZoneChange: true });

@@ -4882,7 +4882,13 @@
     "xOf": "X {mana} from counters",
     "xAny": "X mana in any combination, from counters",
     "captionMana": "{card} · mana {index} of {total}",
-    "captionX": "{card} · choose X"
+    "captionX": "{card} · choose X",
+    "refusedSummoningSick": "Summoning sick",
+    "refusedCondition": "Condition not met",
+    "refusedCannotPay": "Can't pay its cost",
+    "refusedLimit": "Already used",
+    "refusedTiming": "Can't be used now",
+    "refusedOther": "Can't be used"
   },
   "ManaChoice": {
     "title": "Add mana from {card}",
@@ -4892,6 +4898,7 @@
     "chooseXValue": "Add {value} mana",
     "dealsDamage": "Deals {amount} damage",
     "payLife": "Pay {amount} life",
+    "payMana": "Pay {cost}",
     "payEnergy": "Pay {amount} energy",
     "triggersDamage": "Triggers {amount} damage",
     "sacrificesSelf": "Sacrifices permanent",

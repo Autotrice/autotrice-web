@@ -292,6 +292,7 @@ export function projectBattlefieldCard(
     attachTargetPlayerId: attachCardId >= 0 ? attachPlayerId : undefined,
     counters: card?.counterList,
     eotBuffs: card?.eotBuffs || undefined,
+    serverMana: card?.mana,
     grantedKeywords: grantedKeywordsOf(card),
     goadedBy: card && !card.faceDown && card.goadedBy.length > 0 ? [...card.goadedBy] : undefined,
     mustAttack: card && !card.faceDown && card.mustAttack ? true : undefined,

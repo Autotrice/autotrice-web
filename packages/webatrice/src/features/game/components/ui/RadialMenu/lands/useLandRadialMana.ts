@@ -23,6 +23,8 @@ export interface UseLandRadialManaArgs {
   landManaContext: LandManaContext;
   /** `useLandTapMana().paidManaApart`: abilities that cost mana are ability chips, not colours here. */
   paidManaApart?: boolean;
+  /** `useLandTapMana().serverTaps`. */
+  serverTaps?: boolean;
   /** `useLandTapMana().tapForPick`: taps for the pick, returning the ids the server taps. */
   tapForPick: (card: BattlefieldCardViewModel, pick: LandManaPick) => readonly string[];
   /**
@@ -63,6 +65,7 @@ export function useLandRadialMana({
   manaChoicePending,
   landManaContext,
   paidManaApart,
+  serverTaps,
   tapForPick,
   tapForChoice,
   tapByHand,
@@ -74,14 +77,14 @@ export function useLandRadialMana({
 
   const provider = useCallback(
     (card: BattlefieldCardViewModel) =>
-      landManaRadialOptions(card, { canAct, manaChoicePending, landManaContext, paidManaApart, helpfulColors, t }),
-    [canAct, manaChoicePending, landManaContext, paidManaApart, helpfulColors, t],
+      landManaRadialOptions(card, { canAct, manaChoicePending, landManaContext, paidManaApart, serverTaps, helpfulColors, t }),
+    [canAct, manaChoicePending, landManaContext, paidManaApart, serverTaps, helpfulColors, t],
   );
 
   const sole = useCallback(
     (card: BattlefieldCardViewModel) =>
-      soleManaOption(card, { canAct, manaChoicePending, landManaContext, paidManaApart, helpfulColors, t }),
-    [canAct, manaChoicePending, landManaContext, paidManaApart, helpfulColors, t],
+      soleManaOption(card, { canAct, manaChoicePending, landManaContext, paidManaApart, serverTaps, helpfulColors, t }),
+    [canAct, manaChoicePending, landManaContext, paidManaApart, serverTaps, helpfulColors, t],
   );
 
   const step = useCallback(
@@ -103,7 +106,7 @@ export function useLandRadialMana({
         return next();
       }
       const pick = landManaPickOf(option);
-      if (!pick || !canAct || card.tapped) {
+      if (!pick || !canAct || card.tapped || option.disabled) {
         return;
       }
       const tapPicked = (picked: BattlefieldCardViewModel, its: LandManaPick) => {

@@ -3,6 +3,7 @@ import {
   Event_FlipCardSchema,
   Event_GameStateChangedSchema,
   Event_MoveCardSchema,
+  ServerInfo_CardManaSchema,
   ServerInfo_EotSummarySchema,
   ServerInfo_PlayerSchema,
   type ServerInfo_Card,
@@ -143,5 +144,56 @@ describe('live card effects', () => {
     const { store, zone } = setup([makeCard({ id: 10, ...PUMPED })]);
     store.dispatch(Actions.effectsChanged({ gameId: GAME, effects: ['Emblem'] }));
     expect(zone(1).byId[10]).toMatchObject(PUMPED);
+  });
+});
+
+describe('server mana summary', () => {
+  const mana = create(ServerInfo_CardManaSchema, { abilities: [{ abilityKey: 'a', produces: 'G' }] });
+
+  it('stores the summary of a listed card and drops it when the entry carries none', () => {
+    const { zone, effects } = setup();
+    effects({ mana });
+    expect(zone(1).byId[10].mana).toEqual(mana);
+    effects({});
+    expect(zone(1).byId[10].mana).toBeUndefined();
+  });
+
+  it('never keeps a summary for a face-down card', () => {
+    const { zone, effects } = setup([makeCard({ id: 10, faceDown: true })]);
+    effects({ mana });
+    expect(zone(1).byId[10].mana).toBeUndefined();
+  });
+
+  it('drops the summary when the card is turned face down', () => {
+    const { impl, zone } = setup([makeCard({ id: 10, mana })]);
+    impl.cardFlipped(GAME, 1, create(Event_FlipCardSchema, { zoneName: 'table', cardId: 10, faceDown: true }));
+    expect(zone(1).byId[10].mana).toBeUndefined();
+  });
+
+  // The server's clearing entry names the old player and id, and may arrive after the move.
+  it.each([
+    ['leaves the battlefield', { targetZone: 'grave', newCardId: 40 }, 1, 'grave'],
+    ['changes controller', { targetZone: 'table', targetPlayerId: 2, newCardId: 40 }, 2, 'table'],
+  ])('drops the summary itself when the card %s', (_name, init, playerId, zoneName) => {
+    const { zone, move } = setup([makeCard({ id: 10, name: 'Elves', mana })]);
+    move(init);
+    expect(zone(playerId, zoneName).byId[40].mana).toBeUndefined();
+  });
+
+  it('keeps the summary when the card only moves on its own battlefield', () => {
+    const { zone, move } = setup([makeCard({ id: 10, name: 'Elves', mana })]);
+    move({ targetZone: 'table', newCardId: 10 });
+    expect(zone(1).byId[10].mana).toEqual(mana);
+  });
+
+  it('takes the summary from a full state', () => {
+    const { impl, zone } = setup();
+    impl.gameStateChanged(GAME, create(Event_GameStateChangedSchema, {
+      playerList: [create(ServerInfo_PlayerSchema, {
+        properties: { playerId: 1 },
+        zoneList: [{ name: 'table', type: 1, withCoords: true, cardCount: 1, cardList: [{ id: 10, name: 'Elves', mana }] }],
+      })],
+    }));
+    expect(zone(1).byId[10].mana).toEqual(mana);
   });
 });

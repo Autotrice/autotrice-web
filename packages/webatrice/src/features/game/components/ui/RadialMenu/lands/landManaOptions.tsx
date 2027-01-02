@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next';
 
+import { ServerInfo_CardMana_Refusal } from '@autotrice/sockatrice/generated';
 import { ManaSymbol } from '@app/components';
 
 import { isSameBoardCard } from '../../../../utils/boardCardKey';
@@ -21,6 +22,7 @@ import {
   type ManaPickCost,
   type ManaColorCode,
 } from '../../SeatCard/manaIndicators';
+import { serverManaIsAuthoritative, serverTapOptions, type ServerTapOption } from '../../SeatCard/serverMana';
 import { shownFaceName } from '../../../context-menus/CardContextMenu/castFaces';
 import type { RadialOption, RadialStep } from '../radialMenu.types';
 
@@ -36,6 +38,8 @@ export interface LandManaRadialContext {
    * are only those the card makes without them.
    */
   paidManaApart?: boolean;
+  /** `useLandTapMana().serverTaps`: a card with a server mana summary offers its abilities from it. */
+  serverTaps?: boolean;
   /**
    * The colours that would help pay the cost open in the pay-cost panel; options of other colours are dimmed. Null
    * when no panel is open, or when any colour helps (a generic part is still unpaid).
@@ -56,6 +60,8 @@ export interface LandManaRadialOption extends RadialOption {
   next?: () => RadialStep;
   /** The caption of the step this option is first offered in, for options that are themselves a follow-up question. */
   stepCaption?: string;
+  /** From the server's summary: nothing is paid or lost beyond the tap. Absent on the client's own rows. */
+  free?: boolean;
 }
 
 /** X values past this many show as a column of chips (paged) instead of round options on the arc. */
@@ -77,7 +83,7 @@ export function colorName(t: TFunction, color: ManaColorCode): string {
 export function pipRow(colors: readonly ManaColorCode[]) {
   return (
     <span className="flex items-center gap-px">
-      {colors.map((color) => <ManaSymbol key={color} token={color} size={colors.length > 1 ? 16 : ICON_SIZE} />)}
+      {colors.map((color, i) => <ManaSymbol key={`${color}${i}`} token={color} size={colors.length > 1 ? 16 : ICON_SIZE} />)}
     </span>
   );
 }
@@ -87,6 +93,8 @@ interface FollowUpArgs {
   entryIndex: number;
   /** The card's name, for the caption. */
   cardName: string;
+  /** The server summary's ability the picks belong to. */
+  ability?: LandManaPick['ability'];
   dim: (colors: readonly ManaColorCode[]) => boolean;
 }
 
@@ -98,7 +106,7 @@ interface FollowUpArgs {
 function manaStep(
   args: FollowUpArgs & { colors: readonly ManaColorCode[]; amount: number; picked: readonly ManaColorCode[]; x?: number },
 ): RadialStep {
-  const { t, entryIndex, cardName, dim, colors, amount, picked, x } = args;
+  const { t, entryIndex, cardName, ability, dim, colors, amount, picked, x } = args;
   const index = picked.length + 1;
   const options: LandManaRadialOption[] = colors.map((color) => {
     const picks = [...picked, color];
@@ -107,7 +115,7 @@ function manaStep(
       label: colorName(t, color),
       icon: pipRow([color]),
       dimmed: dim([color]),
-      pick: { color: picks[0], entryIndex, picks, ...(x !== undefined ? { x } : {}) },
+      pick: { color: picks[0], entryIndex, picks, ...(x !== undefined ? { x } : {}), ...(ability ? { ability } : {}) },
       ...(picks.length < amount ? { next: () => manaStep({ ...args, picked: picks }) } : {}),
     };
   });
@@ -136,6 +144,100 @@ function xStep(
   return { options, caption: t('LandRadialMana.captionX', { card: cardName }) };
 }
 
+function refusalReason(t: TFunction, refusal: ServerInfo_CardMana_Refusal): string | undefined {
+  switch (refusal) {
+    case ServerInfo_CardMana_Refusal.NONE: return undefined;
+    case ServerInfo_CardMana_Refusal.SUMMONING_SICK: return t('LandRadialMana.refusedSummoningSick');
+    case ServerInfo_CardMana_Refusal.CONDITION_FALSE: return t('LandRadialMana.refusedCondition');
+    case ServerInfo_CardMana_Refusal.CANNOT_PAY: return t('LandRadialMana.refusedCannotPay');
+    case ServerInfo_CardMana_Refusal.LIMIT_REACHED: return t('LandRadialMana.refusedLimit');
+    case ServerInfo_CardMana_Refusal.WRONG_TIME: return t('LandRadialMana.refusedTiming');
+    default: return t('LandRadialMana.refusedOther');
+  }
+}
+
+/**
+ * The options from the server's mana summary: one per (ability, colour). Null when only the server can lay the choice
+ * out (a sacrifice to pick, colours that must differ, mana it does not list), so the tap goes out and it asks. A card
+ * whose every ability sacrifices it is asked the same way, so the menu never sacrifices by a flick.
+ */
+function serverRows(
+  card: BattlefieldCardViewModel,
+  abilities: readonly ServerTapOption[],
+  { t, helpfulColors }: LandManaRadialContext,
+  hidePaid: boolean,
+): LandManaRadialOption[] | null {
+  const tapAbilities = abilities.filter((ability) => !(ability.untaps && !ability.taps));
+  const free = tapAbilities.filter((ability) => ability.manaCost === '');
+  const listed = hidePaid && free.length > 0 ? free : tapAbilities;
+  if (
+    listed.length === 0
+    || listed.every((ability) => ability.sacrificesSelf)
+    || listed.some((ability) => ability.sacrificeCost !== '' || ability.produces.length === 0
+      || (ability.differentColors && ability.amount > 1))
+  ) {
+    return null;
+  }
+  const cardName = shownFaceName(card);
+  const dim = (colors: readonly ManaColorCode[]) => !!helpfulColors && !colors.some((c) => helpfulColors.has(c));
+  const rows: LandManaRadialOption[] = [];
+  listed.forEach((option, index) => {
+    const ability = { index: option.abilityIndex, key: option.abilityKey };
+    const effects = [
+      option.manaCost ? t('ManaChoice.payMana', { cost: option.manaCost }) : null,
+      option.selfDamage ? t('ManaChoice.dealsDamage', { amount: option.selfDamage }) : null,
+      option.triggerDamage ? t('ManaChoice.triggersDamage', { amount: option.triggerDamage }) : null,
+      option.lifeCost ? t('ManaChoice.payLife', { amount: option.lifeCost }) : null,
+      option.sacrificesSelf ? t('ManaChoice.sacrificesSelf') : null,
+    ].filter((effect): effect is string => effect !== null);
+    const disabledReason = refusalReason(t, option.refusal);
+    const shared = {
+      free: effects.length === 0,
+      ...(disabledReason ? { disabled: true, disabledReason } : {}),
+    };
+    const named = (mana: string, amount: number) => {
+      const label = amount > 1 ? t('LandRadialMana.amountOf', { amount, mana }) : mana;
+      return effects.length > 0 ? t('LandRadialMana.withEffects', { option: label, effects: effects.join(', ') }) : label;
+    };
+    const id = `server${index}`;
+    if (!option.choose) {
+      const colors = [...new Set(option.produces)];
+      const repeats = option.amount * option.produces.length / colors.length;
+      const makes = Array.from({ length: repeats }, () => colors).flat();
+      rows.push({
+        id: `${id}:all`,
+        label: named(colors.map((color) => colorName(t, color)).join(' + '), repeats),
+        icon: pipRow(colors),
+        dimmed: dim(colors),
+        pick: { color: colors[0], entryIndex: -1, ability },
+        ...(makes.length > 1 ? { makes } : {}),
+        ...shared,
+      });
+      return;
+    }
+    if (option.combination && option.amount > 1 && option.produces.length > 1 && !disabledReason) {
+      const step = manaStep({
+        t, entryIndex: -1, cardName, ability, dim, colors: option.produces, amount: option.amount, picked: [],
+      });
+      rows.push(...(step.options as LandManaRadialOption[]).map((row) => ({
+        ...row, id: `${id}:${row.id}`, stepCaption: step.caption, free: shared.free,
+      })));
+      return;
+    }
+    for (const color of option.produces) {
+      rows.push({
+        id: `${id}:${color}`,
+        label: named(colorName(t, color), option.amount),
+        icon: pipRow([color]),
+        dimmed: dim([color]),
+        pick: { color, entryIndex: -1, ability },
+        ...shared,
+      });
+    }
+  });
+  return rows;
+}
+
 /**
  * Every option a tap of this mana source has, even when it is only one: one per (ability, colour), from the same client data the dock's
  * colour pick uses (`resolveTapManaEntries`). The commit sends the pick through `useLandTapMana`'s `tapForPick`,
@@ -150,8 +252,9 @@ function xStep(
  */
 function manaTapOptions(
   card: BattlefieldCardViewModel,
-  { canAct, manaChoicePending, landManaContext, paidManaApart, helpfulColors, t }: LandManaRadialContext,
+  context: LandManaRadialContext,
 ): LandManaRadialOption[] | null {
+  const { canAct, manaChoicePending, landManaContext, paidManaApart, serverTaps, helpfulColors, t } = context;
   if (!canAct || manaChoicePending || card.tapped || card.faceDown || !Number.isFinite(Number(card.id))) {
     return null;
   }
@@ -160,7 +263,13 @@ function manaTapOptions(
     return null;
   }
   const fullMeta = cardMetaFor(card, landManaContext.cardMetaByName);
-  const meta = (paidManaApart ? metaWithoutPaidMana(card, fullMeta, landManaContext) : null) ?? fullMeta;
+  const unpaidMeta = paidManaApart ? metaWithoutPaidMana(card, fullMeta, landManaContext) : null;
+  const meta = unpaidMeta ?? fullMeta;
+  // Counter mana (storage lands) is not run through Command_TapForMana, so it keeps the client's rows.
+  if (serverTaps && serverManaIsAuthoritative(card)
+    && !resolveTapManaEntries(card, meta, landManaContext).some((entry) => entry.counterMana)) {
+    return serverRows(card, serverTapOptions(card.serverMana), context, unpaidMeta !== null);
+  }
   if (
     hasUnmodelledTapMana(card, meta, landManaContext)
     || hasSacrificeManaAbility(card, meta)
@@ -323,14 +432,16 @@ export function matchingManaPick(
   }
   const meta = cardMetaFor(other, landManaContext.cardMetaByName);
   const isFree = (colors: readonly ManaColorCode[]) => colors.every((color) => makesColorForFree(other, meta, color));
-  if (sameName && options.some((o) => o.pick.entryIndex === pick.entryIndex && o.pick.color === pick.color)) {
-    return isFree(picked.makes ?? pick.picks ?? [pick.color]) ? { ...pick, freeOnly: true } : null;
+  const same = options.find((o) => o.pick.entryIndex === pick.entryIndex && o.pick.color === pick.color
+    && o.pick.ability?.index === pick.ability?.index && o.pick.ability?.key === pick.ability?.key);
+  if (sameName && same) {
+    return !same.disabled && (same.free ?? isFree(picked.makes ?? pick.picks ?? [pick.color])) ? { ...pick, freeOnly: true } : null;
   }
   if (picked.makes || (pick.picks?.length ?? 1) > 1) {
     return null;
   }
-  const match = options.find((o) => !o.next && (o.makes ?? [o.pick.color]).includes(pick.color));
-  return match && isFree([pick.color]) ? { ...match.pick, freeOnly: true } : null;
+  const match = options.find((o) => !o.next && !o.disabled && (o.makes ?? [o.pick.color]).includes(pick.color));
+  return match && (match.free ?? isFree([pick.color])) ? { ...match.pick, freeOnly: true } : null;
 }
 
 /** The pick behind an option of `landManaRadialOptions`. */

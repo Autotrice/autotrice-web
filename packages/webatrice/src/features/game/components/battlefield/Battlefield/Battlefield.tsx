@@ -33,6 +33,7 @@ import { dragCastsToStack } from '../../ui/SharedStack/castToStack';
 import { useCombatHints } from '../../../hooks/useCombatHints';
 import { hintPT } from '../../../hooks/combatHints';
 import { isCreatureCard } from '../../ui/SeatCard/cardTypes';
+import { serverManaIndicator, serverManaIsAuthoritative } from '../../ui/SeatCard/serverMana';
 import { useHorizontalWheelScroll } from '../../../hooks/useHorizontalWheelScroll';
 import { SeatDropPreview, useActiveSeatDrag, useSeatDropZone } from '../../ui/SeatDragContext';
 import { usePublishBattlefieldGeometry } from '../../ui/BattlefieldGeometryContext';
@@ -338,11 +339,16 @@ const BattlefieldContent = memo(function BattlefieldContent() {
   const manaIndicatorByCardKey = useMemo(() => {
     const prev = prevManaIndicatorsRef.current;
     const raw = resolveBattlefieldManaMap(
-      battlefieldDisplayList,
+      battlefieldDisplayList.filter((c) => !serverManaIsAuthoritative(c)),
       landManaContext,
       (c) => boardCardKey(c, playerId),
       (c) => cardMetaFor(c, cardMetaByName),
     );
+    for (const c of battlefieldDisplayList) {
+      if (serverManaIsAuthoritative(c)) {
+        raw.set(boardCardKey(c, playerId), serverManaIndicator(c.serverMana));
+      }
+    }
     const next = new Map<string, LandManaIndicator | null>();
     for (const [key, value] of raw) {
       const prior = prev.get(key);
